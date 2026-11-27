@@ -1,0 +1,134 @@
+rules_version = '2';
+
+// MedLedger Hybrid (#BuildHybridAI 2026) — Zero-PII Cloud Firestore Security Rules
+// Enforces strict owner-only isolation under users/{uid}/ledgers/{ledgerId}
+// and blocks any document containing raw patient PII keys from ever reaching Firestore.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function hasNoForbiddenPiiKeys() {
+      let forbiddenKeys = [
+        'patientName',
+        'patient_name',
+        'dob',
+        'dateOfBirth',
+        'date_of_birth',
+        'ssn',
+        'homeAddress',
+        'home_address',
+        'address',
+        'phone',
+        'phoneNumber',
+        'phone_number',
+        'rxNumber',
+        'rx_number',
+        'mrn',
+        'medicalRecordNumber',
+        'prescriberName',
+        'rawImageBase64',
+        'rawOcrText'
+      ];
+      return !request.resource.data.keys().hasAny(forbiddenKeys);
+    }
+
+    function isValidMedicationItem() {
+      let data = request.resource.data;
+      return hasNoForbiddenPiiKeys()
+        && data.keys().hasAll([
+          'brandName',
+          'genericIngredients',
+          'sourceType',
+          'inferenceSource',
+          'confidence',
+          'redactedPiiFields'
+        ])
+        && data.brandName is string
+        && data.brandName.size() > 0
+        && data.brandName.size() <= 160
+        && data.genericIngredients is list
+        && data.genericIngredients.size() <= 12
+        && data.sourceType in ['BOTTLE', 'DISCHARGE']
+        && data.inferenceSource in ['ON_DEVICE', 'IN_CLOUD']
+        && data.confidence is number
+        && data.confidence >= 0.0
+        && data.confidence <= 1.0
+        && data.redactedPiiFields is list
+        && data.redactedPiiFields.size() <= 32;
+    }
+
+    function isValidReconciliationAlert() {
+      let data = request.resource.data;
+      return hasNoForbiddenPiiKeys()
+        && data.keys().hasAll([
+          'severity',
+          'activeIngredient',
+          'deterministicRuleId'
+        ])
+        && data.severity in ['CRITICAL', 'WARNING', 'INFO']
+        && data.activeIngredient is string
+        && data.activeIngredient.size() > 0
+        && data.activeIngredient.size() <= 160
+        && data.deterministicRuleId is string
+        && data.deterministicRuleId.size() > 0
+        && data.deterministicRuleId.size() <= 80;
+    }
+
+    function isValidEgressAuditLog() {
+      let data = request.resource.data;
+      return hasNoForbiddenPiiKeys()
+        && data.keys().hasAll(['platform', 'mode', 'piiBytesSent', 'totalBytesSent'])
+        && data.platform in ['iOS', 'Web']
+        && data.mode in ['ON_DEVICE', 'IN_CLOUD']
+        && data.piiBytesSent == 0
+        && data.totalBytesSent is number
+        && data.totalBytesSent >= 0;
+    }
+
+    // Owner-isolated user ledgers
+    match /users/{uid}/ledgers/{ledgerId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && hasNoForbiddenPiiKeys();
+      allow delete: if isOwner(uid);
+
+      // Reconciled medication items (strictly sanitized; requires redactedPiiFields proof)
+      match /items/{itemId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidMedicationItem();
+        allow delete: if isOwner(uid);
+      }
+
+      // Deterministic RxNorm discrepancy & ceiling alerts
+      match /alerts/{alertId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidReconciliationAlert();
+        allow delete: if isOwner(uid);
+      }
+
+      // Zero-egress audit trail entries (enforces piiBytesSent == 0)
+      match /auditLogs/{logId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidEgressAuditLog();
+        allow delete: if isOwner(uid);
+      }
+
+      // Catch-all for any future subcollections under a user's ledger:
+      // still requires owner auth, redactedPiiFields attestation, and zero raw PII keys
+      match /{subcollection}/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && hasNoForbiddenPiiKeys()
+          && ('redactedPiiFields' in request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // Default deny everything outside authenticated user ledgers
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,1213 @@
+{
+  "version": "2.0.0-medledger-hybrid",
+  "source": "NLM RxNorm Public Release + FDA Labeling Daily Limits Reference (Non-Diagnostic Label Verification Table)",
+  "disclaimer": "Informational label-vs-discharge discrepancy and duplicate-ingredient reference table only. Non-diagnostic; does not provide dosing recommendations or medical advice (App Store Guideline 1.4.2 compliant). Verify all discrepancies with a licensed pharmacist or prescriber.",
+  "ingredients": [
+    {
+      "rxcui": "161",
+      "genericName": "acetaminophen",
+      "displayName": "Acetaminophen (APAP)",
+      "dailyCeilingMg": 4000,
+      "warningThresholdMg": 3000,
+      "unit": "mg",
+      "riskCategory": "HEPATOTOXICITY",
+      "fdaReference": "FDA Drug Safety Communication: Acetaminophen Prescription Combination Products & 4,000 mg/day Adult Maximum Limit",
+      "fdaUrl": "https://www.fda.gov/drugs/information-drug-class/acetaminophen-information",
+      "synonyms": ["acetaminophen", "apap", "paracetamol", "n-acetyl-p-aminophenol", "tylenol"]
+    },
+    {
+      "rxcui": "5489",
+      "genericName": "hydrocodone",
+      "displayName": "Hydrocodone Bitartrate",
+      "dailyCeilingMg": 60,
+      "warningThresholdMg": 40,
+      "unit": "mg",
+      "riskCategory": "OPIOID_RESPIRATORY_DEPRESSION",
+      "fdaReference": "FDA Opioid Analgesic REMS & Immediate-Release Hydrocodone Labeling",
+      "fdaUrl": "https://www.fda.gov/drugs/information-drug-class/opioid-medications",
+      "synonyms": ["hydrocodone", "hydrocodone bitartrate", "dihydrocodeinone"]
+    },
+    {
+      "rxcui": "7804",
+      "genericName": "oxycodone",
+      "displayName": "Oxycodone Hydrochloride",
+      "dailyCeilingMg": 90,
+      "warningThresholdMg": 60,
+      "unit": "mg",
+      "riskCategory": "OPIOID_RESPIRATORY_DEPRESSION",
+      "fdaReference": "FDA Immediate-Release Opioid Analgesic Labeling & Boxed Warning",
+      "fdaUrl": "https://www.fda.gov/drugs/information-drug-class/opioid-medications",
+      "synonyms": ["oxycodone", "oxycodone hcl", "oxycodone hydrochloride"]
+    },
+    {
+      "rxcui": "10689",
+      "genericName": "tramadol",
+      "displayName": "Tramadol Hydrochloride",
+      "dailyCeilingMg": 400,
+      "warningThresholdMg": 300,
+      "unit": "mg",
+      "riskCategory": "OPIOID_RESPIRATORY_DEPRESSION",
+      "fdaReference": "FDA Prescribing Information: Tramadol HCl Adult Maximum 400 mg/day",
+      "fdaUrl": "https://www.fda.gov/drugs/information-drug-class/opioid-medications",
+      "synonyms": ["tramadol", "tramadol hcl", "ultram"]
+    },
+    {
+      "rxcui": "2670",
+      "genericName": "codeine",
+      "displayName": "Codeine Phosphate",
+      "dailyCeilingMg": 360,
+      "warningThresholdMg": 240,
+      "unit": "mg",
+      "riskCategory": "OPIOID_RESPIRATORY_DEPRESSION",
+      "fdaReference": "FDA Codeine Labeling & Respiratory Depression Warning",
+      "fdaUrl": "https://www.fda.gov/drugs/information-drug-class/opioid-medications",
+      "synonyms": ["codeine", "codeine phosphate", "codeine sulfate"]
+    },
+    {
+      "rxcui": "5640",
+      "genericName": "ibuprofen",
+      "displayName": "Ibuprofen",
+      "dailyCeilingMg": 3200,
+      "warningThresholdMg": 2400,
+      "unit": "mg",
+      "riskCategory": "GI_RENAL_BLEEDING",
+      "fdaReference": "FDA NSAID Medication Guide: Prescription Ibuprofen Maximum 3,200 mg/day (OTC 1,200 mg/day)",
+      "fdaUrl": "https://www.fda.gov/drugs/postmarket-drug-safety-information-patients-and-providers/nonsteroidal-anti-inflammatory-drugs-nsaids",
+      "synonyms": ["ibuprofen", "advil", "motrin", "motrin ib", "brufen"]
+    },
+    {
+      "rxcui": "7258",
+      "genericName": "naproxen",
+      "displayName": "Naproxen / Naproxen Sodium",
+      "dailyCeilingMg": 1500,
+      "warningThresholdMg": 1000,
+      "unit": "mg",
+      "riskCategory": "GI_RENAL_BLEEDING",
+      "fdaReference": "FDA NSAID Labeling: Naproxen Adult Prescription Maximum 1,500 mg/day",
+      "fdaUrl": "https://www.fda.gov/drugs/postmarket-drug-safety-information-patients-and-providers/nonsteroidal-anti-inflammatory-drugs-nsaids",
+      "synonyms": ["naproxen", "naproxen sodium", "aleve", "naprosyn", "anaprox"]
+    },
+    {
+      "rxcui": "41493",
+      "genericName": "meloxicam",
+      "displayName": "Meloxicam",
+      "dailyCeilingMg": 15,
+      "warningThresholdMg": 15,
+      "unit": "mg",
+      "riskCategory": "GI_RENAL_BLEEDING",
+      "fdaReference": "FDA Prescribing Information: Meloxicam Maximum 15 mg/day",
+      "fdaUrl": "https://www.fda.gov/drugs/postmarket-drug-safety-information-patients-and-providers/nonsteroidal-anti-inflammatory-drugs-nsaids",
+      "synonyms": ["meloxicam", "mobic"]
+    },
+    {
+      "rxcui": "140587",
+      "genericName": "celecoxib",
+      "displayName": "Celecoxib",
+      "dailyCeilingMg": 400,
+      "warningThresholdMg": 200,
+      "unit": "mg",
+      "riskCategory": "GI_RENAL_BLEEDING",
+      "fdaReference": "FDA Prescribing Information: Celecoxib Adult Maximum 400 mg/day",
+      "fdaUrl": "https://www.fda.gov/drugs/postmarket-drug-safety-information-patients-and-providers/nonsteroidal-anti-inflammatory-drugs-nsaids",
+      "synonyms": ["celecoxib", "celebrex"]
+    },
+    {
+      "rxcui": "3355",
+      "genericName": "diclofenac",
+      "displayName": "Diclofenac Sodium",
+      "dailyCeilingMg": 150,
+      "warningThresholdMg": 100,
+      "unit": "mg",
+      "riskCategory": "GI_RENAL_BLEEDING",
+      "fdaReference": "FDA NSAID Labeling: Diclofenac Oral Maximum 150 mg/day",
+      "fdaUrl": "https://www.fda.gov/drugs/postmarket-drug-safety-information-patients-and-providers/nonsteroidal-anti-inflammatory-drugs-nsaids",
+      "synonyms": ["diclofenac", "diclofenac sodium", "diclofenac potassium", "voltaren", "cataflam"]
+    },
+    {
+      "rxcui": "1191",
+      "genericName": "aspirin",
+      "displayName": "Aspirin (ASA)",
+      "dailyCeilingMg": 4000,
+      "warningThresholdMg": 3000,
+      "unit": "mg",
+      "riskCategory": "ANTICOAGULATION_BLEEDING",
+      "fdaReference": "FDA Aspirin Labeling & Bleeding Risk Guidance",
+      "fdaUrl": "https://www.fda.gov/drugs/safe-daily-use-aspirin/use-aspirin-primary-prevention-heart-attack-and-stroke",
+      "synonyms": ["aspirin", "asa", "acetylsalicylic acid", "bayer aspirin", "ecotrin", "bufferin"]
+    },
+    {
+      "rxcui": "11289",
+      "genericName": "warfarin",
+      "displayName": "Warfarin Sodium",
+      "dailyCeilingMg": 15,
+      "warningThresholdMg": 10,
+      "unit": "mg",
+      "riskCategory": "ANTICOAGULATION_BLEEDING",
+      "fdaReference": "FDA Boxed Warning: Warfarin Sodium Bleeding Risk & INR-Guided Individualized Reference",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=warfarin",
+      "synonyms": ["warfarin", "warfarin sodium", "coumadin", "jantoven"]
+    },
+    {
+      "rxcui": "1364430",
+      "genericName": "apixaban",
+      "displayName": "Apixaban",
+      "dailyCeilingMg": 20,
+      "warningThresholdMg": 10,
+      "unit": "mg",
+      "riskCategory": "ANTICOAGULATION_BLEEDING",
+      "fdaReference": "FDA Prescribing Information: Apixaban (Eliquis) Hemorrhage & Duplication Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=apixaban",
+      "synonyms": ["apixaban", "eliquis"]
+    },
+    {
+      "rxcui": "1114195",
+      "genericName": "rivaroxaban",
+      "displayName": "Rivaroxaban",
+      "dailyCeilingMg": 30,
+      "warningThresholdMg": 20,
+      "unit": "mg",
+      "riskCategory": "ANTICOAGULATION_BLEEDING",
+      "fdaReference": "FDA Prescribing Information: Rivaroxaban (Xarelto) Anticoagulation Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=rivaroxaban",
+      "synonyms": ["rivaroxaban", "xarelto"]
+    },
+    {
+      "rxcui": "32968",
+      "genericName": "clopidogrel",
+      "displayName": "Clopidogrel Bisulfate",
+      "dailyCeilingMg": 75,
+      "warningThresholdMg": 75,
+      "unit": "mg",
+      "riskCategory": "ANTICOAGULATION_BLEEDING",
+      "fdaReference": "FDA Prescribing Information: Clopidogrel Maintenance 75 mg/day & CYP2C19 Interaction",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=clopidogrel",
+      "synonyms": ["clopidogrel", "clopidogrel bisulfate", "plavix"]
+    },
+    {
+      "rxcui": "83367",
+      "genericName": "atorvastatin",
+      "displayName": "Atorvastatin Calcium",
+      "dailyCeilingMg": 80,
+      "warningThresholdMg": 40,
+      "unit": "mg",
+      "riskCategory": "RHABDOMYOLYSIS_HEPATIC",
+      "fdaReference": "FDA Prescribing Information: Atorvastatin Maximum 80 mg/day & Statin Myopathy Warning",
+      "fdaUrl": "https://www.fda.gov/drugs/information-drug-class/statins",
+      "synonyms": ["atorvastatin", "atorvastatin calcium", "lipitor"]
+    },
+    {
+      "rxcui": "36567",
+      "genericName": "simvastatin",
+      "displayName": "Simvastatin",
+      "dailyCeilingMg": 40,
+      "warningThresholdMg": 20,
+      "unit": "mg",
+      "riskCategory": "RHABDOMYOLYSIS_HEPATIC",
+      "fdaReference": "FDA Drug Safety Communication: Simvastatin 80 mg Restriction & Myopathy Risk",
+      "fdaUrl": "https://www.fda.gov/drugs/information-drug-class/statins",
+      "synonyms": ["simvastatin", "zocor"]
+    },
+    {
+      "rxcui": "301542",
+      "genericName": "rosuvastatin",
+      "displayName": "Rosuvastatin Calcium",
+      "dailyCeilingMg": 40,
+      "warningThresholdMg": 20,
+      "unit": "mg",
+      "riskCategory": "RHABDOMYOLYSIS_HEPATIC",
+      "fdaReference": "FDA Prescribing Information: Rosuvastatin Maximum 40 mg/day",
+      "fdaUrl": "https://www.fda.gov/drugs/information-drug-class/statins",
+      "synonyms": ["rosuvastatin", "rosuvastatin calcium", "crestor"]
+    },
+    {
+      "rxcui": "42463",
+      "genericName": "pravastatin",
+      "displayName": "Pravastatin Sodium",
+      "dailyCeilingMg": 80,
+      "warningThresholdMg": 40,
+      "unit": "mg",
+      "riskCategory": "RHABDOMYOLYSIS_HEPATIC",
+      "fdaReference": "FDA Prescribing Information: Pravastatin Maximum 80 mg/day",
+      "fdaUrl": "https://www.fda.gov/drugs/information-drug-class/statins",
+      "synonyms": ["pravastatin", "pravastatin sodium", "pravachol"]
+    },
+    {
+      "rxcui": "29046",
+      "genericName": "lisinopril",
+      "displayName": "Lisinopril",
+      "dailyCeilingMg": 40,
+      "warningThresholdMg": 40,
+      "unit": "mg",
+      "riskCategory": "HYPERKALEMIA_HYPOTENSION",
+      "fdaReference": "FDA Prescribing Information: Lisinopril Typical Maximum 40 mg/day (Hypertension/HF)",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=lisinopril",
+      "synonyms": ["lisinopril", "prinivil", "zestril", "qbrelis"]
+    },
+    {
+      "rxcui": "3827",
+      "genericName": "enalapril",
+      "displayName": "Enalapril Maleate",
+      "dailyCeilingMg": 40,
+      "warningThresholdMg": 20,
+      "unit": "mg",
+      "riskCategory": "HYPERKALEMIA_HYPOTENSION",
+      "fdaReference": "FDA Prescribing Information: Enalapril Maximum 40 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=enalapril",
+      "synonyms": ["enalapril", "enalapril maleate", "vasotec"]
+    },
+    {
+      "rxcui": "52175",
+      "genericName": "losartan",
+      "displayName": "Losartan Potassium",
+      "dailyCeilingMg": 100,
+      "warningThresholdMg": 100,
+      "unit": "mg",
+      "riskCategory": "HYPERKALEMIA_HYPOTENSION",
+      "fdaReference": "FDA Prescribing Information: Losartan Maximum 100 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=losartan",
+      "synonyms": ["losartan", "losartan potassium", "cozaar"]
+    },
+    {
+      "rxcui": "6918",
+      "genericName": "metoprolol",
+      "displayName": "Metoprolol Tartrate / Succinate",
+      "dailyCeilingMg": 400,
+      "warningThresholdMg": 200,
+      "unit": "mg",
+      "riskCategory": "BRADYCARDIA_HYPOTENSION",
+      "fdaReference": "FDA Prescribing Information: Metoprolol Maximum 400 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=metoprolol",
+      "synonyms": ["metoprolol", "metoprolol tartrate", "metoprolol succinate", "lopressor", "toprol-xl", "toprol"]
+    },
+    {
+      "rxcui": "20352",
+      "genericName": "carvedilol",
+      "displayName": "Carvedilol",
+      "dailyCeilingMg": 100,
+      "warningThresholdMg": 50,
+      "unit": "mg",
+      "riskCategory": "BRADYCARDIA_HYPOTENSION",
+      "fdaReference": "FDA Prescribing Information: Carvedilol Maximum 50-100 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=carvedilol",
+      "synonyms": ["carvedilol", "coreg"]
+    },
+    {
+      "rxcui": "1202",
+      "genericName": "atenolol",
+      "displayName": "Atenolol",
+      "dailyCeilingMg": 100,
+      "warningThresholdMg": 100,
+      "unit": "mg",
+      "riskCategory": "BRADYCARDIA_HYPOTENSION",
+      "fdaReference": "FDA Prescribing Information: Atenolol Maximum 100 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=atenolol",
+      "synonyms": ["atenolol", "tenormin"]
+    },
+    {
+      "rxcui": "17767",
+      "genericName": "amlodipine",
+      "displayName": "Amlodipine Besylate",
+      "dailyCeilingMg": 10,
+      "warningThresholdMg": 10,
+      "unit": "mg",
+      "riskCategory": "BRADYCARDIA_HYPOTENSION",
+      "fdaReference": "FDA Prescribing Information: Amlodipine Maximum 10 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=amlodipine",
+      "synonyms": ["amlodipine", "amlodipine besylate", "norvasc"]
+    },
+    {
+      "rxcui": "6809",
+      "genericName": "metformin",
+      "displayName": "Metformin Hydrochloride",
+      "dailyCeilingMg": 2550,
+      "warningThresholdMg": 2000,
+      "unit": "mg",
+      "riskCategory": "HYPOGLYCEMIA_LACTIC_ACIDOSIS",
+      "fdaReference": "FDA Boxed Warning: Metformin Lactic Acidosis & Adult Maximum 2,550 mg/day (ER 2,000 mg/day)",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=metformin",
+      "synonyms": ["metformin", "metformin hcl", "metformin er", "glucophage", "fortamet"]
+    },
+    {
+      "rxcui": "4821",
+      "genericName": "glipizide",
+      "displayName": "Glipizide",
+      "dailyCeilingMg": 40,
+      "warningThresholdMg": 20,
+      "unit": "mg",
+      "riskCategory": "HYPOGLYCEMIA_LACTIC_ACIDOSIS",
+      "fdaReference": "FDA Prescribing Information: Glipizide Maximum 40 mg/day (ER 20 mg/day)",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=glipizide",
+      "synonyms": ["glipizide", "glucotrol", "glucotrol xl"]
+    },
+    {
+      "rxcui": "7646",
+      "genericName": "omeprazole",
+      "displayName": "Omeprazole",
+      "dailyCeilingMg": 40,
+      "warningThresholdMg": 40,
+      "unit": "mg",
+      "riskCategory": "ELECTROLYTE_INTERACTION",
+      "fdaReference": "FDA Prescribing Information: Omeprazole Standard Maintenance Maximum 40 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=omeprazole",
+      "synonyms": ["omeprazole", "prilosec", "prilosec otc"]
+    },
+    {
+      "rxcui": "40790",
+      "genericName": "pantoprazole",
+      "displayName": "Pantoprazole Sodium",
+      "dailyCeilingMg": 80,
+      "warningThresholdMg": 40,
+      "unit": "mg",
+      "riskCategory": "ELECTROLYTE_INTERACTION",
+      "fdaReference": "FDA Prescribing Information: Pantoprazole Standard Maximum 40-80 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=pantoprazole",
+      "synonyms": ["pantoprazole", "pantoprazole sodium", "protonix"]
+    },
+    {
+      "rxcui": "8591",
+      "genericName": "potassium chloride",
+      "displayName": "Potassium Chloride",
+      "dailyCeilingMg": 3000,
+      "warningThresholdMg": 1500,
+      "unit": "mg",
+      "riskCategory": "HYPERKALEMIA_HYPOTENSION",
+      "fdaReference": "FDA Potassium Chloride Labeling: 1,500 mg = 20 mEq KCl; Hyperkalemia Reference Ceiling 3,000 mg/day (40 mEq) Without Lab Monitoring",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=potassium+chloride",
+      "synonyms": ["potassium chloride", "kcl", "klor-con", "k-dur", "potassium"]
+    },
+    {
+      "rxcui": "9997",
+      "genericName": "spironolactone",
+      "displayName": "Spironolactone",
+      "dailyCeilingMg": 200,
+      "warningThresholdMg": 100,
+      "unit": "mg",
+      "riskCategory": "HYPERKALEMIA_HYPOTENSION",
+      "fdaReference": "FDA Prescribing Information: Spironolactone Hyperkalemia Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=spironolactone",
+      "synonyms": ["spironolactone", "aldactone"]
+    },
+    {
+      "rxcui": "4603",
+      "genericName": "furosemide",
+      "displayName": "Furosemide",
+      "dailyCeilingMg": 600,
+      "warningThresholdMg": 160,
+      "unit": "mg",
+      "riskCategory": "ELECTROLYTE_INTERACTION",
+      "fdaReference": "FDA Boxed Warning: Furosemide Fluid & Electrolyte Depletion",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=furosemide",
+      "synonyms": ["furosemide", "lasix"]
+    },
+    {
+      "rxcui": "136411",
+      "genericName": "sildenafil",
+      "displayName": "Sildenafil Citrate",
+      "dailyCeilingMg": 100,
+      "warningThresholdMg": 100,
+      "unit": "mg",
+      "riskCategory": "SEVERE_HYPOTENSION",
+      "fdaReference": "FDA Prescribing Information: Sildenafil Contraindication With Organic Nitrates",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=sildenafil",
+      "synonyms": ["sildenafil", "sildenafil citrate", "viagra", "revatio"]
+    },
+    {
+      "rxcui": "4917",
+      "genericName": "nitroglycerin",
+      "displayName": "Nitroglycerin",
+      "dailyCeilingMg": 20,
+      "warningThresholdMg": 10,
+      "unit": "mg",
+      "riskCategory": "SEVERE_HYPOTENSION",
+      "fdaReference": "FDA Prescribing Information: Nitroglycerin (Sublingual 0.4 mg PRN; Contraindicated With PDE5 Inhibitors)",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=nitroglycerin",
+      "synonyms": ["nitroglycerin", "nitrostat", "ntg", "nitro-dur"]
+    },
+    {
+      "rxcui": "3498",
+      "genericName": "diphenhydramine",
+      "displayName": "Diphenhydramine HCl",
+      "dailyCeilingMg": 300,
+      "warningThresholdMg": 150,
+      "unit": "mg",
+      "riskCategory": "CNS_SEDATION",
+      "fdaReference": "FDA OTC Monograph: Diphenhydramine Adult Maximum 300 mg/day; Beers Criteria Caution in Older Adults",
+      "fdaUrl": "https://www.fda.gov/drugs/drug-safety-and-availability/fda-warns-about-serious-problems-high-doses-allergy-medicine-diphenhydramine-benadryl",
+      "synonyms": ["diphenhydramine", "diphenhydramine hcl", "diphenhydramine citrate", "benadryl", "zzzquil"]
+    },
+    {
+      "rxcui": "25480",
+      "genericName": "gabapentin",
+      "displayName": "Gabapentin",
+      "dailyCeilingMg": 3600,
+      "warningThresholdMg": 1800,
+      "unit": "mg",
+      "riskCategory": "CNS_SEDATION",
+      "fdaReference": "FDA Drug Safety Communication: Gabapentinoids Respiratory Depression & Maximum 3,600 mg/day",
+      "fdaUrl": "https://www.fda.gov/drugs/drug-safety-and-availability/fda-warns-about-serious-breathing-problems-seizure-and-nerve-pain-medicines-gabapentin-neurontin",
+      "synonyms": ["gabapentin", "neurontin", "gralise"]
+    },
+    {
+      "rxcui": "596",
+      "genericName": "alprazolam",
+      "displayName": "Alprazolam",
+      "dailyCeilingMg": 4,
+      "warningThresholdMg": 2,
+      "unit": "mg",
+      "riskCategory": "CNS_SEDATION",
+      "fdaReference": "FDA Boxed Warning: Benzodiazepines Concurrent Use With Opioids",
+      "fdaUrl": "https://www.fda.gov/drugs/drug-safety-and-availability/fda-drug-safety-communication-fda-warns-about-serious-risks-and-death-when-combining-opioid-pain-or",
+      "synonyms": ["alprazolam", "xanax", "niravam"]
+    },
+    {
+      "rxcui": "36437",
+      "genericName": "sertraline",
+      "displayName": "Sertraline Hydrochloride",
+      "dailyCeilingMg": 200,
+      "warningThresholdMg": 150,
+      "unit": "mg",
+      "riskCategory": "SEROTONIN_CNS",
+      "fdaReference": "FDA Prescribing Information: Sertraline Maximum 200 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=sertraline",
+      "synonyms": ["sertraline", "sertraline hcl", "zoloft"]
+    },
+    {
+      "rxcui": "10582",
+      "genericName": "levothyroxine",
+      "displayName": "Levothyroxine Sodium (mg eq.)",
+      "dailyCeilingMg": 0.3,
+      "warningThresholdMg": 0.2,
+      "unit": "mg",
+      "riskCategory": "THYROID_CARDIAC",
+      "fdaReference": "FDA Prescribing Information: Levothyroxine Narrow Therapeutic Index (0.3 mg = 300 mcg)",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=levothyroxine",
+      "synonyms": ["levothyroxine", "levothyroxine sodium", "synthroid", "levoxyl", "tirosint"]
+    },
+    {
+      "rxcui": "3289",
+      "genericName": "dextromethorphan",
+      "displayName": "Dextromethorphan HBr",
+      "dailyCeilingMg": 120,
+      "warningThresholdMg": 90,
+      "unit": "mg",
+      "riskCategory": "SEROTONIN_CNS",
+      "fdaReference": "FDA OTC Antitussive Monograph: Dextromethorphan Maximum 120 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=dextromethorphan",
+      "synonyms": ["dextromethorphan", "dextromethorphan hbr", "dxm", "robitussin dm"]
+    },
+    {
+      "rxcui": "5956",
+      "genericName": "iodinated contrast",
+      "displayName": "Iodinated Contrast Media (Iohexol/Iopamidol)",
+      "dailyCeilingMg": 100000,
+      "warningThresholdMg": 50000,
+      "unit": "mg",
+      "riskCategory": "NEPHROTOXICITY",
+      "fdaReference": "FDA Metformin Labeling: Temporary Hold Guidance Around Iodinated Contrast Imaging",
+      "fdaUrl": "https://www.fda.gov/drugs/drug-safety-and-availability/fda-drug-safety-communication-fda-revises-warnings-regarding-use-diabetes-medicine-metformin-certain",
+      "synonyms": ["iodinated contrast", "iv contrast", "ct contrast", "iohexol", "omnipaque", "iopamidol"]
+    },
+    {
+      "rxcui": "703",
+      "genericName": "amiodarone",
+      "displayName": "Amiodarone Hydrochloride",
+      "dailyCeilingMg": 400,
+      "warningThresholdMg": 200,
+      "unit": "mg",
+      "riskCategory": "QT_PROLONGATION_ELECTROLYTE",
+      "fdaReference": "FDA Boxed Warning: Amiodarone Potent CYP Inhibitor & Organ Toxicity",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=amiodarone",
+      "synonyms": ["amiodarone", "amiodarone hcl", "cordarone", "pacerone"]
+    }
+  ],
+  "brandProducts": [
+    {
+      "brandName": "Norco 5/325",
+      "aliases": ["Norco", "Norco 5-325", "Norco 5/325 mg", "Hydrocodone-Acetaminophen 5-325", "Hydrocodone/APAP 5/325", "Hydrocodone Bitartrate / Acetaminophen 5 mg / 325 mg"],
+      "rxcui": "857005",
+      "defaultComponents": [
+        { "genericName": "hydrocodone", "strengthMg": 5 },
+        { "genericName": "acetaminophen", "strengthMg": 325 }
+      ]
+    },
+    {
+      "brandName": "Norco 10/325",
+      "aliases": ["Norco 10-325", "Norco 10/325 mg", "Hydrocodone-Acetaminophen 10-325", "Hydrocodone/APAP 10/325"],
+      "rxcui": "856999",
+      "defaultComponents": [
+        { "genericName": "hydrocodone", "strengthMg": 10 },
+        { "genericName": "acetaminophen", "strengthMg": 325 }
+      ]
+    },
+    {
+      "brandName": "Vicodin 5/300",
+      "aliases": ["Vicodin", "Vicodin 5-300", "Vicodin 5/300 mg", "Hydrocodone-Acetaminophen 5-300"],
+      "rxcui": "857002",
+      "defaultComponents": [
+        { "genericName": "hydrocodone", "strengthMg": 5 },
+        { "genericName": "acetaminophen", "strengthMg": 300 }
+      ]
+    },
+    {
+      "brandName": "Percocet 5/325",
+      "aliases": ["Percocet", "Percocet 5-325", "Percocet 5/325 mg", "Oxycodone-Acetaminophen 5-325", "Endocet 5/325"],
+      "rxcui": "1049221",
+      "defaultComponents": [
+        { "genericName": "oxycodone", "strengthMg": 5 },
+        { "genericName": "acetaminophen", "strengthMg": 325 }
+      ]
+    },
+    {
+      "brandName": "Ultracet 37.5/325",
+      "aliases": ["Ultracet", "Tramadol-Acetaminophen 37.5-325", "Tramadol/APAP 37.5/325"],
+      "rxcui": "835603",
+      "defaultComponents": [
+        { "genericName": "tramadol", "strengthMg": 37.5 },
+        { "genericName": "acetaminophen", "strengthMg": 325 }
+      ]
+    },
+    {
+      "brandName": "Tylenol #3",
+      "aliases": ["Tylenol with Codeine #3", "Acetaminophen-Codeine 300-30", "Tylenol 3"],
+      "rxcui": "993781",
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 300 },
+        { "genericName": "codeine", "strengthMg": 30 }
+      ]
+    },
+    {
+      "brandName": "Tylenol Extra Strength 500 mg",
+      "aliases": ["Tylenol Extra Strength", "Tylenol 500", "Tylenol 500 mg", "Extra Strength Tylenol", "Tylenol Extra Strength Caplets 500 mg", "Acetaminophen 500 mg"],
+      "rxcui": "209459",
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 500 }
+      ]
+    },
+    {
+      "brandName": "Tylenol Regular Strength 325 mg",
+      "aliases": ["Tylenol Regular Strength", "Tylenol 325", "Tylenol 325 mg", "Acetaminophen 325 mg"],
+      "rxcui": "209387",
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 325 }
+      ]
+    },
+    {
+      "brandName": "Tylenol PM 500/25",
+      "aliases": ["Tylenol PM", "Tylenol PM Extra Strength", "Acetaminophen-Diphenhydramine 500-25"],
+      "rxcui": "1049630",
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 500 },
+        { "genericName": "diphenhydramine", "strengthMg": 25 }
+      ]
+    },
+    {
+      "brandName": "Excedrin Extra Strength",
+      "aliases": ["Excedrin", "Excedrin Migraine", "Acetaminophen-Aspirin-Caffeine 250-250-65"],
+      "rxcui": "217020",
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 250 },
+        { "genericName": "aspirin", "strengthMg": 250 }
+      ]
+    },
+    {
+      "brandName": "Theraflu Nighttime Severe",
+      "aliases": ["Theraflu Nighttime", "Theraflu Severe Cold & Cough Nighttime"],
+      "rxcui": "1092422",
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 650 },
+        { "genericName": "diphenhydramine", "strengthMg": 25 }
+      ]
+    },
+    {
+      "brandName": "DayQuil Cold & Flu",
+      "aliases": ["DayQuil", "Vicks DayQuil LiquiCaps", "DayQuil 325"],
+      "rxcui": "1043400",
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 325 },
+        { "genericName": "dextromethorphan", "strengthMg": 10 }
+      ]
+    },
+    {
+      "brandName": "Advil 200 mg",
+      "aliases": ["Advil", "Advil 200", "Advil Liqui-Gels 200 mg", "Advil Tablets 200 mg", "Ibuprofen 200 mg"],
+      "rxcui": "206821",
+      "defaultComponents": [
+        { "genericName": "ibuprofen", "strengthMg": 200 }
+      ]
+    },
+    {
+      "brandName": "Motrin IB 600 mg",
+      "aliases": ["Motrin IB", "Motrin 600", "Motrin 600 mg", "Motrin IB 600", "Ibuprofen 600 mg"],
+      "rxcui": "197806",
+      "defaultComponents": [
+        { "genericName": "ibuprofen", "strengthMg": 600 }
+      ]
+    },
+    {
+      "brandName": "Motrin IB 200 mg",
+      "aliases": ["Motrin 200", "Motrin 200 mg", "Motrin IB Caplets 200 mg"],
+      "rxcui": "206834",
+      "defaultComponents": [
+        { "genericName": "ibuprofen", "strengthMg": 200 }
+      ]
+    },
+    {
+      "brandName": "Advil PM 200/38",
+      "aliases": ["Advil PM", "Ibuprofen-Diphenhydramine 200-38"],
+      "rxcui": "1049635",
+      "defaultComponents": [
+        { "genericName": "ibuprofen", "strengthMg": 200 },
+        { "genericName": "diphenhydramine", "strengthMg": 38 }
+      ]
+    },
+    {
+      "brandName": "Aleve 220 mg",
+      "aliases": ["Aleve", "Aleve 220", "Naproxen Sodium 220 mg"],
+      "rxcui": "849431",
+      "defaultComponents": [
+        { "genericName": "naproxen", "strengthMg": 220 }
+      ]
+    },
+    {
+      "brandName": "Naprosyn 500 mg",
+      "aliases": ["Naprosyn", "Naproxen 500 mg"],
+      "rxcui": "198014",
+      "defaultComponents": [
+        { "genericName": "naproxen", "strengthMg": 500 }
+      ]
+    },
+    {
+      "brandName": "Mobic 15 mg",
+      "aliases": ["Mobic", "Meloxicam 15 mg"],
+      "rxcui": "311487",
+      "defaultComponents": [
+        { "genericName": "meloxicam", "strengthMg": 15 }
+      ]
+    },
+    {
+      "brandName": "Celebrex 200 mg",
+      "aliases": ["Celebrex", "Celecoxib 200 mg"],
+      "rxcui": "213469",
+      "defaultComponents": [
+        { "genericName": "celecoxib", "strengthMg": 200 }
+      ]
+    },
+    {
+      "brandName": "Voltaren 50 mg",
+      "aliases": ["Voltaren", "Diclofenac Sodium 50 mg", "Diclofenac 50 mg"],
+      "rxcui": "855926",
+      "defaultComponents": [
+        { "genericName": "diclofenac", "strengthMg": 50 }
+      ]
+    },
+    {
+      "brandName": "Coumadin 5 mg",
+      "aliases": ["Coumadin", "Coumadin 5", "Warfarin 5 mg", "Warfarin Sodium 5 mg", "Jantoven 5 mg"],
+      "rxcui": "855332",
+      "defaultComponents": [
+        { "genericName": "warfarin", "strengthMg": 5 }
+      ]
+    },
+    {
+      "brandName": "Coumadin 2 mg",
+      "aliases": ["Coumadin 2", "Warfarin 2 mg", "Warfarin Sodium 2 mg"],
+      "rxcui": "855302",
+      "defaultComponents": [
+        { "genericName": "warfarin", "strengthMg": 2 }
+      ]
+    },
+    {
+      "brandName": "Bayer Aspirin 325 mg",
+      "aliases": ["Bayer Aspirin", "Bayer 325", "Aspirin 325 mg", "Genuine Bayer Aspirin 325 mg", "Ecotrin 325 mg"],
+      "rxcui": "215499",
+      "defaultComponents": [
+        { "genericName": "aspirin", "strengthMg": 325 }
+      ]
+    },
+    {
+      "brandName": "Bayer Low Dose Aspirin 81 mg",
+      "aliases": ["Bayer 81 mg", "Baby Aspirin 81 mg", "Aspirin 81 mg", "Aspirin EC 81 mg"],
+      "rxcui": "243670",
+      "defaultComponents": [
+        { "genericName": "aspirin", "strengthMg": 81 }
+      ]
+    },
+    {
+      "brandName": "Eliquis 5 mg",
+      "aliases": ["Eliquis", "Apixaban 5 mg"],
+      "rxcui": "1364447",
+      "defaultComponents": [
+        { "genericName": "apixaban", "strengthMg": 5 }
+      ]
+    },
+    {
+      "brandName": "Xarelto 20 mg",
+      "aliases": ["Xarelto", "Rivaroxaban 20 mg"],
+      "rxcui": "1114198",
+      "defaultComponents": [
+        { "genericName": "rivaroxaban", "strengthMg": 20 }
+      ]
+    },
+    {
+      "brandName": "Plavix 75 mg",
+      "aliases": ["Plavix", "Clopidogrel 75 mg", "Clopidogrel Bisulfate 75 mg"],
+      "rxcui": "309362",
+      "defaultComponents": [
+        { "genericName": "clopidogrel", "strengthMg": 75 }
+      ]
+    },
+    {
+      "brandName": "Lipitor 40 mg",
+      "aliases": ["Lipitor", "Lipitor 40", "Lipitor 40 mg Tablets"],
+      "rxcui": "617311",
+      "defaultComponents": [
+        { "genericName": "atorvastatin", "strengthMg": 40 }
+      ]
+    },
+    {
+      "brandName": "Atorvastatin Calcium 40 mg",
+      "aliases": ["Atorvastatin 40 mg", "Atorvastatin Calcium", "Atorvastatin 40"],
+      "rxcui": "617310",
+      "defaultComponents": [
+        { "genericName": "atorvastatin", "strengthMg": 40 }
+      ]
+    },
+    {
+      "brandName": "Zocor 20 mg",
+      "aliases": ["Zocor", "Simvastatin 20 mg"],
+      "rxcui": "312961",
+      "defaultComponents": [
+        { "genericName": "simvastatin", "strengthMg": 20 }
+      ]
+    },
+    {
+      "brandName": "Crestor 20 mg",
+      "aliases": ["Crestor", "Rosuvastatin 20 mg", "Rosuvastatin Calcium 20 mg"],
+      "rxcui": "859749",
+      "defaultComponents": [
+        { "genericName": "rosuvastatin", "strengthMg": 20 }
+      ]
+    },
+    {
+      "brandName": "Pravachol 40 mg",
+      "aliases": ["Pravachol", "Pravastatin 40 mg", "Pravastatin Sodium 40 mg"],
+      "rxcui": "200033",
+      "defaultComponents": [
+        { "genericName": "pravastatin", "strengthMg": 40 }
+      ]
+    },
+    {
+      "brandName": "Prinivil 20 mg",
+      "aliases": ["Prinivil", "Zestril 20 mg", "Lisinopril 20 mg"],
+      "rxcui": "314077",
+      "defaultComponents": [
+        { "genericName": "lisinopril", "strengthMg": 20 }
+      ]
+    },
+    {
+      "brandName": "Zestril 10 mg",
+      "aliases": ["Zestril", "Lisinopril 10 mg"],
+      "rxcui": "314076",
+      "defaultComponents": [
+        { "genericName": "lisinopril", "strengthMg": 10 }
+      ]
+    },
+    {
+      "brandName": "Vasotec 10 mg",
+      "aliases": ["Vasotec", "Enalapril 10 mg", "Enalapril Maleate 10 mg"],
+      "rxcui": "197630",
+      "defaultComponents": [
+        { "genericName": "enalapril", "strengthMg": 10 }
+      ]
+    },
+    {
+      "brandName": "Cozaar 50 mg",
+      "aliases": ["Cozaar", "Losartan 50 mg", "Losartan Potassium 50 mg"],
+      "rxcui": "979467",
+      "defaultComponents": [
+        { "genericName": "losartan", "strengthMg": 50 }
+      ]
+    },
+    {
+      "brandName": "Lopressor 50 mg",
+      "aliases": ["Lopressor", "Toprol-XL 50 mg", "Metoprolol 50 mg", "Metoprolol Tartrate 50 mg", "Metoprolol Succinate 50 mg"],
+      "rxcui": "866924",
+      "defaultComponents": [
+        { "genericName": "metoprolol", "strengthMg": 50 }
+      ]
+    },
+    {
+      "brandName": "Coreg 12.5 mg",
+      "aliases": ["Coreg", "Carvedilol 12.5 mg"],
+      "rxcui": "200031",
+      "defaultComponents": [
+        { "genericName": "carvedilol", "strengthMg": 12.5 }
+      ]
+    },
+    {
+      "brandName": "Tenormin 50 mg",
+      "aliases": ["Tenormin", "Atenolol 50 mg"],
+      "rxcui": "197381",
+      "defaultComponents": [
+        { "genericName": "atenolol", "strengthMg": 50 }
+      ]
+    },
+    {
+      "brandName": "Norvasc 5 mg",
+      "aliases": ["Norvasc", "Amlodipine 5 mg", "Amlodipine Besylate 5 mg"],
+      "rxcui": "197361",
+      "defaultComponents": [
+        { "genericName": "amlodipine", "strengthMg": 5 }
+      ]
+    },
+    {
+      "brandName": "Glucophage 500 mg",
+      "aliases": ["Glucophage", "Metformin 500 mg", "Metformin HCl 500 mg", "Metformin ER 500 mg"],
+      "rxcui": "861007",
+      "defaultComponents": [
+        { "genericName": "metformin", "strengthMg": 500 }
+      ]
+    },
+    {
+      "brandName": "Glucotrol 5 mg",
+      "aliases": ["Glucotrol", "Glipizide 5 mg", "Glipizide XL 5 mg"],
+      "rxcui": "310489",
+      "defaultComponents": [
+        { "genericName": "glipizide", "strengthMg": 5 }
+      ]
+    },
+    {
+      "brandName": "Prilosec 20 mg",
+      "aliases": ["Prilosec", "Prilosec OTC", "Omeprazole 20 mg", "Omeprazole DR 20 mg"],
+      "rxcui": "198051",
+      "defaultComponents": [
+        { "genericName": "omeprazole", "strengthMg": 20 }
+      ]
+    },
+    {
+      "brandName": "Protonix 40 mg",
+      "aliases": ["Protonix", "Pantoprazole 40 mg", "Pantoprazole Sodium 40 mg"],
+      "rxcui": "314200",
+      "defaultComponents": [
+        { "genericName": "pantoprazole", "strengthMg": 40 }
+      ]
+    },
+    {
+      "brandName": "Klor-Con 20 mEq",
+      "aliases": ["Klor-Con", "Potassium Chloride 20 mEq", "Potassium Chloride ER 20 mEq", "K-Dur 20"],
+      "rxcui": "628958",
+      "defaultComponents": [
+        { "genericName": "potassium chloride", "strengthMg": 1500 }
+      ]
+    },
+    {
+      "brandName": "Aldactone 25 mg",
+      "aliases": ["Aldactone", "Spironolactone 25 mg"],
+      "rxcui": "198222",
+      "defaultComponents": [
+        { "genericName": "spironolactone", "strengthMg": 25 }
+      ]
+    },
+    {
+      "brandName": "Lasix 40 mg",
+      "aliases": ["Lasix", "Furosemide 40 mg"],
+      "rxcui": "310429",
+      "defaultComponents": [
+        { "genericName": "furosemide", "strengthMg": 40 }
+      ]
+    },
+    {
+      "brandName": "Viagra 50 mg",
+      "aliases": ["Viagra", "Sildenafil 50 mg", "Sildenafil Citrate 50 mg"],
+      "rxcui": "199246",
+      "defaultComponents": [
+        { "genericName": "sildenafil", "strengthMg": 50 }
+      ]
+    },
+    {
+      "brandName": "Nitrostat 0.4 mg",
+      "aliases": ["Nitrostat", "Nitroglycerin 0.4 mg", "Nitroglycerin Sublingual 0.4 mg"],
+      "rxcui": "317004",
+      "defaultComponents": [
+        { "genericName": "nitroglycerin", "strengthMg": 0.4 }
+      ]
+    },
+    {
+      "brandName": "Benadryl 25 mg",
+      "aliases": ["Benadryl", "Diphenhydramine 25 mg", "Diphenhydramine HCl 25 mg"],
+      "rxcui": "1049621",
+      "defaultComponents": [
+        { "genericName": "diphenhydramine", "strengthMg": 25 }
+      ]
+    },
+    {
+      "brandName": "Neurontin 300 mg",
+      "aliases": ["Neurontin", "Gabapentin 300 mg"],
+      "rxcui": "310431",
+      "defaultComponents": [
+        { "genericName": "gabapentin", "strengthMg": 300 }
+      ]
+    },
+    {
+      "brandName": "Xanax 0.5 mg",
+      "aliases": ["Xanax", "Alprazolam 0.5 mg"],
+      "rxcui": "197319",
+      "defaultComponents": [
+        { "genericName": "alprazolam", "strengthMg": 0.5 }
+      ]
+    },
+    {
+      "brandName": "Zoloft 50 mg",
+      "aliases": ["Zoloft", "Sertraline 50 mg", "Sertraline HCl 50 mg"],
+      "rxcui": "312940",
+      "defaultComponents": [
+        { "genericName": "sertraline", "strengthMg": 50 }
+      ]
+    },
+    {
+      "brandName": "Synthroid 50 mcg",
+      "aliases": ["Synthroid", "Levothyroxine 50 mcg", "Levothyroxine Sodium 50 mcg"],
+      "rxcui": "966222",
+      "defaultComponents": [
+        { "genericName": "levothyroxine", "strengthMg": 0.05 }
+      ]
+    },
+    {
+      "brandName": "Cordarone 200 mg",
+      "aliases": ["Cordarone", "Pacerone 200 mg", "Amiodarone 200 mg"],
+      "rxcui": "203150",
+      "defaultComponents": [
+        { "genericName": "amiodarone", "strengthMg": 200 }
+      ]
+    },
+    {
+      "brandName": "Omnipaque CT Contrast",
+      "aliases": ["IV Contrast", "Iodinated Contrast", "CT With Contrast", "Iohexol"],
+      "rxcui": "152503",
+      "defaultComponents": [
+        { "genericName": "iodinated contrast", "strengthMg": 30000 }
+      ]
+    }
+  ],
+  "interactionPairs": [
+    {
+      "ruleId": "RXN-INT-WARFARIN-ASPIRIN",
+      "ingredientA": "warfarin",
+      "ingredientB": "aspirin",
+      "severity": "CRITICAL",
+      "title": "Anticoagulant + Antiplatelet Bleeding Risk (Warfarin + Aspirin)",
+      "mechanismSummary": "Concurrent warfarin (Coumadin) and aspirin labels carry additive antithrombotic and GI mucosal bleeding risk.",
+      "caregiverActionPrompt": "Flag this label discrepancy for the prescribing clinician or anticoagulation clinic before taking both medications together.",
+      "fdaReference": "FDA Warfarin Sodium Medication Guide: Concurrent Aspirin / NSAID Bleeding Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=warfarin"
+    },
+    {
+      "ruleId": "RXN-INT-WARFARIN-IBUPROFEN",
+      "ingredientA": "warfarin",
+      "ingredientB": "ibuprofen",
+      "severity": "CRITICAL",
+      "title": "Anticoagulant + NSAID Hemorrhage Risk (Warfarin + Ibuprofen)",
+      "mechanismSummary": "NSAIDs such as ibuprofen inhibit platelet aggregation and irritate gastric mucosa while warfarin impairs clotting factor synthesis.",
+      "caregiverActionPrompt": "Notify the pharmacist or prescriber immediately to reconcile OTC/Rx NSAID labels alongside warfarin.",
+      "fdaReference": "FDA Warfarin Prescribing Information: NSAID Interaction Section",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=warfarin"
+    },
+    {
+      "ruleId": "RXN-INT-WARFARIN-NAPROXEN",
+      "ingredientA": "warfarin",
+      "ingredientB": "naproxen",
+      "severity": "CRITICAL",
+      "title": "Anticoagulant + NSAID Hemorrhage Risk (Warfarin + Naproxen)",
+      "mechanismSummary": "Concurrent naproxen and warfarin significantly elevates gastrointestinal and systemic bleeding risk.",
+      "caregiverActionPrompt": "Verify with a pharmacist or prescriber whether naproxen should be reconciled off the home medication list.",
+      "fdaReference": "FDA NSAID & Warfarin Drug Interaction Labeling",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=warfarin"
+    },
+    {
+      "ruleId": "RXN-INT-WARFARIN-AMIODARONE",
+      "ingredientA": "warfarin",
+      "ingredientB": "amiodarone",
+      "severity": "CRITICAL",
+      "title": "Potent CYP2C9 Anticoagulation Potentiation (Warfarin + Amiodarone)",
+      "mechanismSummary": "Amiodarone inhibits warfarin metabolism, raising INR and bleeding risk for weeks after initiation.",
+      "caregiverActionPrompt": "Confirm INR monitoring schedule and discharge reconciliation with the cardiology team or pharmacist.",
+      "fdaReference": "FDA Amiodarone & Warfarin Prescribing Information",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=amiodarone"
+    },
+    {
+      "ruleId": "RXN-INT-SILDENAFIL-NITROGLYCERIN",
+      "ingredientA": "sildenafil",
+      "ingredientB": "nitroglycerin",
+      "severity": "CRITICAL",
+      "title": "Contraindicated Severe Hypotension Pair (Sildenafil + Nitroglycerin)",
+      "mechanismSummary": "Organic nitrates and PDE5 inhibitors are FDA-contraindicated due to synergistic cGMP vasodilation and life-threatening blood pressure drops.",
+      "caregiverActionPrompt": "Escalate immediately to the prescriber or pharmacist before administering either product.",
+      "fdaReference": "FDA Sildenafil Prescribing Information: Contraindications (Nitrates)",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=sildenafil"
+    },
+    {
+      "ruleId": "RXN-INT-OPIOID-BENZO-HYDRO",
+      "ingredientA": "hydrocodone",
+      "ingredientB": "alprazolam",
+      "severity": "CRITICAL",
+      "title": "FDA Boxed Warning: Opioid + Benzodiazepine (Hydrocodone + Alprazolam)",
+      "mechanismSummary": "Concomitant opioids and benzodiazepines carry an FDA Boxed Warning for profound sedation and respiratory depression.",
+      "caregiverActionPrompt": "Confirm reconciliation plan and naloxone availability with the prescribing physician or pharmacist.",
+      "fdaReference": "FDA Drug Safety Communication: Combining Opioid Pain Medicines With Benzodiazepines",
+      "fdaUrl": "https://www.fda.gov/drugs/drug-safety-and-availability/fda-drug-safety-communication-fda-warns-about-serious-risks-and-death-when-combining-opioid-pain-or"
+    },
+    {
+      "ruleId": "RXN-INT-OPIOID-BENZO-OXY",
+      "ingredientA": "oxycodone",
+      "ingredientB": "alprazolam",
+      "severity": "CRITICAL",
+      "title": "FDA Boxed Warning: Opioid + Benzodiazepine (Oxycodone + Alprazolam)",
+      "mechanismSummary": "Concomitant oxycodone and alprazolam carry an FDA Boxed Warning for severe CNS and respiratory depression.",
+      "caregiverActionPrompt": "Confirm reconciliation plan directly with the prescribing physician or pharmacist.",
+      "fdaReference": "FDA Drug Safety Communication: Opioids and Benzodiazepines",
+      "fdaUrl": "https://www.fda.gov/drugs/drug-safety-and-availability/fda-drug-safety-communication-fda-warns-about-serious-risks-and-death-when-combining-opioid-pain-or"
+    },
+    {
+      "ruleId": "RXN-INT-LISINOPRIL-POTASSIUM",
+      "ingredientA": "lisinopril",
+      "ingredientB": "potassium chloride",
+      "severity": "WARNING",
+      "title": "Hyperkalemia Risk Pair (Lisinopril + Potassium Chloride)",
+      "mechanismSummary": "ACE inhibitors decrease aldosterone-mediated potassium excretion, increasing serum potassium when paired with potassium supplements.",
+      "caregiverActionPrompt": "Ask the prescriber or pharmacist to verify whether potassium supplementation is still indicated on the discharge plan.",
+      "fdaReference": "FDA Lisinopril Prescribing Information: Hyperkalemia Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=lisinopril"
+    },
+    {
+      "ruleId": "RXN-INT-LISINOPRIL-SPIRONOLACTONE",
+      "ingredientA": "lisinopril",
+      "ingredientB": "spironolactone",
+      "severity": "WARNING",
+      "title": "Dual Potassium-Sparing Risk (Lisinopril + Spironolactone)",
+      "mechanismSummary": "Combining an ACE inhibitor with a potassium-sparing diuretic raises hyperkalemia risk.",
+      "caregiverActionPrompt": "Verify electrolyte lab follow-up and active medication list with the prescribing clinician.",
+      "fdaReference": "FDA Lisinopril & Spironolactone Labeling",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=spironolactone"
+    },
+    {
+      "ruleId": "RXN-INT-METFORMIN-CONTRAST",
+      "ingredientA": "metformin",
+      "ingredientB": "iodinated contrast",
+      "severity": "CRITICAL",
+      "title": "Lactic Acidosis Hold Check (Metformin + Iodinated Contrast)",
+      "mechanismSummary": "FDA metformin labeling flags temporary hold and renal function re-evaluation around iodinated contrast procedures.",
+      "caregiverActionPrompt": "Confirm discharge hold/restart instructions with the radiology team or prescribing clinician.",
+      "fdaReference": "FDA Metformin Labeling: Iodinated Contrast Procedures Warning",
+      "fdaUrl": "https://www.fda.gov/drugs/drug-safety-and-availability/fda-drug-safety-communication-fda-revises-warnings-regarding-use-diabetes-medicine-metformin-certain"
+    },
+    {
+      "ruleId": "RXN-INT-APIXABAN-IBUPROFEN",
+      "ingredientA": "apixaban",
+      "ingredientB": "ibuprofen",
+      "severity": "CRITICAL",
+      "title": "DOAC + NSAID Bleeding Risk (Apixaban + Ibuprofen)",
+      "mechanismSummary": "Concurrent apixaban (Eliquis) and NSAIDs increases major gastrointestinal and systemic bleeding risk.",
+      "caregiverActionPrompt": "Verify OTC pain-reliever alternatives with a licensed pharmacist before combining with apixaban.",
+      "fdaReference": "FDA Eliquis Prescribing Information: Anticoagulant & NSAID Drug Interactions",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=apixaban"
+    },
+    {
+      "ruleId": "RXN-INT-CLOPIDOGREL-OMEPRAZOLE",
+      "ingredientA": "clopidogrel",
+      "ingredientB": "omeprazole",
+      "severity": "WARNING",
+      "title": "Reduced Antiplatelet Activation (Clopidogrel + Omeprazole)",
+      "mechanismSummary": "Omeprazole inhibits CYP2C19 conversion of clopidogrel to its active metabolite per FDA labeling.",
+      "caregiverActionPrompt": "Ask the pharmacist or cardiologist to review the PPI and antiplatelet labels on the discharge list.",
+      "fdaReference": "FDA Clopidogrel Boxed Warning & Omeprazole Interaction Communication",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=clopidogrel"
+    },
+    {
+      "ruleId": "RXN-INT-TRAMADOL-SERTRALINE",
+      "ingredientA": "tramadol",
+      "ingredientB": "sertraline",
+      "severity": "WARNING",
+      "title": "Serotonergic & Seizure Threshold Warning (Tramadol + Sertraline)",
+      "mechanismSummary": "Concurrent tramadol and SSRIs (sertraline) can elevate serotonin toxicity and seizure risk.",
+      "caregiverActionPrompt": "Flag this pair for the prescribing clinician or pharmacist during medication reconciliation.",
+      "fdaReference": "FDA Tramadol Prescribing Information: Serotonin Syndrome Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=tramadol"
+    },
+    {
+      "ruleId": "RXN-INT-SIMVASTATIN-AMIODARONE",
+      "ingredientA": "simvastatin",
+      "ingredientB": "amiodarone",
+      "severity": "WARNING",
+      "title": "CYP3A4 Statin Myopathy Risk (Simvastatin + Amiodarone)",
+      "mechanismSummary": "Amiodarone raises systemic simvastatin exposure and rhabdomyolysis risk.",
+      "caregiverActionPrompt": "Ask the pharmacist or clinician to verify the statin selection alongside amiodarone.",
+      "fdaReference": "FDA Drug Safety Communication: Simvastatin Dose Limitations With Amiodarone",
+      "fdaUrl": "https://www.fda.gov/drugs/information-drug-class/statins"
+    }
+  ],
+  "therapeuticClassDuplicates": [
+    {
+      "ruleId": "RXN-DUP-STATIN",
+      "className": "HMG-CoA Reductase Inhibitors (Statins)",
+      "severity": "WARNING",
+      "ingredients": ["atorvastatin", "simvastatin", "rosuvastatin", "pravastatin"],
+      "summary": "Multiple statin labels detected across discharge sheet and home pill bottles (e.g., brand Lipitor + generic Atorvastatin Calcium), risking unintentional double dosing and myopathy.",
+      "caregiverActionPrompt": "Verify with the pharmacist which single statin bottle should remain active and quarantine the duplicate bottle.",
+      "fdaReference": "FDA Statin Class Labeling: Duplicate Therapy & Myopathy Risk"
+    },
+    {
+      "ruleId": "RXN-DUP-NSAID",
+      "className": "Nonsteroidal Anti-Inflammatory Drugs (NSAIDs)",
+      "severity": "CRITICAL",
+      "ingredients": ["ibuprofen", "naproxen", "meloxicam", "celecoxib", "diclofenac"],
+      "summary": "Multiple NSAID products detected across discharge and home bottles (e.g., Advil + Motrin IB), increasing GI bleeding, ulceration, and renal injury risk.",
+      "caregiverActionPrompt": "Confirm with a pharmacist or prescriber before taking more than one NSAID-containing product.",
+      "fdaReference": "FDA NSAID Medication Guide: Avoid Concurrent Multi-NSAID Use"
+    },
+    {
+      "ruleId": "RXN-DUP-ACEI",
+      "className": "ACE Inhibitors",
+      "severity": "WARNING",
+      "ingredients": ["lisinopril", "enalapril"],
+      "summary": "Duplicate ACE inhibitor labels detected, increasing risks of hypotension, hyperkalemia, and renal impairment.",
+      "caregiverActionPrompt": "Reconcile active blood pressure bottles with the prescribing clinician or pharmacist.",
+      "fdaReference": "FDA ACE Inhibitor Class Labeling"
+    },
+    {
+      "ruleId": "RXN-DUP-BETABLOCKER",
+      "className": "Beta-Adrenergic Blockers",
+      "severity": "WARNING",
+      "ingredients": ["metoprolol", "carvedilol", "atenolol"],
+      "summary": "Duplicate beta-blocker labels detected, risking additive bradycardia, dizziness, or hypotension.",
+      "caregiverActionPrompt": "Confirm the single intended beta-blocker regimen with the prescribing clinician before making any changes.",
+      "fdaReference": "FDA Beta-Blocker Class Labeling"
+    },
+    {
+      "ruleId": "RXN-DUP-OPIOID",
+      "className": "Opioid Analgesics",
+      "severity": "CRITICAL",
+      "ingredients": ["hydrocodone", "oxycodone", "tramadol", "codeine"],
+      "summary": "Multiple opioid analgesic labels detected across bottles/discharge instructions, elevating respiratory depression and accidental overdose risk.",
+      "caregiverActionPrompt": "Contact the discharging care team or pharmacist immediately to clarify active post-operative pain bottles.",
+      "fdaReference": "FDA Opioid Analgesic REMS Labeling"
+    },
+    {
+      "ruleId": "RXN-DUP-PPI",
+      "className": "Proton Pump Inhibitors (PPIs)",
+      "severity": "WARNING",
+      "ingredients": ["omeprazole", "pantoprazole"],
+      "summary": "Duplicate proton pump inhibitor labels detected (e.g., OTC Prilosec alongside discharge Protonix).",
+      "caregiverActionPrompt": "Verify with the pharmacist whether only one acid-reducing medication should remain on the ledger.",
+      "fdaReference": "FDA Proton Pump Inhibitor Class Labeling"
+    },
+    {
+      "ruleId": "RXN-DUP-ANTICOAGULANT",
+      "className": "Oral Anticoagulants",
+      "severity": "CRITICAL",
+      "ingredients": ["warfarin", "apixaban", "rivaroxaban"],
+      "summary": "Duplicate oral anticoagulant therapy detected across labels, carrying critical risk of major hemorrhage.",
+      "caregiverActionPrompt": "Escalate immediately to the prescribing clinician or anticoagulation clinic before taking duplicate blood thinners.",
+      "fdaReference": "FDA Oral Anticoagulant Class Hemorrhage Warnings"
+    }
+  ]
+}

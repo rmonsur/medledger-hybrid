@@ -1,0 +1,57 @@
+{
+  "conditions": [],
+  "parameters": {
+    "cloud_model_name": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite"
+      },
+      "description": "Cloud Gemini model used by Firebase AI Logic SDK for ONLY_IN_CLOUD FDA search grounding and non-Apple-Intelligence / Judge Mode fallback.",
+      "valueType": "STRING"
+    },
+    "tts_model_name": {
+      "defaultValue": {
+        "value": "gemini-3.1-flash-tts-preview"
+      },
+      "description": "Cloud Gemini TTS model used for plain-language caregiver audio alert summaries.",
+      "valueType": "STRING"
+    },
+    "acetaminophen_ceiling_mg": {
+      "defaultValue": {
+        "value": "4000"
+      },
+      "description": "FDA adult 24-hour acetaminophen hepatotoxicity reference ceiling in milligrams (non-diagnostic label discrepancy threshold).",
+      "valueType": "NUMBER"
+    },
+    "ibuprofen_ceiling_mg": {
+      "defaultValue": {
+        "value": "3200"
+      },
+      "description": "FDA adult 24-hour prescription ibuprofen reference ceiling in milligrams (non-diagnostic label discrepancy threshold).",
+      "valueType": "NUMBER"
+    },
+    "strict_pii_redaction": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Enforces zero-egress local Optical PII Firewall masking before any extraction or cloud escalation (guarantees pii_bytes: 0).",
+      "valueType": "BOOLEAN"
+    },
+    "allow_cloud_fallback": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Permits Firebase AI Logic hybrid fallback to sanitized cloud inference on devices without Apple Intelligence or Chrome Gemini Nano weights.",
+      "valueType": "BOOLEAN"
+    },
+    "min_extraction_confidence": {
+      "defaultValue": {
+        "value": "0.75"
+      },
+      "description": "Minimum OCR/LLM extraction confidence required to auto-commit a medication entry; scores below 0.75 trigger the human verification gate.",
+      "valueType": "NUMBER"
+    }
+  },
+  "version": {
+    "description": "MedLedger Hybrid v2.0 initial Remote Config template"
+  }
+}
