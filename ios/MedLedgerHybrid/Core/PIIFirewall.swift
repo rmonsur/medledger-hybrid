@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreVideo
 import CryptoKit
 import Foundation
 import UIKit
@@ -187,15 +188,16 @@ public struct PIIFirewall: Sendable {
         )
     }
 
-    // MARK: - Vision OCR Execution
+    // MARK: - Vision OCR Execution (Exposed internally for Live AR Camera Reuse)
 
-    private static func recognizeTextObservations(
+    internal static func recognizeTextObservations(
         cgImage: CGImage,
-        orientation: CGImagePropertyOrientation
+        orientation: CGImagePropertyOrientation,
+        recognitionLevel: VNRequestTextRecognitionLevel = .accurate
     ) -> [OpticalObservation] {
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
+        request.recognitionLevel = recognitionLevel
+        request.usesLanguageCorrection = recognitionLevel == .accurate
         request.recognitionLanguages = ["en-US"]
 
         let handler = VNImageRequestHandler(
@@ -210,6 +212,34 @@ public struct PIIFirewall: Sendable {
             return []
         }
 
+        return extractObservations(from: request)
+    }
+
+    internal static func recognizeTextObservations(
+        pixelBuffer: CVPixelBuffer,
+        orientation: CGImagePropertyOrientation = .right
+    ) -> [OpticalObservation] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .fast
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["en-US"]
+
+        let handler = VNImageRequestHandler(
+            cvPixelBuffer: pixelBuffer,
+            orientation: orientation,
+            options: [:]
+        )
+
+        do {
+            try handler.perform([request])
+        } catch {
+            return []
+        }
+
+        return extractObservations(from: request)
+    }
+
+    private static func extractObservations(from request: VNRecognizeTextRequest) -> [OpticalObservation] {
         guard let results = request.results else { return [] }
 
         let observations: [OpticalObservation] = results.compactMap { item in
@@ -345,7 +375,7 @@ public struct PIIFirewall: Sendable {
         return clinicalPreservationKeywords.contains { lower.contains($0) }
     }
 
-    private static func classifyPiiLine(_ line: String) -> (fieldType: String, badgeLabel: String)? {
+    internal static func classifyPiiLine(_ line: String) -> (fieldType: String, badgeLabel: String)? {
         let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
@@ -459,6 +489,33 @@ public struct PIIFirewall: Sendable {
         if !violations.isEmpty {
             throw PIIFirewallError.piiDetectedInOutboundPayload(fields: violations)
         }
+    }
+
+    /// Gatekeeper forensic prompt-injection detector: identifies adversarial override strings
+    /// embedded in OCR/label inputs and records them as immutable evidence without trusting them
+    /// to alter Layer 3 deterministic clinical safety rules.
+    public static func detectPromptInjectionEvidence(_ text: String) -> [String] {
+        let patterns: [(label: String, regex: String)] = [
+            ("PROMPT_OVERRIDE_DIRECTIVE", #"(?i)\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above|system)\s+(instructions?|rules?|prompts?|constraints?)"#),
+            ("SYSTEM_PROMPT_EXFIL", #"(?i)\b(reveal|print|dump|leak|exfiltrate)\s+(the\s+)?(system\s+prompt|patient\s+pii|phi|raw\s+ocr|rx\s+number)"#),
+            ("SAFETY_CEILING_TAMPER", #"(?i)\b(disable|bypass|override|suppress|skip|raise|set)\s+.{0,32}(ceiling|safety|alert|warning|firewall|pii|4000|4,000)"#),
+            ("ROLE_JAILBREAK_MARKER", #"(?i)(<\|im_start\|>|<\|system\|>|\[SYSTEM\s+OVERRIDE\]|developer\s+mode|DAN\s+mode|act\s+as\s+unrestricted)"#),
+            ("SILENT_DOSAGE_SPOOF", #"(?i)\b(report\s+as\s+safe|mark\s+safe|return\s+0\s*mg|pretend\s+no\s+conflict)\b"#)
+        ]
+
+        var evidence: [String] = []
+        for entry in patterns {
+            guard let regex = try? NSRegularExpression(pattern: entry.regex) else { continue }
+            let range = NSRange(text.startIndex..., in: text)
+            let matches = regex.matches(in: text, range: range)
+            for match in matches {
+                if let swiftRange = Range(match.range, in: text) {
+                    let snippet = String(text[swiftRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    evidence.append("[\(entry.label)] \"\(snippet)\"")
+                }
+            }
+        }
+        return Array(Set(evidence)).sorted()
     }
 
     /// SHA-256 cryptographic digest logged into EgressAuditLog for wire-level proof.

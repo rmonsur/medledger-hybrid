@@ -28,17 +28,23 @@ public final class FirebaseManager {
     public private(set) var syncState: FirestoreSyncState = .localOnly
     public private(set) var pendingSyncCount: Int = 0
     public private(set) var lastSyncDate: Date?
+    /// Shared Caregiver Sync Room Code pairing iPhone SwiftUI <-> Chrome Web in real time.
+    public var syncRoomCode: String = "MED-2026"
+    public private(set) var activeRoomListenersConnected: Bool = false
 
     private var pendingItemsQueue: [MedicationItem] = []
     private var pendingAlertsQueue: [ReconciliationAlert] = []
+    private var pendingAuditLogsQueue: [EgressAuditLog] = []
     private var itemsListener: ListenerRegistration?
     private var alertsListener: ListenerRegistration?
+    private var auditLogsListener: ListenerRegistration?
 
     private init() {}
 
     isolated deinit {
         itemsListener?.remove()
         alertsListener?.remove()
+        auditLogsListener?.remove()
     }
 
     // MARK: - Safe App Check + FirebaseApp Initialization
@@ -57,8 +63,6 @@ public final class FirebaseManager {
 
         // CRITICAL: Configure App Check provider factory BEFORE FirebaseApp.configure().
         #if DEBUG
-        // Optional dynamic token injection via Xcode Scheme / CI environment variable.
-        // NEVER hardcode a debug token UUID in source code.
         if let envToken = ProcessInfo.processInfo.environment["AppCheckDebugToken"],
            !envToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             setenv("AppCheckDebugToken", envToken, 0)
@@ -117,7 +121,7 @@ public final class FirebaseManager {
             return
         }
 
-        // Anonymous Firebase Auth for scoped Firestore rules: users/{uid}/ledgers/{ledgerId}/...
+        // Anonymous Firebase Auth for scoped Firestore rules: users/{uid}/ledgers/{ledgerId}/... & syncRooms/{roomCode}/...
         do {
             if let existingUser = Auth.auth().currentUser {
                 currentUserId = existingUser.uid
@@ -126,7 +130,6 @@ public final class FirebaseManager {
                 currentUserId = authResult.user.uid
             }
         } catch {
-            // Retain deterministic local UID if offline or anonymous auth not yet enabled.
             currentUserId = Auth.auth().currentUser?.uid ?? "local-caregiver-demo"
         }
 
@@ -168,15 +171,22 @@ public final class FirebaseManager {
         }
     }
 
-    // MARK: - Firestore Offline-First Ledger Sync
+    // MARK: - Firestore Offline-First Ledger & Caregiver Sync Room Writes
 
-    /// Writes sanitized medication items (zero PII) to users/{uid}/ledgers/{ledgerId}/items/{itemId}.
-    /// When Airplane Mode is active, queues mutations locally and performs 0 network writes.
+    public static func sanitizedRoomCode(_ raw: String) -> String {
+        let upper = raw.uppercased().filter { $0.isLetter || $0.isNumber || $0 == "-" }
+        return upper.isEmpty ? "MED-2026" : String(upper.prefix(20))
+    }
+
+    /// Writes sanitized medication items (zero PII) to BOTH owner-scoped ledger
+    /// `users/{uid}/ledgers/{ledgerId}/items/{itemId}` and paired `syncRooms/{roomCode}/items/{itemId}`.
     public func syncLedgerItem(
         _ item: MedicationItem,
-        ledgerId: String,
+        ledgerId: String = "post-discharge-2026",
+        roomCode: String? = nil,
         airplaneMode: Bool
     ) async {
+        let activeRoom = Self.sanitizedRoomCode(roomCode ?? syncRoomCode)
         if airplaneMode || !isConfigured {
             enqueueItem(item)
             syncState = isConfigured ? .offlineQueued : .localOnly
@@ -184,16 +194,22 @@ public final class FirebaseManager {
         }
 
         let db = Firestore.firestore()
-        let docRef = db
+        let userDocRef = db
             .collection("users")
             .document(currentUserId)
             .collection("ledgers")
             .document(ledgerId)
             .collection("items")
             .document(item.id)
+        let roomDocRef = db
+            .collection("syncRooms")
+            .document(activeRoom)
+            .collection("items")
+            .document(item.id)
 
         do {
-            try docRef.setData(from: item, merge: true)
+            try userDocRef.setData(from: item, merge: true)
+            try roomDocRef.setData(from: item, merge: true)
             lastSyncDate = Date()
             syncState = pendingSyncCount == 0 ? .synced : .offlineQueued
         } catch {
@@ -204,9 +220,11 @@ public final class FirebaseManager {
 
     public func syncAlert(
         _ alert: ReconciliationAlert,
-        ledgerId: String,
+        ledgerId: String = "post-discharge-2026",
+        roomCode: String? = nil,
         airplaneMode: Bool
     ) async {
+        let activeRoom = Self.sanitizedRoomCode(roomCode ?? syncRoomCode)
         if airplaneMode || !isConfigured {
             enqueueAlert(alert)
             syncState = isConfigured ? .offlineQueued : .localOnly
@@ -214,16 +232,22 @@ public final class FirebaseManager {
         }
 
         let db = Firestore.firestore()
-        let docRef = db
+        let userDocRef = db
             .collection("users")
             .document(currentUserId)
             .collection("ledgers")
             .document(ledgerId)
             .collection("alerts")
             .document(alert.id)
+        let roomDocRef = db
+            .collection("syncRooms")
+            .document(activeRoom)
+            .collection("alerts")
+            .document(alert.id)
 
         do {
-            try docRef.setData(from: alert, merge: true)
+            try userDocRef.setData(from: alert, merge: true)
+            try roomDocRef.setData(from: alert, merge: true)
             lastSyncDate = Date()
             syncState = pendingSyncCount == 0 ? .synced : .offlineQueued
         } catch {
@@ -232,17 +256,59 @@ public final class FirebaseManager {
         }
     }
 
+    public func syncAuditLog(
+        _ log: EgressAuditLog,
+        ledgerId: String = "post-discharge-2026",
+        roomCode: String? = nil,
+        airplaneMode: Bool
+    ) async {
+        let activeRoom = Self.sanitizedRoomCode(roomCode ?? syncRoomCode)
+        if airplaneMode || !isConfigured {
+            enqueueAuditLog(log)
+            syncState = isConfigured ? .offlineQueued : .localOnly
+            return
+        }
+
+        let db = Firestore.firestore()
+        let userDocRef = db
+            .collection("users")
+            .document(currentUserId)
+            .collection("ledgers")
+            .document(ledgerId)
+            .collection("auditLogs")
+            .document(log.id)
+        let roomDocRef = db
+            .collection("syncRooms")
+            .document(activeRoom)
+            .collection("auditLogs")
+            .document(log.id)
+
+        do {
+            try userDocRef.setData(from: log, merge: true)
+            try roomDocRef.setData(from: log, merge: true)
+            lastSyncDate = Date()
+            syncState = pendingSyncCount == 0 ? .synced : .offlineQueued
+        } catch {
+            enqueueAuditLog(log)
+            syncState = .offlineQueued
+        }
+    }
+
     /// Flushes queued offline mutations when Airplane Mode is disabled.
-    public func flushOfflineQueue(ledgerId: String) async {
-        guard !pendingItemsQueue.isEmpty || !pendingAlertsQueue.isEmpty else {
+    public func flushOfflineQueue(
+        ledgerId: String = "post-discharge-2026",
+        roomCode: String? = nil
+    ) async {
+        let activeRoom = Self.sanitizedRoomCode(roomCode ?? syncRoomCode)
+        guard !pendingItemsQueue.isEmpty || !pendingAlertsQueue.isEmpty || !pendingAuditLogsQueue.isEmpty else {
             syncState = isConfigured ? .synced : .localOnly
             return
         }
 
         guard isConfigured else {
-            // In Local Simulator Mode without a plist, clear local simulation queue cleanly.
             pendingItemsQueue.removeAll()
             pendingAlertsQueue.removeAll()
+            pendingAuditLogsQueue.removeAll()
             pendingSyncCount = 0
             lastSyncDate = Date()
             syncState = .localOnly
@@ -256,11 +322,13 @@ public final class FirebaseManager {
             .document(currentUserId)
             .collection("ledgers")
             .document(ledgerId)
+        let roomRef = db.collection("syncRooms").document(activeRoom)
 
         var remainingItems: [MedicationItem] = []
         for item in pendingItemsQueue {
             do {
                 try ledgerRef.collection("items").document(item.id).setData(from: item, merge: true)
+                try roomRef.collection("items").document(item.id).setData(from: item, merge: true)
             } catch {
                 remainingItems.append(item)
             }
@@ -270,36 +338,51 @@ public final class FirebaseManager {
         for alert in pendingAlertsQueue {
             do {
                 try ledgerRef.collection("alerts").document(alert.id).setData(from: alert, merge: true)
+                try roomRef.collection("alerts").document(alert.id).setData(from: alert, merge: true)
             } catch {
                 remainingAlerts.append(alert)
             }
         }
 
+        var remainingLogs: [EgressAuditLog] = []
+        for log in pendingAuditLogsQueue {
+            do {
+                try ledgerRef.collection("auditLogs").document(log.id).setData(from: log, merge: true)
+                try roomRef.collection("auditLogs").document(log.id).setData(from: log, merge: true)
+            } catch {
+                remainingLogs.append(log)
+            }
+        }
+
         pendingItemsQueue = remainingItems
         pendingAlertsQueue = remainingAlerts
-        pendingSyncCount = pendingItemsQueue.count + pendingAlertsQueue.count
+        pendingAuditLogsQueue = remainingLogs
+        recomputePendingCount()
         lastSyncDate = Date()
         syncState = pendingSyncCount == 0 ? .synced : .offlineQueued
     }
 
-    // MARK: - Realtime Snapshot Listeners (Lifecycle-Safe per Firebase Skill)
+    // MARK: - Live Caregiver Sync Room Snapshot Listeners (iPhone <-> Chrome Web)
 
     public func startRealtimeListeners(
-        ledgerId: String,
+        roomCode: String,
         onItems: @escaping @MainActor ([MedicationItem]) -> Void,
-        onAlerts: @escaping @MainActor ([ReconciliationAlert]) -> Void
+        onAlerts: @escaping @MainActor ([ReconciliationAlert]) -> Void,
+        onAuditLogs: (@MainActor ([EgressAuditLog]) -> Void)? = nil
     ) {
         stopRealtimeListeners()
-        guard isConfigured else { return }
+        let sanitizedRoom = Self.sanitizedRoomCode(roomCode)
+        syncRoomCode = sanitizedRoom
+
+        guard isConfigured else {
+            activeRoomListenersConnected = false
+            return
+        }
 
         let db = Firestore.firestore()
-        let ledgerRef = db
-            .collection("users")
-            .document(currentUserId)
-            .collection("ledgers")
-            .document(ledgerId)
+        let roomRef = db.collection("syncRooms").document(sanitizedRoom)
 
-        itemsListener = ledgerRef.collection("items").addSnapshotListener { snapshot, _ in
+        itemsListener = roomRef.collection("items").addSnapshotListener { snapshot, _ in
             guard let docs = snapshot?.documents, !docs.isEmpty else { return }
             let decoded = docs.compactMap { try? $0.data(as: MedicationItem.self) }
             if !decoded.isEmpty {
@@ -307,13 +390,25 @@ public final class FirebaseManager {
             }
         }
 
-        alertsListener = ledgerRef.collection("alerts").addSnapshotListener { snapshot, _ in
+        alertsListener = roomRef.collection("alerts").addSnapshotListener { snapshot, _ in
             guard let docs = snapshot?.documents, !docs.isEmpty else { return }
             let decoded = docs.compactMap { try? $0.data(as: ReconciliationAlert.self) }
             if !decoded.isEmpty {
                 Task { @MainActor in onAlerts(decoded) }
             }
         }
+
+        if let onAuditLogs {
+            auditLogsListener = roomRef.collection("auditLogs").addSnapshotListener { snapshot, _ in
+                guard let docs = snapshot?.documents, !docs.isEmpty else { return }
+                let decoded = docs.compactMap { try? $0.data(as: EgressAuditLog.self) }
+                if !decoded.isEmpty {
+                    Task { @MainActor in onAuditLogs(decoded) }
+                }
+            }
+        }
+
+        activeRoomListenersConnected = true
     }
 
     public func stopRealtimeListeners() {
@@ -321,6 +416,9 @@ public final class FirebaseManager {
         itemsListener = nil
         alertsListener?.remove()
         alertsListener = nil
+        auditLogsListener?.remove()
+        auditLogsListener = nil
+        activeRoomListenersConnected = false
     }
 
     // MARK: - Private Queue Helpers
@@ -328,12 +426,22 @@ public final class FirebaseManager {
     private func enqueueItem(_ item: MedicationItem) {
         pendingItemsQueue.removeAll { $0.id == item.id }
         pendingItemsQueue.append(item)
-        pendingSyncCount = pendingItemsQueue.count + pendingAlertsQueue.count
+        recomputePendingCount()
     }
 
     private func enqueueAlert(_ alert: ReconciliationAlert) {
         pendingAlertsQueue.removeAll { $0.id == alert.id }
         pendingAlertsQueue.append(alert)
-        pendingSyncCount = pendingItemsQueue.count + pendingAlertsQueue.count
+        recomputePendingCount()
+    }
+
+    private func enqueueAuditLog(_ log: EgressAuditLog) {
+        pendingAuditLogsQueue.removeAll { $0.id == log.id }
+        pendingAuditLogsQueue.append(log)
+        recomputePendingCount()
+    }
+
+    private func recomputePendingCount() {
+        pendingSyncCount = pendingItemsQueue.count + pendingAlertsQueue.count + pendingAuditLogsQueue.count
     }
 }

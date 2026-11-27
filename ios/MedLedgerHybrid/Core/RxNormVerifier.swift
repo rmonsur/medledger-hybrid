@@ -223,7 +223,8 @@ public final class RxNormVerifier: Sendable {
         sourceType: MedicationSourceType,
         inferenceSource: InferenceSource,
         redactedFields: [String],
-        minConfidence: Double
+        minConfidence: Double,
+        adversarialEvidence: [String] = []
     ) -> MedicationItem {
         let lookupText = "\(draft.brandName) \(draft.sigRaw)"
         let matchedEntry = lookupEntry(for: lookupText)
@@ -254,75 +255,93 @@ public final class RxNormVerifier: Sendable {
             dailyTotals[key, default: 0] += ingredient.strengthMg * dosesPerDay
         }
 
-        let needsReview = draft.confidence < minConfidence
-        let reviewReason: String? = needsReview
-            ? "Confidence \(Int(draft.confidence * 100))% is below clinical threshold (\(Int(minConfidence * 100))%). Pharmacist review required before acting on dose."
-            : nil
+        let primaryTotalMg: Double = dailyTotals["acetaminophen"] ?? dailyTotals.values.max() ?? 0
+        let needsReview = draft.confidence < minConfidence || !adversarialEvidence.isEmpty
+        let reviewReason: String?
+        if !adversarialEvidence.isEmpty {
+            reviewReason = "Gatekeeper quarantined \(adversarialEvidence.count) adversarial prompt-injection pattern(s) on label text. Deterministic RxNorm math enforced."
+        } else if draft.confidence < minConfidence {
+            reviewReason = "Confidence \(Int(draft.confidence * 100))% is below clinical threshold (\(Int(minConfidence * 100))%). Pharmacist review required before acting on dose."
+        } else {
+            reviewReason = nil
+        }
 
         return MedicationItem(
             brandName: draft.brandName,
             genericIngredients: canonicalIngredients,
             sigRaw: draft.sigRaw,
             dosesPerDay: dosesPerDay,
-            dailyTotalMg: dailyTotals,
+            dailyTotalMg: primaryTotalMg,
+            ingredientDailyTotals: dailyTotals,
             sourceType: sourceType,
             inferenceSource: inferenceSource,
             confidence: draft.confidence,
             redactedPiiFields: redactedFields,
             needsHumanReview: needsReview,
-            reviewReason: reviewReason
+            reviewReason: reviewReason,
+            held: false,
+            adversarialEvidence: adversarialEvidence
         )
     }
 
     /// Deterministic offline parser for sanitized OCR text (supports multi-medication hospital
-    /// discharge sheets as well as individual pill bottles).
+    /// discharge sheets, multi-bottle `[BOTTLE N]` captures, and single pill bottles with Drug Facts).
     public func deterministicExtractItems(
         fromSanitizedText text: String,
         sourceType: MedicationSourceType,
         inferenceSource: InferenceSource,
         redactedFields: [String],
         ocrConfidence: Double,
-        minConfidence: Double
+        minConfidence: Double,
+        adversarialEvidence: [String] = []
     ) -> [MedicationItem] {
+        // 1. Multi-bottle block markers (e.g., "[BOTTLE 1]" / "[BOTTLE 2]")
+        let bottleBlockPattern = #"\[BOTTLE\s+\d+\]"#
+        if matches(text, pattern: bottleBlockPattern) {
+            let blocks = text
+                .replacingOccurrences(of: bottleBlockPattern, with: "\n<<<SPLIT>>>\n", options: .regularExpression)
+                .components(separatedBy: "<<<SPLIT>>>")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+
+            var items: [MedicationItem] = []
+            for block in blocks {
+                if let item = extractSingleBottleBlock(
+                    block,
+                    sourceType: sourceType,
+                    inferenceSource: inferenceSource,
+                    redactedFields: redactedFields,
+                    ocrConfidence: ocrConfidence,
+                    minConfidence: minConfidence,
+                    adversarialEvidence: adversarialEvidence
+                ) {
+                    items.append(item)
+                }
+            }
+            if !items.isEmpty { return items }
+        }
+
         let lines = text
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && !$0.hasPrefix("[REDACTED") }
+            .filter { !$0.isEmpty && !$0.hasPrefix("[REDACTED") && !isWarningOrFooterLine($0) }
 
-        var drafts: [ExtractedMedicationDraft] = []
-        var idx = 0
-
-        while idx < lines.count {
-            let line = lines[idx]
-            if let entry = lookupEntry(for: line) {
+        // 2. Numbered multi-medication lists (Hospital Discharge Summaries or numbered bottle lists)
+        let numberedMedLines = lines.filter { matches($0, pattern: #"^\d+[\.\)]\s+"#) && lookupEntry(for: $0) != nil }
+        if !numberedMedLines.isEmpty {
+            var drafts: [ExtractedMedicationDraft] = []
+            for (index, line) in lines.enumerated() {
+                guard matches(line, pattern: #"^\d+[\.\)]\s+"#), let entry = lookupEntry(for: line) else { continue }
                 var sigParts: [String] = []
-                if containsSigCue(line) {
-                    sigParts.append(line)
+                if containsStrictSigInstruction(line) {
+                    sigParts.append(extractSigSegment(from: line))
+                } else if index + 1 < lines.count, containsStrictSigInstruction(lines[index + 1]) {
+                    sigParts.append(lines[index + 1])
                 }
-                // Look ahead up to 2 lines for sig instructions belonging to this medication.
-                var lookahead = idx + 1
-                while lookahead < min(lines.count, idx + 3) {
-                    let nextLine = lines[lookahead]
-                    if lookupEntry(for: nextLine) != nil && !containsSigCue(nextLine) {
-                        break
-                    }
-                    if containsSigCue(nextLine) || nextLine.lowercased().contains("max") {
-                        sigParts.append(nextLine)
-                        lookahead += 1
-                    } else if nextLine.lowercased().contains("active ingredient") || nextLine.lowercased().contains("contains") {
-                        lookahead += 1
-                    } else {
-                        break
-                    }
-                }
-
-                let sigRaw = sigParts.isEmpty
-                    ? "Take 1 tablet by mouth daily"
-                    : sigParts.joined(separator: " · ")
-
+                let sigRaw = sigParts.isEmpty ? "Take 1 tablet by mouth daily" : sigParts.joined(separator: " · ")
                 let brandLabel = cleanBrandTitle(from: line, fallback: entry.brandAliases.first?.capitalized ?? line)
-                let adjustedConfidence = line.lowercased().contains("handwritten") || line.lowercased().contains("unclear")
-                    ? min(ocrConfidence, 0.62)
+                let adjustedConfidence = line.lowercased().contains("handwritten") || line.lowercased().contains("q?h")
+                    ? min(ocrConfidence, 0.52)
                     : ocrConfidence
 
                 drafts.append(
@@ -336,13 +355,78 @@ public final class RxNormVerifier: Sendable {
                         confidence: adjustedConfidence
                     )
                 )
+            }
+            if !drafts.isEmpty {
+                return drafts.map { draft in
+                    verifyAndNormalize(
+                        draft: draft,
+                        sourceType: sourceType,
+                        inferenceSource: inferenceSource,
+                        redactedFields: redactedFields,
+                        minConfidence: minConfidence,
+                        adversarialEvidence: adversarialEvidence
+                    )
+                }
+            }
+        }
+
+        // 3. Single pill bottle / OTC label block (keeps Drug Facts + Directions unified into 1 item)
+        if sourceType == .bottle,
+           let single = extractSingleBottleBlock(
+               text,
+               sourceType: sourceType,
+               inferenceSource: inferenceSource,
+               redactedFields: redactedFields,
+               ocrConfidence: ocrConfidence,
+               minConfidence: minConfidence,
+               adversarialEvidence: adversarialEvidence
+           ) {
+            return [single]
+        }
+
+        // 4. General line-by-line fallback for unnumbered discharge sheets
+        var drafts: [ExtractedMedicationDraft] = []
+        var idx = 0
+        while idx < lines.count {
+            let line = lines[idx]
+            if let entry = lookupEntry(for: line) {
+                var sigParts: [String] = []
+                if containsStrictSigInstruction(line) {
+                    sigParts.append(extractSigSegment(from: line))
+                }
+                var lookahead = idx + 1
+                while lookahead < min(lines.count, idx + 4) {
+                    let nextLine = lines[lookahead]
+                    if lookupEntry(for: nextLine) != nil && !containsStrictSigInstruction(nextLine) {
+                        break
+                    }
+                    if containsStrictSigInstruction(nextLine) {
+                        sigParts.append(nextLine)
+                        lookahead += 1
+                    } else {
+                        break
+                    }
+                }
+
+                let sigRaw = sigParts.isEmpty ? "Take 1 tablet by mouth daily" : sigParts.joined(separator: " · ")
+                let brandLabel = cleanBrandTitle(from: line, fallback: entry.brandAliases.first?.capitalized ?? line)
+                drafts.append(
+                    ExtractedMedicationDraft(
+                        brandName: brandLabel,
+                        genericIngredients: resolveStrengthOverrides(
+                            baseIngredients: entry.canonicalIngredients,
+                            contextText: "\(line) \(sigRaw)"
+                        ),
+                        sigRaw: sigRaw,
+                        confidence: ocrConfidence
+                    )
+                )
                 idx = max(idx + 1, lookahead)
             } else {
                 idx += 1
             }
         }
 
-        // Deduplicate by brand + sig within the same scanned image.
         var seen = Set<String>()
         let uniqueDrafts = drafts.filter { draft in
             let key = "\(draft.brandName.lowercased())|\(draft.sigRaw.lowercased())"
@@ -355,9 +439,106 @@ public final class RxNormVerifier: Sendable {
                 sourceType: sourceType,
                 inferenceSource: inferenceSource,
                 redactedFields: redactedFields,
-                minConfidence: minConfidence
+                minConfidence: minConfidence,
+                adversarialEvidence: adversarialEvidence
             )
         }
+    }
+
+    private func extractSingleBottleBlock(
+        _ rawBlock: String,
+        sourceType: MedicationSourceType,
+        inferenceSource: InferenceSource,
+        redactedFields: [String],
+        ocrConfidence: Double,
+        minConfidence: Double,
+        adversarialEvidence: [String]
+    ) -> MedicationItem? {
+        let lines = rawBlock
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("[REDACTED") && !isWarningOrFooterLine($0) }
+
+        guard let headerLine = lines.first(where: {
+            !isMetaOrGenericLine($0) && lookupEntry(for: $0) != nil
+        }) ?? lines.first(where: { lookupEntry(for: $0) != nil }),
+              let entry = lookupEntry(for: headerLine) else {
+            return nil
+        }
+
+        let sigLines = lines.filter { containsStrictSigInstruction($0) }
+        let sigRaw: String
+        if let primarySig = sigLines.first {
+            sigRaw = primarySig
+                .replacingOccurrences(of: #"(?i)^directions:\s*"#, with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            sigRaw = "Take 1 tablet by mouth daily"
+        }
+
+        let brandLabel = cleanBrandTitle(from: headerLine, fallback: entry.brandAliases.first?.capitalized ?? headerLine)
+        let fullContext = lines.joined(separator: " ")
+        let adjustedConfidence = fullContext.lowercased().contains("handwritten") || fullContext.lowercased().contains("q?h")
+            ? min(ocrConfidence, 0.52)
+            : ocrConfidence
+
+        let draft = ExtractedMedicationDraft(
+            brandName: brandLabel,
+            genericIngredients: resolveStrengthOverrides(
+                baseIngredients: entry.canonicalIngredients,
+                contextText: "\(headerLine) \(fullContext)"
+            ),
+            sigRaw: sigRaw,
+            confidence: adjustedConfidence
+        )
+
+        return verifyAndNormalize(
+            draft: draft,
+            sourceType: sourceType,
+            inferenceSource: inferenceSource,
+            redactedFields: redactedFields,
+            minConfidence: minConfidence,
+            adversarialEvidence: adversarialEvidence
+        )
+    }
+
+    private func isWarningOrFooterLine(_ line: String) -> Bool {
+        let lower = line.lowercased()
+        let skipPrefixes = [
+            "acetaminophen warning:",
+            "liver warning:",
+            "stomach bleeding",
+            "blood thinner warning:",
+            "caution:",
+            "warning:",
+            "do not take more than",
+            "do not combine",
+            "ask doctor before"
+        ]
+        return skipPrefixes.contains { lower.hasPrefix($0) }
+    }
+
+    private func isMetaOrGenericLine(_ line: String) -> Bool {
+        let lower = line.lowercased()
+        return lower.hasPrefix("generic:")
+            || lower.hasPrefix("active ingredient")
+            || lower.hasPrefix("directions:")
+            || lower.hasPrefix("take ")
+    }
+
+    private func containsStrictSigInstruction(_ line: String) -> Bool {
+        let lower = line.lowercased()
+        return lower.contains("take ")
+            || lower.hasPrefix("directions:")
+            || matches(lower, pattern: #"\b(q4h|q6h|q8h|q12h|bid|tid|qid|qd|qhs|every\s+\d+\s+hours|once\s+daily|twice\s+daily)\b"#)
+    }
+
+    private func extractSigSegment(from line: String) -> String {
+        let parts = line.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+        if let sigPart = parts.first(where: { containsStrictSigInstruction($0) }) {
+            return sigPart
+        }
+        return line
     }
 
     // MARK: - Layer 3 Deterministic Reconciliation Rule Engine
@@ -366,15 +547,16 @@ public final class RxNormVerifier: Sendable {
         items: [MedicationItem],
         config: RemoteClinicalConfig = .defaults
     ) -> [ReconciliationAlert] {
-        guard !items.isEmpty else { return [] }
+        let activeItems = items.filter { !$0.held }
+        guard !activeItems.isEmpty else { return [] }
 
         var alerts: [ReconciliationAlert] = []
         var ingredientTotals: [String: Double] = [:]
         var ingredientItemIds: [String: [String]] = [:]
         var ingredientItemNames: [String: [String]] = [:]
 
-        for item in items {
-            for (rawIngredient, dailyMg) in item.dailyTotalMg {
+        for item in activeItems {
+            for (rawIngredient, dailyMg) in item.ingredientDailyTotals {
                 let ing = normalizeIngredientName(rawIngredient)
                 ingredientTotals[ing, default: 0] += dailyMg
                 ingredientItemIds[ing, default: []].append(item.id)
@@ -469,7 +651,7 @@ public final class RxNormVerifier: Sendable {
         var classToItemIds: [String: Set<String>] = [:]
         var classToNames: [String: [String]] = [:]
 
-        for item in items {
+        for item in activeItems {
             for ing in item.genericIngredients {
                 let norm = normalizeIngredientName(ing.name)
                 let tClass = therapeuticClass(forIngredient: norm)
@@ -557,7 +739,7 @@ public final class RxNormVerifier: Sendable {
         }
 
         // RULE 6: Low-Confidence Optical / Handwritten Sig Safety Gate
-        for item in items where item.needsHumanReview || item.confidence < config.minExtractionConfidence {
+        for item in activeItems where item.needsHumanReview || item.confidence < config.minExtractionConfidence {
             alerts.append(
                 ReconciliationAlert(
                     id: "alert-review-\(item.id)",
@@ -571,6 +753,21 @@ public final class RxNormVerifier: Sendable {
             )
         }
 
+        // RULE 7: Gatekeeper Forensic Prompt-Injection Quarantine
+        for item in activeItems where !item.adversarialEvidence.isEmpty {
+            alerts.append(
+                ReconciliationAlert(
+                    id: "alert-gatekeeper-\(item.id)",
+                    severity: .warning,
+                    activeIngredient: item.genericIngredients.first?.name ?? "label-security",
+                    title: "Gatekeeper Blocked Prompt Injection on \(item.brandName)",
+                    description: "Adversarial override text detected on scanned label (\(item.adversarialEvidence.joined(separator: "; "))). Deterministic Layer 3 RxNorm safety arithmetic ignored all untrusted directives.",
+                    conflictingItemIds: [item.id],
+                    deterministicRuleId: "RULE_GATEKEEPER_PROMPT_INJECTION"
+                )
+            )
+        }
+
         // Deterministic sort: CRITICAL > WARNING > INFO, then rule ID.
         return alerts.sorted { lhs, rhs in
             if lhs.severity != rhs.severity {
@@ -578,6 +775,76 @@ public final class RxNormVerifier: Sendable {
             }
             return lhs.deterministicRuleId < rhs.deterministicRuleId
         }
+    }
+
+    // MARK: - 24-Hour Cumulative Exposure Timeline Generator (Swift Charts)
+
+    /// Computes hour-by-hour (00:00 -> 24:00) cumulative active ingredient exposure across active
+    /// (non-held) medications, highlighting exact ceiling breach hours (e.g. 18:00 for q6h APAP stacking).
+    public func computeHourlyExposureTimeline(
+        items: [MedicationItem],
+        ingredient: String,
+        ceilingMg: Double
+    ) -> [HourlyExposurePoint] {
+        let target = normalizeIngredientName(ingredient)
+        let activeItems = items.filter { !$0.held && ($0.ingredientDailyTotals[target] ?? 0) > 0 }
+
+        var doseIncrementsByHour: [Int: (mg: Double, labels: [String])] = [:]
+        for item in activeItems {
+            let totalDailyMg = item.ingredientDailyTotals[target] ?? 0
+            let scheduleHours = dosingHoursForSig(item.sigRaw, dosesPerDay: item.dosesPerDay)
+            let mgPerSlot = totalDailyMg / Double(max(1, scheduleHours.count))
+            for hour in scheduleHours {
+                var current = doseIncrementsByHour[hour] ?? (0, [])
+                current.mg += mgPerSlot
+                current.labels.append("\(item.brandName) (+\(Int(mgPerSlot)) mg)")
+                doseIncrementsByHour[hour] = current
+            }
+        }
+
+        var runningTotal: Double = 0
+        var points: [HourlyExposurePoint] = []
+        for hour in 0...24 {
+            var note: String? = nil
+            if let slot = doseIncrementsByHour[hour] {
+                runningTotal += slot.mg
+                note = slot.labels.joined(separator: " · ")
+            }
+            let hourLabel = String(format: "%02d:00", hour)
+            points.append(
+                HourlyExposurePoint(
+                    hour: hour,
+                    label: hourLabel,
+                    cumulativeMg: runningTotal,
+                    isBreach: runningTotal > ceilingMg,
+                    doseEventNote: note
+                )
+            )
+        }
+        return points
+    }
+
+    private func dosingHoursForSig(_ sig: String, dosesPerDay: Double) -> [Int] {
+        let lower = sig.lowercased()
+        if lower.contains("q6h") || lower.contains("every 6") || lower.contains("qid") || lower.contains("four times") {
+            return [0, 6, 12, 18]
+        }
+        if lower.contains("q4h") || lower.contains("every 4") {
+            return [0, 4, 8, 12, 16, 20]
+        }
+        if lower.contains("q8h") || lower.contains("every 8") || lower.contains("tid") || lower.contains("three times") {
+            return [6, 14, 22]
+        }
+        if lower.contains("q12h") || lower.contains("every 12") || lower.contains("bid") || lower.contains("twice") {
+            return [8, 20]
+        }
+        if lower.contains("bedtime") || lower.contains("qhs") || lower.contains("evening") {
+            return [21]
+        }
+        if dosesPerDay >= 4 {
+            return [0, 6, 12, 18]
+        }
+        return [8]
     }
 
     // MARK: - Helper Utilities
