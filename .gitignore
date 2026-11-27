@@ -1,0 +1,67 @@
+# ==============================================================================
+# MedLedger Hybrid — Security & Secret Hygiene .gitignore
+# Stage-One Kill Gate: NEVER commit Firebase plists, .env files, service account
+# JSONs, App Check debug tokens, or real patient PII.
+# ==============================================================================
+
+# Secrets & Environment
+.env
+.env.local
+.env.*.local
+*.secret
+*.key
+*.pem
+*serviceAccount*.json
+*service-account*.json
+*-firebase-adminsdk-*.json
+FIREBASE_APPCHECK_DEBUG_TOKEN*
+appcheck-debug-token*
+
+# Firebase platform credentials (keep local only; use *.example templates)
+GoogleService-Info.plist
+**/GoogleService-Info.plist
+google-services.json
+**/google-services.json
+.firebaserc.local
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+
+# Node / Web
+node_modules/
+web/node_modules/
+web/dist/
+web/.vite/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.tsbuildinfo
+
+# Xcode / Swift / macOS
+.DS_Store
+*.xcuserdata
+*.xcscmblueprint
+*.xccheckout
+DerivedData/
+build/
+.build/
+.swiftpm/
+.spm-cache/
+ios/MedLedgerHybrid/.spm-cache/
+*.ipa
+*.dSYM.zip
+*.dSYM
+ios/MedLedgerHybrid/.swiftpm/
+.spm-cache/
+ios/MedLedgerHybrid/.spm-cache/
+ios/MedLedgerHybrid/DerivedData/
+ios/MedLedgerHybrid/xcuserdata/
+ios/MedLedgerHybrid/MedLedgerHybrid.xcodeproj/xcuserdata/
+ios/MedLedgerHybrid/MedLedgerHybrid.xcodeproj/project.xcworkspace/xcuserdata/
+
+# Synthetic/Local Demo Recordings & Temp
+*.mp4
+*.mov
+tmp/
+.cache/
