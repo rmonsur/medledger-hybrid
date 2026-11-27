@@ -317,6 +317,7 @@ export function resolveProductIngredients(
   rawText?: string,
   table: RxNormSynonymTable = DEFAULT_RXNORM_TABLE,
 ): ProductResolutionResult {
+  const headSearch = normalizeToken(rawDrugName.replace(/\([^)]*\)/g, ' '));
   const primarySearch = normalizeToken(rawDrugName);
   const combinedSearch = normalizeToken([rawDrugName, rawText ?? ''].join(' '));
 
@@ -330,9 +331,9 @@ export function resolveProductIngredients(
   }
   candidates.sort((a, b) => b.term.length - a.term.length);
 
-  // Prefer matching in the primary drug name first, then full label context
+  // Prefer matching the brand header before parenthetical generics, then full drug line, then label context
   let bestProduct: RxNormBrandProductEntry | null = null;
-  for (const target of [primarySearch, combinedSearch]) {
+  for (const target of [headSearch, primarySearch, combinedSearch]) {
     if (!target) continue;
     for (const candidate of candidates) {
       const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(candidate.term)}(?:$|[^a-z0-9])`, 'i');
