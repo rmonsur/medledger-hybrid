@@ -1,0 +1,841 @@
+/**
+ * Layer 3 — Deterministic Non-LLM RxNorm Verification Engine
+ *
+ * Non-probabilistic clinical safety commit gate shared conceptually with Swift iOS.
+ * Consumes `shared/rxnorm-synonym-table.json` to:
+ *   1. Parse clinical sig notation into exact daily doses + confidence scores
+ *   2. Map brand/combination products to canonical generic active ingredients
+ *   3. Compute cumulative 24-hour active-ingredient exposure across all bottles & discharge sheets
+ *   4. Flag ceiling breaches, brand/generic duplicates, therapeutic class duplicates,
+ *      FDA interaction pairs, and discharge-vs-home discrepancies entirely offline.
+ */
+
+import rawRxNormTable from '@shared/rxnorm-synonym-table.json';
+import type {
+  AlertSeverity,
+  MedicationIngredient,
+  MedicationItem,
+  ReconciliationAlert,
+  RxNormBrandProductEntry,
+  RxNormIngredientEntry,
+  RxNormSynonymTable,
+  SourceType,
+} from '@/types/medledger';
+
+export const DEFAULT_RXNORM_TABLE: RxNormSynonymTable = rawRxNormTable as RxNormSynonymTable;
+
+export interface SigParseResult {
+  dosesPerDay: number;
+  unitsPerDose: number;
+  frequencyPerDay: number;
+  confidence: number;
+  needsHumanReview: boolean;
+  reviewReason?: string;
+}
+
+export interface ProductResolutionResult {
+  canonicalBrandName: string;
+  ingredients: MedicationIngredient[];
+  rxcui?: string;
+  matched: boolean;
+  confidence: number;
+}
+
+export interface IngredientDailySummary {
+  ingredient: string;
+  displayName: string;
+  cumulativeDailyMg: number;
+  ceilingMg: number;
+  warningThresholdMg: number;
+  percentOfCeiling: number;
+  itemIds: string[];
+  fdaUrl: string;
+}
+
+export interface ReconciliationOverrides {
+  acetaminophenCeilingMg?: number;
+  ibuprofenCeilingMg?: number;
+  table?: RxNormSynonymTable;
+}
+
+const WORD_TO_NUMBER: Record<string, number> = {
+  half: 0.5,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+};
+
+const AMBIGUOUS_SIG_PATTERN =
+  /q\s*\?\s*h|\?\?|\[(?:unclear|illegible|glare|smudged|handwritten[^\]]*)\]|\uFFFD/i;
+
+const UNIT_KEYWORDS =
+  '(?:tablets?|tabs?|caplets?|capsules?|caps?|softgels?|liqui-?gels?|pills?|patches?|packets?|chewables?|doses?|lozenges?|sprays?|drops?)';
+
+function normalizeToken(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[–—]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function parseUnitCount(sig: string): { unitsPerDose: number; matched: boolean } {
+  // Range such as "1-2 tablets" or "1 to 2 caplets" -> use conservative upper safety bound
+  const rangeRegex = new RegExp(
+    `\\b(\\d+(?:\\.\\d+)?)\\s*(?:-|to)\\s*(\\d+(?:\\.\\d+)?)\\s*${UNIT_KEYWORDS}\\b`,
+    'i',
+  );
+  const rangeMatch = sig.match(rangeRegex);
+  if (rangeMatch) {
+    const high = Number.parseFloat(rangeMatch[2]);
+    if (Number.isFinite(high) && high > 0) {
+      return { unitsPerDose: high, matched: true };
+    }
+  }
+
+  // Fractional "1/2 tablet"
+  const fracRegex = new RegExp(`\\b1\\/2\\s*${UNIT_KEYWORDS}\\b`, 'i');
+  if (fracRegex.test(sig)) {
+    return { unitsPerDose: 0.5, matched: true };
+  }
+
+  // Numeric "2 caplets" / "1 tab"
+  const numRegex = new RegExp(`\\b(\\d+(?:\\.\\d+)?)\\s*${UNIT_KEYWORDS}\\b`, 'i');
+  const numMatch = sig.match(numRegex);
+  if (numMatch) {
+    const count = Number.parseFloat(numMatch[1]);
+    if (Number.isFinite(count) && count > 0) {
+      return { unitsPerDose: count, matched: true };
+    }
+  }
+
+  // Spelled-out word "one tablet" / "two caplets"
+  const wordRegex = new RegExp(
+    `\\b(half|one|two|three|four|five|six)\\s*${UNIT_KEYWORDS}\\b`,
+    'i',
+  );
+  const wordMatch = sig.match(wordRegex);
+  if (wordMatch) {
+    const mapped = WORD_TO_NUMBER[wordMatch[1].toLowerCase()];
+    if (mapped !== undefined) {
+      return { unitsPerDose: mapped, matched: true };
+    }
+  }
+
+  return { unitsPerDose: 1, matched: false };
+}
+
+function parseFrequencyPerDay(sig: string): { frequencyPerDay: number; matched: boolean } {
+  // Range hourly interval: "every 4-6 hours", "every 4 to 6 hrs", "q4-6h" -> conservative max frequency (shortest interval)
+  const hourlyRangeMatch = sig.match(
+    /(?:\bevery\s+|\bq\s*)(\d+(?:\.\d+)?)\s*(?:-|to)\s*(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i,
+  );
+  if (hourlyRangeMatch) {
+    const minHours = Number.parseFloat(hourlyRangeMatch[1]);
+    if (Number.isFinite(minHours) && minHours > 0 && minHours <= 24) {
+      return { frequencyPerDay: Math.round((24 / minHours) * 100) / 100, matched: true };
+    }
+  }
+
+  // Exact hourly interval: "every 6 hours", "q6h", "q 8 hrs", "q12h"
+  const hourlyMatch = sig.match(/(?:\bevery\s+|\bq\s*)(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i);
+  if (hourlyMatch) {
+    const hours = Number.parseFloat(hourlyMatch[1]);
+    if (Number.isFinite(hours) && hours > 0 && hours <= 48) {
+      return { frequencyPerDay: Math.round((24 / hours) * 100) / 100, matched: true };
+    }
+  }
+
+  // Latin & clinical abbreviations + plain English
+  if (/\b(?:qid|q\.i\.d\.|4\s*times\s*(?:daily|a\s*day|per\s*day)|four\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
+    return { frequencyPerDay: 4, matched: true };
+  }
+  if (/\b(?:tid|t\.i\.d\.|3\s*times\s*(?:daily|a\s*day|per\s*day)|three\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
+    return { frequencyPerDay: 3, matched: true };
+  }
+  if (/\b(?:bid|b\.i\.d\.|twice\s*(?:daily|a\s*day|per\s*day)|2\s*times\s*(?:daily|a\s*day|per\s*day)|two\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
+    return { frequencyPerDay: 2, matched: true };
+  }
+  if (/\b(?:qod|every\s*other\s*day)\b/i.test(sig)) {
+    return { frequencyPerDay: 0.5, matched: true };
+  }
+  if (/\b(?:once\s*weekly|every\s*week|weekly)\b/i.test(sig)) {
+    return { frequencyPerDay: Math.round((1 / 7) * 100) / 100, matched: true };
+  }
+  if (
+    /\b(?:qd|q\.d\.|qday|qhs|q\.h\.s\.|qam|qpm|once\s*(?:daily|a\s*day|per\s*day)|daily|every\s*(?:morning|evening|night|day)|at\s*bedtime|nightly)\b/i.test(
+      sig,
+    )
+  ) {
+    return { frequencyPerDay: 1, matched: true };
+  }
+
+  return { frequencyPerDay: 1, matched: false };
+}
+
+function parseExplicitMaxDosesPerDay(sig: string): number | null {
+  const maxRegex = new RegExp(
+    `(?:max(?:imum)?|not\\s+to\\s+exceed|do\\s+not\\s+exceed)\\s+(\\d+(?:\\.\\d+)?)\\s*${UNIT_KEYWORDS}?\\s*(?:in\\s*24\\s*(?:hours?|hrs?)|per\\s*day|\\/?day|daily)?`,
+    'i',
+  );
+  const match = sig.match(maxRegex);
+  if (match) {
+    const val = Number.parseFloat(match[1]);
+    if (Number.isFinite(val) && val > 0 && val <= 24) {
+      return val;
+    }
+  }
+  return null;
+}
+
+/**
+ * Deterministically parses clinical sig notation into exact daily dose counts
+ * and flags handwritten / glare / ambiguous instructions with confidence < 0.75.
+ */
+export function parseSigToDosesPerDay(sig: string): SigParseResult {
+  const cleaned = sig.trim();
+  if (!cleaned) {
+    return {
+      dosesPerDay: 1,
+      unitsPerDose: 1,
+      frequencyPerDay: 1,
+      confidence: 0.5,
+      needsHumanReview: true,
+      reviewReason: 'Missing dosing instructions (sig) on label.',
+    };
+  }
+
+  const hasAmbiguity = AMBIGUOUS_SIG_PATTERN.test(cleaned);
+  const unitInfo = parseUnitCount(cleaned);
+  const freqInfo = parseFrequencyPerDay(cleaned);
+  const explicitMax = parseExplicitMaxDosesPerDay(cleaned);
+
+  let dosesPerDay = Math.round(unitInfo.unitsPerDose * freqInfo.frequencyPerDay * 100) / 100;
+  if (explicitMax !== null && dosesPerDay > explicitMax) {
+    dosesPerDay = explicitMax;
+  }
+
+  if (hasAmbiguity) {
+    return {
+      dosesPerDay: Math.max(1, dosesPerDay),
+      unitsPerDose: unitInfo.unitsPerDose,
+      frequencyPerDay: freqInfo.frequencyPerDay,
+      confidence: 0.48,
+      needsHumanReview: true,
+      reviewReason:
+        'Ambiguous handwritten or glare-obscured sig notation detected (e.g., "q?h" / illegible interval). Human verification required.',
+    };
+  }
+
+  if (!freqInfo.matched && explicitMax !== null) {
+    return {
+      dosesPerDay: explicitMax,
+      unitsPerDose: unitInfo.unitsPerDose,
+      frequencyPerDay: explicitMax / Math.max(0.5, unitInfo.unitsPerDose),
+      confidence: 0.85,
+      needsHumanReview: false,
+    };
+  }
+
+  if (!freqInfo.matched) {
+    return {
+      dosesPerDay: Math.max(1, unitInfo.unitsPerDose),
+      unitsPerDose: unitInfo.unitsPerDose,
+      frequencyPerDay: 1,
+      confidence: 0.62,
+      needsHumanReview: true,
+      reviewReason:
+        'Unrecognized dosing schedule in label sig; defaulted conservatively to 1 administration/day pending caregiver review.',
+    };
+  }
+
+  const confidence = unitInfo.matched ? 0.97 : 0.92;
+  return {
+    dosesPerDay,
+    unitsPerDose: unitInfo.unitsPerDose,
+    frequencyPerDay: freqInfo.frequencyPerDay,
+    confidence,
+    needsHumanReview: false,
+  };
+}
+
+function extractComboStrengths(text: string): [number, number] | null {
+  const comboMatch = text.match(/\b(\d+(?:\.\d+)?)\s*(?:mg)?\s*[/-]\s*(\d+(?:\.\d+)?)\s*(?:mg)?\b/i);
+  if (!comboMatch) return null;
+  const first = Number.parseFloat(comboMatch[1]);
+  const second = Number.parseFloat(comboMatch[2]);
+  if (Number.isFinite(first) && Number.isFinite(second) && first > 0 && second > 0) {
+    return [first, second];
+  }
+  return null;
+}
+
+function extractSingleStrengthMg(text: string): number | null {
+  // Check mcg first (e.g., Synthroid 50 mcg -> 0.05 mg)
+  const mcgMatch = text.match(/\b(\d+(?:\.\d+)?)\s*mcg\b/i);
+  if (mcgMatch) {
+    const val = Number.parseFloat(mcgMatch[1]);
+    if (Number.isFinite(val) && val > 0) {
+      return Math.round((val / 1000) * 10000) / 10000;
+    }
+  }
+
+  // Standard mg (e.g., 500 mg, 40mg)
+  const mgMatch = text.match(/\b(\d+(?:\.\d+)?)\s*mg\b/i);
+  if (mgMatch) {
+    const val = Number.parseFloat(mgMatch[1]);
+    if (Number.isFinite(val) && val > 0) {
+      return val;
+    }
+  }
+
+  // Grams (e.g., 1 g -> 1000 mg)
+  const gMatch = text.match(/\b(\d+(?:\.\d+)?)\s*(?:g|gm|grams?)\b/i);
+  if (gMatch) {
+    const val = Number.parseFloat(gMatch[1]);
+    if (Number.isFinite(val) && val > 0) {
+      return val * 1000;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Resolves a raw brand, combination, or generic drug string into canonical RxNorm
+ * active ingredients and exact milligram strengths per unit.
+ */
+export function resolveProductIngredients(
+  rawDrugName: string,
+  rawText?: string,
+  table: RxNormSynonymTable = DEFAULT_RXNORM_TABLE,
+): ProductResolutionResult {
+  const primarySearch = normalizeToken(rawDrugName);
+  const combinedSearch = normalizeToken([rawDrugName, rawText ?? ''].join(' '));
+
+  // Build sorted candidate aliases (longest first so "Norco 10/325" beats "Norco" and "Motrin IB 600 mg" beats "Motrin")
+  const candidates: Array<{ term: string; product: RxNormBrandProductEntry }> = [];
+  for (const product of table.brandProducts) {
+    candidates.push({ term: normalizeToken(product.brandName), product });
+    for (const alias of product.aliases) {
+      candidates.push({ term: normalizeToken(alias), product });
+    }
+  }
+  candidates.sort((a, b) => b.term.length - a.term.length);
+
+  // Prefer matching in the primary drug name first, then full label context
+  let bestProduct: RxNormBrandProductEntry | null = null;
+  for (const target of [primarySearch, combinedSearch]) {
+    if (!target) continue;
+    for (const candidate of candidates) {
+      const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(candidate.term)}(?:$|[^a-z0-9])`, 'i');
+      if (pattern.test(target)) {
+        bestProduct = candidate.product;
+        break;
+      }
+    }
+    if (bestProduct) break;
+  }
+
+  if (bestProduct) {
+    let ingredients: MedicationIngredient[] = bestProduct.defaultComponents.map((comp) => ({
+      name: comp.genericName.toLowerCase(),
+      strengthMg: comp.strengthMg,
+    }));
+
+    // Refine exact strength from explicit label numbers if different from default
+    if (ingredients.length === 2) {
+      const explicitCombo = extractComboStrengths(rawDrugName);
+      if (explicitCombo) {
+        ingredients = [
+          { name: ingredients[0].name, strengthMg: explicitCombo[0] },
+          { name: ingredients[1].name, strengthMg: explicitCombo[1] },
+        ];
+      }
+    } else if (ingredients.length === 1) {
+      const explicitSingle = extractSingleStrengthMg(rawDrugName);
+      if (explicitSingle !== null) {
+        ingredients = [{ name: ingredients[0].name, strengthMg: explicitSingle }];
+      }
+    }
+
+    return {
+      canonicalBrandName: bestProduct.brandName,
+      ingredients,
+      rxcui: bestProduct.rxcui,
+      matched: true,
+      confidence: 0.98,
+    };
+  }
+
+  // Fallback: direct ingredient synonym search
+  const matchedIngredients: MedicationIngredient[] = [];
+  const seen = new Set<string>();
+  const explicitSingle = extractSingleStrengthMg(rawDrugName) ?? extractSingleStrengthMg(rawText ?? '');
+  const explicitCombo = extractComboStrengths(rawDrugName);
+
+  for (const ing of table.ingredients) {
+    const terms = [ing.genericName, ...ing.synonyms]
+      .map(normalizeToken)
+      .sort((a, b) => b.length - a.length);
+
+    const found = terms.some((term) => {
+      const rx = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(term)}(?:$|[^a-z0-9])`, 'i');
+      return rx.test(primarySearch) || rx.test(combinedSearch);
+    });
+
+    if (found && !seen.has(ing.genericName.toLowerCase())) {
+      seen.add(ing.genericName.toLowerCase());
+      matchedIngredients.push({
+        name: ing.genericName.toLowerCase(),
+        strengthMg: explicitSingle ?? 0,
+      });
+    }
+  }
+
+  if (matchedIngredients.length === 2 && explicitCombo) {
+    matchedIngredients[0].strengthMg = explicitCombo[0];
+    matchedIngredients[1].strengthMg = explicitCombo[1];
+  }
+
+  if (matchedIngredients.length > 0) {
+    return {
+      canonicalBrandName: rawDrugName.trim() || matchedIngredients.map((i) => i.name).join(' / '),
+      ingredients: matchedIngredients,
+      matched: true,
+      confidence: explicitSingle !== null || explicitCombo !== null ? 0.91 : 0.72,
+    };
+  }
+
+  return {
+    canonicalBrandName: rawDrugName.trim() || 'Unrecognized Medication',
+    ingredients: [],
+    matched: false,
+    confidence: 0.45,
+  };
+}
+
+function generateDeterministicItemId(seed: string, index: number): string {
+  const slug = seed
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 28);
+  return `med-${slug || 'item'}-${index}-${Date.now().toString(36)}`;
+}
+
+function extractDrugLineAndSig(block: string): { drugName: string; sigRaw: string } {
+  const lines = block
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  // Check for single-line discharge item format: "1. Norco 5/325 mg — Take 1 tablet PO q6h"
+  if (lines.length === 1) {
+    const single = lines[0].replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '');
+    const split = single.split(/\s*(?:—|--|\||;|\bSig:\s*|\bDirections:\s*)\s*/i);
+    if (split.length >= 2) {
+      return { drugName: split[0].trim(), sigRaw: split.slice(1).join(' ').trim() };
+    }
+    const takeSplit = single.match(/^(.+?)\s+((?:Take|Administer|Use|Apply)\s+.+)$/i);
+    if (takeSplit) {
+      return { drugName: takeSplit[1].trim(), sigRaw: takeSplit[2].trim() };
+    }
+    return { drugName: single, sigRaw: '' };
+  }
+
+  let drugName = '';
+  let sigRaw = '';
+
+  const metadataLineRegex =
+    /^(?:Patient|Pt\.?|Name|DOB|Date\s+of\s+Birth|Address|Phone|Tel|Prescriber|Provider|Attending|Physician|Rx|RX|OTC|MRN|Pharmacy|Qty|Quantity|Refills|Fill|Discharge\s+Summary|Hospital|Active\s+Medications|Medication\s+List|Warning|Caution|\[REDACTED_)/i;
+
+  for (const line of lines) {
+    const sigPrefix = line.match(/^(?:Sig|Directions?|Instructions?)\s*:\s*(.+)$/i);
+    if (sigPrefix) {
+      sigRaw = sigPrefix[1].trim();
+      continue;
+    }
+
+    if (!sigRaw && /^(?:Take|Administer|Use|Apply|Chew|Dissolve|1\s+tab|2\s+tab)/i.test(line)) {
+      sigRaw = line;
+      continue;
+    }
+
+    const medPrefix = line.match(/^(?:Medication|Drug|Product|Rx\s+Drug)\s*:\s*(.+)$/i);
+    if (medPrefix) {
+      drugName = medPrefix[1].trim();
+      continue;
+    }
+
+    if (!drugName && !metadataLineRegex.test(line)) {
+      // Inline split if drug and sig are on same line
+      const inline = line.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '');
+      const parts = inline.split(/\s*(?:—|--)\s*/);
+      drugName = parts[0].trim();
+      if (parts.length > 1 && !sigRaw) {
+        sigRaw = parts.slice(1).join(' ').trim();
+      }
+    }
+  }
+
+  return { drugName: drugName || lines[0] || 'Unknown Medication', sigRaw };
+}
+
+function splitDischargeBlocks(sanitizedText: string): string[] {
+  const lines = sanitizedText.split(/\r?\n/).map((l) => l.trim());
+  const numberedOrBulleted: string[] = [];
+
+  for (const line of lines) {
+    if (/^(?:\d+[.)]|[-•*])\s+[A-Za-z]/.test(line)) {
+      numberedOrBulleted.push(line);
+    }
+  }
+
+  if (numberedOrBulleted.length >= 2) {
+    return numberedOrBulleted;
+  }
+
+  return [sanitizedText];
+}
+
+/**
+ * Deterministic local parser for sanitized pill bottle labels and multi-item
+ * hospital discharge sheets. Serves both as the zero-egress offline fallback
+ * and as the verification commit gate for on-device / cloud LLM extractions.
+ */
+export function parseSanitizedLabelDeterministic(
+  sanitizedText: string,
+  sourceType: SourceType,
+  options?: {
+    table?: RxNormSynonymTable;
+    redactedPiiFields?: string[];
+    fixtureId?: string;
+    inferenceSource?: 'ON_DEVICE' | 'IN_CLOUD';
+  },
+): MedicationItem[] {
+  const table = options?.table ?? DEFAULT_RXNORM_TABLE;
+  const blocks = sourceType === 'DISCHARGE' ? splitDischargeBlocks(sanitizedText) : [sanitizedText];
+  const hasGlareOrHandwritingNote =
+    /\[(?:glare|curved\s*glare|illegible|handwritten|smudged)[^\]]*\]|specular\s*glare/i.test(
+      sanitizedText,
+    );
+
+  return blocks.map((block, idx) => {
+    const { drugName, sigRaw } = extractDrugLineAndSig(block);
+    const resolved = resolveProductIngredients(drugName, block, table);
+    const sigParsed = parseSigToDosesPerDay(sigRaw);
+
+    const dailyTotalMg = resolved.ingredients.reduce(
+      (sum, ing) => sum + Math.round(ing.strengthMg * sigParsed.dosesPerDay * 100) / 100,
+      0,
+    );
+
+    let confidence = Math.min(resolved.confidence, sigParsed.confidence);
+    let needsHumanReview = sigParsed.needsHumanReview || !resolved.matched || confidence < 0.75;
+    let reviewReason = sigParsed.reviewReason;
+
+    if (hasGlareOrHandwritingNote) {
+      confidence = Math.min(confidence, 0.61);
+      needsHumanReview = true;
+      reviewReason =
+        reviewReason ??
+        'Optical quality flag detected (curved surface specular glare or handwritten notation). Caregiver verification required.';
+    } else if (!resolved.matched) {
+      reviewReason =
+        reviewReason ??
+        `Medication "${drugName}" did not match the offline RxNorm table. Recommend cloud FDA grounding or pharmacist check.`;
+    }
+
+    return {
+      id: generateDeterministicItemId(resolved.canonicalBrandName, idx),
+      brandName: resolved.canonicalBrandName,
+      genericIngredients: resolved.ingredients,
+      sigRaw: sigRaw || 'Directions not detected',
+      dosesPerDay: sigParsed.dosesPerDay,
+      dailyTotalMg: Math.round(dailyTotalMg * 100) / 100,
+      sourceType,
+      inferenceSource: options?.inferenceSource ?? 'ON_DEVICE',
+      confidence: Math.round(confidence * 100) / 100,
+      redactedPiiFields: options?.redactedPiiFields ?? [],
+      createdAt: new Date().toISOString(),
+      fixtureId: options?.fixtureId,
+      needsHumanReview,
+      reviewReason,
+    };
+  });
+}
+
+function findIngredientRule(
+  ingredientName: string,
+  table: RxNormSynonymTable,
+  overrides?: ReconciliationOverrides,
+): RxNormIngredientEntry | undefined {
+  const normalized = ingredientName.toLowerCase().trim();
+  const base = table.ingredients.find((entry) => entry.genericName.toLowerCase() === normalized);
+  if (!base) return undefined;
+
+  if (normalized === 'acetaminophen' && overrides?.acetaminophenCeilingMg !== undefined) {
+    return { ...base, dailyCeilingMg: overrides.acetaminophenCeilingMg };
+  }
+  if (normalized === 'ibuprofen' && overrides?.ibuprofenCeilingMg !== undefined) {
+    return { ...base, dailyCeilingMg: overrides.ibuprofenCeilingMg };
+  }
+  return base;
+}
+
+/**
+ * Computes cumulative 24-hour mg exposure per active generic ingredient across
+ * all reconciled items — powers both deterministic alerts and UI ceiling gauges.
+ */
+export function getIngredientDailyTotals(
+  items: MedicationItem[],
+  overrides?: ReconciliationOverrides,
+): IngredientDailySummary[] {
+  const table = overrides?.table ?? DEFAULT_RXNORM_TABLE;
+  const totals = new Map<string, { mg: number; itemIds: Set<string> }>();
+
+  for (const item of items) {
+    for (const ing of item.genericIngredients) {
+      const key = ing.name.toLowerCase().trim();
+      const dailyContribution = ing.strengthMg * item.dosesPerDay;
+      const existing = totals.get(key) ?? { mg: 0, itemIds: new Set<string>() };
+      existing.mg += dailyContribution;
+      existing.itemIds.add(item.id);
+      totals.set(key, existing);
+    }
+  }
+
+  const summaries: IngredientDailySummary[] = [];
+  for (const [ingredient, agg] of totals.entries()) {
+    const rule = findIngredientRule(ingredient, table, overrides);
+    const ceilingMg = rule?.dailyCeilingMg ?? 4000;
+    const warningThresholdMg = rule?.warningThresholdMg ?? Math.round(ceilingMg * 0.75);
+    const roundedMg = Math.round(agg.mg * 100) / 100;
+
+    summaries.push({
+      ingredient,
+      displayName: rule?.displayName ?? ingredient,
+      cumulativeDailyMg: roundedMg,
+      ceilingMg,
+      warningThresholdMg,
+      percentOfCeiling: ceilingMg > 0 ? Math.round((roundedMg / ceilingMg) * 100) : 0,
+      itemIds: Array.from(agg.itemIds),
+      fdaUrl: rule?.fdaUrl ?? 'https://dailymed.nlm.nih.gov/dailymed/',
+    });
+  }
+
+  return summaries.sort((a, b) => b.percentOfCeiling - a.percentOfCeiling);
+}
+
+const SEVERITY_RANK: Record<AlertSeverity, number> = {
+  CRITICAL: 0,
+  WARNING: 1,
+  INFO: 2,
+};
+
+/**
+ * Layer 3 Deterministic Non-LLM Reconciliation Engine.
+ * Evaluates cumulative 24h ceilings, same-ingredient brand/generic duplication,
+ * therapeutic class duplication, FDA interaction pairs, and discharge-vs-home discrepancies.
+ */
+export function reconcileMedications(
+  items: MedicationItem[],
+  overrides?: ReconciliationOverrides,
+): ReconciliationAlert[] {
+  const table = overrides?.table ?? DEFAULT_RXNORM_TABLE;
+  const alerts: ReconciliationAlert[] = [];
+  const ceilingBreachedIngredients = new Set<string>();
+
+  if (items.length === 0) {
+    return alerts;
+  }
+
+  // 1. Cumulative 24-hour active-ingredient ceiling checks & exact-ingredient brand/generic duplicates
+  const dailySummaries = getIngredientDailyTotals(items, overrides);
+
+  for (const summary of dailySummaries) {
+    const rule = findIngredientRule(summary.ingredient, table, overrides);
+    const involvedItems = items.filter((item) => summary.itemIds.includes(item.id));
+    const involvedNames = involvedItems.map((item) => item.brandName).join(' + ');
+
+    if (summary.cumulativeDailyMg > summary.ceilingMg) {
+      ceilingBreachedIngredients.add(summary.ingredient);
+      const excessMg = Math.round((summary.cumulativeDailyMg - summary.ceilingMg) * 100) / 100;
+
+      alerts.push({
+        id: `alert-ceil-${summary.ingredient.replace(/\s+/g, '-')}`,
+        severity: 'CRITICAL',
+        activeIngredient: summary.ingredient,
+        title: `Critical Daily Ceiling Breach: ${summary.displayName} (${summary.cumulativeDailyMg.toLocaleString()} mg / ${summary.ceilingMg.toLocaleString()} mg max)`,
+        description: `Combined regimen (${involvedNames}) delivers ${summary.cumulativeDailyMg.toLocaleString()} mg/day of ${summary.ingredient}, exceeding the ${summary.ceilingMg.toLocaleString()} mg/day adult ceiling by ${excessMg.toLocaleString()} mg/day (${rule?.riskCategory ?? 'TOXICITY_RISK'}). Verify immediately with a licensed pharmacist or prescriber.`,
+        cumulativeDailyMg: summary.cumulativeDailyMg,
+        ceilingMg: summary.ceilingMg,
+        conflictingItemIds: summary.itemIds,
+        deterministicRuleId: `RXN-CEIL-${summary.ingredient.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`,
+        fdaCitationUrls: [summary.fdaUrl],
+        groundingSource: 'OFFLINE_REFERENCE_CACHE',
+      });
+    } else if (summary.itemIds.length >= 2) {
+      // Multiple bottles/discharge entries sharing the exact same generic active ingredient
+      const isHighRiskCategory =
+        rule?.riskCategory === 'ANTICOAGULATION_BLEEDING' ||
+        rule?.riskCategory === 'OPIOID_RESPIRATORY_DEPRESSION' ||
+        rule?.riskCategory === 'HEPATOTOXICITY';
+
+      alerts.push({
+        id: `alert-exact-dup-${summary.ingredient.replace(/\s+/g, '-')}`,
+        severity: isHighRiskCategory ? 'CRITICAL' : 'WARNING',
+        activeIngredient: summary.ingredient,
+        title: `Duplicate Active Ingredient Detected: ${summary.displayName}`,
+        description: `Multiple labels (${involvedNames}) contain the same active ingredient (${summary.ingredient}), totaling ${summary.cumulativeDailyMg.toLocaleString()} mg/day against a ${summary.ceilingMg.toLocaleString()} mg/day reference ceiling. Confirm which single bottle should remain active.`,
+        cumulativeDailyMg: summary.cumulativeDailyMg,
+        ceilingMg: summary.ceilingMg,
+        conflictingItemIds: summary.itemIds,
+        deterministicRuleId: `RXN-EXACT-DUP-${summary.ingredient.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`,
+        fdaCitationUrls: [summary.fdaUrl],
+        groundingSource: 'OFFLINE_REFERENCE_CACHE',
+      });
+    } else if (
+      summary.warningThresholdMg > 0 &&
+      summary.cumulativeDailyMg > summary.warningThresholdMg
+    ) {
+      alerts.push({
+        id: `alert-warn-${summary.ingredient.replace(/\s+/g, '-')}`,
+        severity: 'WARNING',
+        activeIngredient: summary.ingredient,
+        title: `High Daily Exposure Warning: ${summary.displayName} (${summary.cumulativeDailyMg.toLocaleString()} mg/day)`,
+        description: `${involvedNames} approaches the ${summary.ceilingMg.toLocaleString()} mg/day ceiling for ${summary.ingredient} (warning threshold ${summary.warningThresholdMg.toLocaleString()} mg/day). Avoid adding OTC products containing ${summary.ingredient}.`,
+        cumulativeDailyMg: summary.cumulativeDailyMg,
+        ceilingMg: summary.ceilingMg,
+        conflictingItemIds: summary.itemIds,
+        deterministicRuleId: `RXN-WARN-${summary.ingredient.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`,
+        fdaCitationUrls: [summary.fdaUrl],
+        groundingSource: 'OFFLINE_REFERENCE_CACHE',
+      });
+    }
+  }
+
+  // 2. Therapeutic Class Duplication (Statins, NSAIDs, Opioids, Anticoagulants, ACEi, Beta-Blockers, PPIs)
+  for (const classRule of table.therapeuticClassDuplicates) {
+    const classSet = new Set(classRule.ingredients.map((i) => i.toLowerCase()));
+    const matchingItems = items.filter((item) =>
+      item.genericIngredients.some((ing) => classSet.has(ing.name.toLowerCase())),
+    );
+
+    if (matchingItems.length >= 2) {
+      const matchedIngredientNames = Array.from(
+        new Set(
+          matchingItems.flatMap((item) =>
+            item.genericIngredients
+              .filter((ing) => classSet.has(ing.name.toLowerCase()))
+              .map((ing) => ing.name.toLowerCase()),
+          ),
+        ),
+      );
+      const primaryIng = matchedIngredientNames[0] ?? classRule.ingredients[0];
+      const primarySummary = dailySummaries.find((s) => s.ingredient === primaryIng);
+      const involvedNames = matchingItems.map((i) => i.brandName).join(' + ');
+      const primaryRule = findIngredientRule(primaryIng, table, overrides);
+
+      alerts.push({
+        id: `alert-${classRule.ruleId.toLowerCase()}`,
+        severity: classRule.severity,
+        activeIngredient: matchedIngredientNames.join(' + '),
+        title: `Therapeutic Class Duplication: ${classRule.className}`,
+        description: `${involvedNames}: ${classRule.summary} ${classRule.caregiverActionPrompt}`,
+        cumulativeDailyMg: primarySummary?.cumulativeDailyMg ?? 0,
+        ceilingMg: primarySummary?.ceilingMg ?? primaryRule?.dailyCeilingMg ?? 0,
+        conflictingItemIds: matchingItems.map((i) => i.id),
+        deterministicRuleId: classRule.ruleId,
+        fdaCitationUrls: primaryRule?.fdaUrl ? [primaryRule.fdaUrl] : [],
+        groundingSource: 'OFFLINE_REFERENCE_CACHE',
+      });
+    }
+  }
+
+  // 3. Deterministic Drug-Drug Interaction Pairs (e.g., Warfarin + Aspirin, Opioid + Benzo)
+  const ingredientToItems = new Map<string, MedicationItem[]>();
+  for (const item of items) {
+    for (const ing of item.genericIngredients) {
+      const key = ing.name.toLowerCase();
+      const list = ingredientToItems.get(key) ?? [];
+      list.push(item);
+      ingredientToItems.set(key, list);
+    }
+  }
+
+  for (const pair of table.interactionPairs) {
+    const itemsA = ingredientToItems.get(pair.ingredientA.toLowerCase()) ?? [];
+    const itemsB = ingredientToItems.get(pair.ingredientB.toLowerCase()) ?? [];
+
+    if (itemsA.length > 0 && itemsB.length > 0) {
+      const conflictingIds = Array.from(new Set([...itemsA, ...itemsB].map((i) => i.id)));
+      const involvedNames = Array.from(new Set([...itemsA, ...itemsB].map((i) => i.brandName))).join(
+        ' + ',
+      );
+      const sumA = dailySummaries.find((s) => s.ingredient === pair.ingredientA.toLowerCase());
+
+      alerts.push({
+        id: `alert-${pair.ruleId.toLowerCase()}`,
+        severity: pair.severity,
+        activeIngredient: `${pair.ingredientA} + ${pair.ingredientB}`,
+        title: pair.title,
+        description: `${involvedNames}: ${pair.mechanismSummary} ${pair.caregiverActionPrompt}`,
+        cumulativeDailyMg: sumA?.cumulativeDailyMg ?? 0,
+        ceilingMg: sumA?.ceilingMg ?? 0,
+        conflictingItemIds: conflictingIds,
+        deterministicRuleId: pair.ruleId,
+        fdaCitationUrls: [pair.fdaUrl],
+        groundingSource: 'OFFLINE_REFERENCE_CACHE',
+      });
+    }
+  }
+
+  // 4. Discharge Sheet vs. Home Pill Bottle Dose Discrepancy Detection
+  for (const [ingredient, ingItems] of ingredientToItems.entries()) {
+    const dischargeItems = ingItems.filter((i) => i.sourceType === 'DISCHARGE');
+    const bottleItems = ingItems.filter((i) => i.sourceType === 'BOTTLE');
+
+    if (dischargeItems.length > 0 && bottleItems.length > 0 && !ceilingBreachedIngredients.has(ingredient)) {
+      const calcDaily = (list: MedicationItem[]): number =>
+        list.reduce((sum, item) => {
+          const match = item.genericIngredients.find((g) => g.name.toLowerCase() === ingredient);
+          return sum + (match ? match.strengthMg * item.dosesPerDay : 0);
+        }, 0);
+
+      const dischargeMg = Math.round(calcDaily(dischargeItems) * 100) / 100;
+      const bottleMg = Math.round(calcDaily(bottleItems) * 100) / 100;
+
+      if (Math.abs(dischargeMg - bottleMg) >= 0.01) {
+        const rule = findIngredientRule(ingredient, table, overrides);
+        alerts.push({
+          id: `alert-disc-${ingredient.replace(/\s+/g, '-')}`,
+          severity: 'WARNING',
+          activeIngredient: ingredient,
+          title: `Discharge vs. Home Bottle Discrepancy: ${rule?.displayName ?? ingredient}`,
+          description: `Hospital discharge list specifies ${dischargeMg.toLocaleString()} mg/day while home pill bottle totals ${bottleMg.toLocaleString()} mg/day. Reconcile outdated home bottle with the discharging care team.`,
+          cumulativeDailyMg: Math.round((dischargeMg + bottleMg) * 100) / 100,
+          ceilingMg: rule?.dailyCeilingMg ?? 0,
+          conflictingItemIds: [...dischargeItems, ...bottleItems].map((i) => i.id),
+          deterministicRuleId: `RXN-DISC-${ingredient.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`,
+          fdaCitationUrls: rule?.fdaUrl ? [rule.fdaUrl] : [],
+          groundingSource: 'OFFLINE_REFERENCE_CACHE',
+        });
+      }
+    }
+  }
+
+  return alerts.sort((a, b) => {
+    const sevDiff = SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity];
+    if (sevDiff !== 0) return sevDiff;
+    return b.cumulativeDailyMg - a.cumulativeDailyMg;
+  });
+}

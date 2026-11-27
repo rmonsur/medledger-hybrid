@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest';
+import {
+  getIngredientDailyTotals,
+  parseSanitizedLabelDeterministic,
+  parseSigToDosesPerDay,
+  reconcileMedications,
+  resolveProductIngredients,
+} from '@/lib/rxnormVerifier';
+
+describe('Layer 3 — Deterministic Non-LLM RxNorm Verifier', () => {
+  it('catches flagship Norco 5/325 + Tylenol Extra Strength 500 mg = 5,300 mg/day CRITICAL acetaminophen breach', () => {
+    const norcoItems = parseSanitizedLabelDeterministic(
+      [
+        'Patient: [REDACTED_NAME]',
+        'NORCO 5/325 MG TABLETS',
+        'Sig: Take 1 tablet by mouth every 6 hours as needed for pain',
+      ].join('\n'),
+      'DISCHARGE',
+    );
+
+    const tylenolItems = parseSanitizedLabelDeterministic(
+      [
+        'Patient: [REDACTED_NAME]',
+        'TYLENOL EXTRA STRENGTH 500 MG CAPLETS',
+        'Directions: Take 2 caplets every 6 hours while symptoms last (max 8 caplets in 24 hours)',
+      ].join('\n'),
+      'BOTTLE',
+    );
+
+    const items = [...norcoItems, ...tylenolItems];
+    expect(items).toHaveLength(2);
+    expect(norcoItems[0].dosesPerDay).toBe(4);
+    expect(tylenolItems[0].dosesPerDay).toBe(8);
+
+    const totals = getIngredientDailyTotals(items);
+    const apap = totals.find((t) => t.ingredient === 'acetaminophen');
+    expect(apap?.cumulativeDailyMg).toBe(5300);
+    expect(apap?.ceilingMg).toBe(4000);
+
+    const alerts = reconcileMedications(items);
+    const apapAlert = alerts.find((a) => a.deterministicRuleId === 'RXN-CEIL-ACETAMINOPHEN');
+
+    expect(apapAlert).toBeDefined();
+    expect(apapAlert?.severity).toBe('CRITICAL');
+    expect(apapAlert?.cumulativeDailyMg).toBe(5300);
+    expect(apapAlert?.ceilingMg).toBe(4000);
+    expect(apapAlert?.conflictingItemIds).toHaveLength(2);
+  });
+
+  it('catches Advil 200 mg + Motrin IB 600 mg = 4,000 mg/day CRITICAL ibuprofen breach and NSAID class duplication', () => {
+    const advil = parseSanitizedLabelDeterministic(
+      'ADVIL 200 MG TABLETS\nDirections: Take 2 tablets every 6 hours',
+      'BOTTLE',
+    );
+    const motrin = parseSanitizedLabelDeterministic(
+      'MOTRIN IB 600 MG TABLETS\nSig: Take 1 tablet by mouth every 6 hours',
+      'DISCHARGE',
+    );
+
+    const alerts = reconcileMedications([...advil, ...motrin]);
+    const ceilingAlert = alerts.find((a) => a.deterministicRuleId === 'RXN-CEIL-IBUPROFEN');
+    const classDupAlert = alerts.find((a) => a.deterministicRuleId === 'RXN-DUP-NSAID');
+
+    expect(ceilingAlert).toBeDefined();
+    expect(ceilingAlert?.severity).toBe('CRITICAL');
+    expect(ceilingAlert?.cumulativeDailyMg).toBe(4000);
+    expect(ceilingAlert?.ceilingMg).toBe(3200);
+    expect(classDupAlert).toBeDefined();
+    expect(classDupAlert?.severity).toBe('CRITICAL');
+  });
+
+  it('catches Coumadin 5 mg + Bayer Aspirin 325 mg CRITICAL anticoagulation bleeding interaction', () => {
+    const coumadin = parseSanitizedLabelDeterministic(
+      'COUMADIN 5 MG TABLETS\nSig: Take 1 tablet by mouth once daily at bedtime',
+      'DISCHARGE',
+    );
+    const aspirin = parseSanitizedLabelDeterministic(
+      'BAYER ASPIRIN 325 MG\nSig: Take 1 tablet PO QD',
+      'BOTTLE',
+    );
+
+    const alerts = reconcileMedications([...coumadin, ...aspirin]);
+    const bleedingAlert = alerts.find((a) => a.deterministicRuleId === 'RXN-INT-WARFARIN-ASPIRIN');
+
+    expect(bleedingAlert).toBeDefined();
+    expect(bleedingAlert?.severity).toBe('CRITICAL');
+    expect(bleedingAlert?.conflictingItemIds).toHaveLength(2);
+  });
+
+  it('catches Lipitor 40 mg + Atorvastatin Calcium 40 mg brand/generic statin duplication', () => {
+    const lipitor = parseSanitizedLabelDeterministic(
+      'LIPITOR 40 MG\nSig: Take 1 tablet PO QHS',
+      'BOTTLE',
+    );
+    const atorvastatin = parseSanitizedLabelDeterministic(
+      'ATORVASTATIN CALCIUM 40 MG\nSig: Take 1 tablet by mouth once daily',
+      'DISCHARGE',
+    );
+
+    const alerts = reconcileMedications([...lipitor, ...atorvastatin]);
+    const statinClassAlert = alerts.find((a) => a.deterministicRuleId === 'RXN-DUP-STATIN');
+    const exactDupAlert = alerts.find((a) => a.deterministicRuleId === 'RXN-EXACT-DUP-ATORVASTATIN');
+
+    expect(statinClassAlert).toBeDefined();
+    expect(exactDupAlert).toBeDefined();
+    expect(exactDupAlert?.cumulativeDailyMg).toBe(80);
+  });
+
+  it('parses multi-item hospital discharge sheets and detects discharge-vs-home discrepancies', () => {
+    const dischargeSheet = [
+      'Hospital Discharge Medication List',
+      'Patient: [REDACTED_NAME]',
+      '1. Lisinopril 20 mg — Take 1 tablet PO QD',
+      '2. Metformin 500 mg — Take 1 tablet PO BID',
+    ].join('\n');
+
+    const dischargeItems = parseSanitizedLabelDeterministic(dischargeSheet, 'DISCHARGE');
+    expect(dischargeItems).toHaveLength(2);
+
+    const oldHomeBottle = parseSanitizedLabelDeterministic(
+      'PRINIVIL 10 MG\nSig: Take 1 tablet once daily',
+      'BOTTLE',
+    );
+
+    const alerts = reconcileMedications([...dischargeItems, ...oldHomeBottle]);
+    const discrepancy = alerts.find((a) => a.deterministicRuleId === 'RXN-DISC-LISINOPRIL');
+
+    expect(discrepancy).toBeDefined();
+    expect(discrepancy?.severity).toBe('WARNING');
+  });
+
+  it('respects dynamic Remote Config ceiling overrides', () => {
+    const tylenol = parseSanitizedLabelDeterministic(
+      'TYLENOL EXTRA STRENGTH 500 MG\nDirections: Take 2 caplets every 6 hours (max 8 caplets in 24 hours)',
+      'BOTTLE',
+    );
+
+    // 4000 mg does not breach default 4000 mg ceiling, but breaches a stricter 3000 mg Remote Config ceiling
+    const defaultAlerts = reconcileMedications(tylenol, { acetaminophenCeilingMg: 4000 });
+    expect(defaultAlerts.some((a) => a.deterministicRuleId === 'RXN-CEIL-ACETAMINOPHEN')).toBe(false);
+
+    const strictAlerts = reconcileMedications(tylenol, { acetaminophenCeilingMg: 3000 });
+    const breach = strictAlerts.find((a) => a.deterministicRuleId === 'RXN-CEIL-ACETAMINOPHEN');
+    expect(breach).toBeDefined();
+    expect(breach?.severity).toBe('CRITICAL');
+    expect(breach?.ceilingMg).toBe(3000);
+  });
+
+  it('flags ambiguous handwritten sigs and curved-glare captures with confidence < 0.75 and needsHumanReview', () => {
+    const handwrittenSig = parseSigToDosesPerDay('Take 1 tab PO q?h PRN');
+    expect(handwrittenSig.confidence).toBeLessThan(0.75);
+    expect(handwrittenSig.needsHumanReview).toBe(true);
+
+    const glareBottle = parseSanitizedLabelDeterministic(
+      'NORCO 5/325 MG [curved glare]\nSig: Take 1 tab PO q?h',
+      'BOTTLE',
+    );
+    expect(glareBottle[0].confidence).toBeLessThan(0.75);
+    expect(glareBottle[0].needsHumanReview).toBe(true);
+    expect(glareBottle[0].reviewReason).toBeTruthy();
+
+    const productCheck = resolveProductIngredients('Norco 5/325');
+    expect(productCheck.matched).toBe(true);
+    expect(productCheck.ingredients).toEqual([
+      { name: 'hydrocodone', strengthMg: 5 },
+      { name: 'acetaminophen', strengthMg: 325 },
+    ]);
+  });
+});
