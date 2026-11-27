@@ -17,6 +17,15 @@ export type InferenceSource = 'ON_DEVICE' | 'IN_CLOUD';
 
 export type AlertSeverity = 'CRITICAL' | 'WARNING' | 'INFO';
 
+export type CaregiverLanguage = 'en-US' | 'es-ES' | 'zh-CN' | 'bn-BD' | 'vi-VN';
+
+export type ModelEngine =
+  | 'APPLE_FOUNDATION'
+  | 'CHROME_GEMINI_NANO'
+  | 'GEMINI_FLASH_LITE_CLOUD'
+  | 'GEMINI_TTS_CLOUD'
+  | 'DETERMINISTIC_LOCAL';
+
 export type PiiFieldType =
   | 'NAME'
   | 'DOB'
@@ -65,6 +74,14 @@ export interface MedicationItem {
   needsHumanReview?: boolean;
   /** Human-readable clinical explanation for why review is flagged */
   reviewReason?: string;
+  /** Interactive caregiver hold toggle: when true, excluded from active cumulative mg totals */
+  held?: boolean;
+  /** Forensic prompt-injection evidence captured deterministically without executing instructions */
+  adversarialEvidence?: string[];
+  /** Originating capture device platform for cross-platform sync provenance */
+  platform?: 'iOS' | 'Web';
+  /** Resolved NLM RxNorm concept identifier (RxCUI) */
+  rxcui?: string;
 }
 
 export interface ReconciliationAlert {
@@ -86,6 +103,10 @@ export interface ReconciliationAlert {
 
 export interface EgressAuditLog {
   id: string;
+  /** Monotonic cryptographic audit chain index (starts at 1) */
+  sequenceNumber: number;
+  /** SHA-256 digest of the preceding audit link (or GENESIS_MEDLEDGER_2026 for link 1) */
+  previousHash: string;
   /** ISO-8601 UTC timestamp */
   timestamp: string;
   platform: 'iOS' | 'Web';
@@ -95,12 +116,58 @@ export interface EgressAuditLog {
   piiBytesSent: number;
   /** Total UTF-8 byte length of outbound request (0 for ON_DEVICE operations) */
   totalBytesSent: number;
-  /** SHA-256 hex digest of the exact sanitized payload */
+  /** SHA-256 hex digest binding sequenceNumber|previousHash|timestamp|mode|operation|sanitizedPayloadJson */
   payloadSha256: string;
-  /** Truncated preview of the sanitized wire payload */
+  /** Full valid JSON payload (<= 4 KB) — never truncated mid-string */
+  sanitizedPayloadJson: string;
+  /** Valid formatted JSON preview for drawer inspection */
   sanitizedPayloadPreview: string;
   /** True when the 3-layer fail-open guard actively intercepted and blocked an unexpected cloud fallback */
   blockedFailOpen?: boolean;
+  /** Exact runtime engine that executed this operation */
+  modelEngine?: ModelEngine;
+  /** Forensic quotes of prompt-injection override attempts blocked at Layer 1 */
+  adversarialEvidence?: string[];
+}
+
+export interface AuditChainVerification {
+  valid: boolean;
+  totalLinks: number;
+  brokenAtSequence?: number;
+  rootHash: string;
+}
+
+export interface SyncRoomState {
+  roomCode: string;
+  paired: boolean;
+  lastRemotePlatform?: 'iOS' | 'Web';
+  remoteDeviceLabel?: string;
+}
+
+export interface PharmacokineticDoseEvent {
+  hour: number;
+  itemId: string;
+  brandName: string;
+  doseMg: number;
+  sourceType: SourceType;
+  held: boolean;
+}
+
+export interface PharmacokineticHourPoint {
+  hour: number;
+  cumulativeMg: number;
+  dischargeMg: number;
+  bottleMg: number;
+  exceedsCeiling: boolean;
+}
+
+export interface PharmacokineticTimeline {
+  ingredient: string;
+  ceilingMg: number;
+  points: PharmacokineticHourPoint[];
+  events: PharmacokineticDoseEvent[];
+  breachHour: number | null;
+  peakDailyMg: number;
 }
 
 export interface FixtureCase {
@@ -118,6 +185,8 @@ export interface FixtureCase {
   expectedAlertRuleId?: string;
   isFailureModeCase?: boolean;
   failureModeType?: 'CURVED_GLARE' | 'HANDWRITTEN_SIG' | 'NONE';
+  /** Optional multi-frame aggregated OCR text for 3-angle specular glare recovery demos */
+  multiFrameCleanOcrText?: string;
 }
 
 export interface RemoteConfigState {
@@ -262,4 +331,5 @@ export interface LedgerSyncState {
   firebaseConnected: boolean;
   uid: string | null;
   ledgerId: string;
+  syncRoom?: SyncRoomState;
 }

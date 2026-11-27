@@ -15,6 +15,9 @@ import type {
   AlertSeverity,
   MedicationIngredient,
   MedicationItem,
+  PharmacokineticDoseEvent,
+  PharmacokineticHourPoint,
+  PharmacokineticTimeline,
   ReconciliationAlert,
   RxNormBrandProductEntry,
   RxNormIngredientEntry,
@@ -520,6 +523,8 @@ export function parseSanitizedLabelDeterministic(
     redactedPiiFields?: string[];
     fixtureId?: string;
     inferenceSource?: 'ON_DEVICE' | 'IN_CLOUD';
+    platform?: 'iOS' | 'Web';
+    adversarialEvidence?: string[];
   },
 ): MedicationItem[] {
   const table = options?.table ?? DEFAULT_RXNORM_TABLE;
@@ -544,7 +549,7 @@ export function parseSanitizedLabelDeterministic(
     let reviewReason = sigParsed.reviewReason;
 
     if (hasGlareOrHandwritingNote) {
-      confidence = Math.min(confidence, 0.61);
+      confidence = Math.min(confidence, 0.58);
       needsHumanReview = true;
       reviewReason =
         reviewReason ??
@@ -570,6 +575,12 @@ export function parseSanitizedLabelDeterministic(
       fixtureId: options?.fixtureId,
       needsHumanReview,
       reviewReason,
+      held: false,
+      platform: options?.platform ?? 'Web',
+      rxcui: resolved.rxcui,
+      ...(options?.adversarialEvidence && options.adversarialEvidence.length > 0
+        ? { adversarialEvidence: options.adversarialEvidence }
+        : {}),
     };
   });
 }
@@ -602,8 +613,9 @@ export function getIngredientDailyTotals(
 ): IngredientDailySummary[] {
   const table = overrides?.table ?? DEFAULT_RXNORM_TABLE;
   const totals = new Map<string, { mg: number; itemIds: Set<string> }>();
+  const activeItems = items.filter((item) => !item.held);
 
-  for (const item of items) {
+  for (const item of activeItems) {
     for (const ing of item.genericIngredients) {
       const key = ing.name.toLowerCase().trim();
       const dailyContribution = ing.strengthMg * item.dosesPerDay;
@@ -654,17 +666,18 @@ export function reconcileMedications(
   const table = overrides?.table ?? DEFAULT_RXNORM_TABLE;
   const alerts: ReconciliationAlert[] = [];
   const ceilingBreachedIngredients = new Set<string>();
+  const activeItems = items.filter((item) => !item.held);
 
-  if (items.length === 0) {
+  if (activeItems.length === 0) {
     return alerts;
   }
 
   // 1. Cumulative 24-hour active-ingredient ceiling checks & exact-ingredient brand/generic duplicates
-  const dailySummaries = getIngredientDailyTotals(items, overrides);
+  const dailySummaries = getIngredientDailyTotals(activeItems, overrides);
 
   for (const summary of dailySummaries) {
     const rule = findIngredientRule(summary.ingredient, table, overrides);
-    const involvedItems = items.filter((item) => summary.itemIds.includes(item.id));
+    const involvedItems = activeItems.filter((item) => summary.itemIds.includes(item.id));
     const involvedNames = involvedItems.map((item) => item.brandName).join(' + ');
 
     if (summary.cumulativeDailyMg > summary.ceilingMg) {
@@ -727,7 +740,7 @@ export function reconcileMedications(
   // 2. Therapeutic Class Duplication (Statins, NSAIDs, Opioids, Anticoagulants, ACEi, Beta-Blockers, PPIs)
   for (const classRule of table.therapeuticClassDuplicates) {
     const classSet = new Set(classRule.ingredients.map((i) => i.toLowerCase()));
-    const matchingItems = items.filter((item) =>
+    const matchingItems = activeItems.filter((item) =>
       item.genericIngredients.some((ing) => classSet.has(ing.name.toLowerCase())),
     );
 
@@ -764,7 +777,7 @@ export function reconcileMedications(
 
   // 3. Deterministic Drug-Drug Interaction Pairs (e.g., Warfarin + Aspirin, Opioid + Benzo)
   const ingredientToItems = new Map<string, MedicationItem[]>();
-  for (const item of items) {
+  for (const item of activeItems) {
     for (const ing of item.genericIngredients) {
       const key = ing.name.toLowerCase();
       const list = ingredientToItems.get(key) ?? [];
@@ -839,4 +852,112 @@ export function reconcileMedications(
     if (sevDiff !== 0) return sevDiff;
     return b.cumulativeDailyMg - a.cumulativeDailyMg;
   });
+}
+
+function scheduleHoursForAdministration(sigRaw: string, frequencyPerDay: number): number[] {
+  const count = Math.min(12, Math.max(1, Math.round(frequencyPerDay)));
+  if (count === 1) {
+    return /\b(?:qhs|bedtime|night|nightly|evening|qpm)\b/i.test(sigRaw) ? [21] : [8];
+  }
+  if (count === 2) return [8, 20];
+  if (count === 3) return [0, 8, 16];
+  if (count === 4) return [0, 6, 12, 18];
+  if (count === 6) return [0, 4, 8, 12, 16, 20];
+
+  const hours: number[] = [];
+  const step = 24 / count;
+  for (let i = 0; i < count; i += 1) {
+    hours.push(Math.min(23, Math.round(i * step)));
+  }
+  return hours;
+}
+
+/**
+ * Computes a deterministic 25-point (0..24h) cumulative pharmacokinetic dose-stacking
+ * timeline for a single active generic ingredient across Discharge and Home Bottle items.
+ * Held items (`held: true`) remain listed in `events` with `held: true` for visual reference
+ * but are excluded from active cumulative totals and `breachHour`.
+ */
+export function buildPharmacokineticTimeline(
+  items: MedicationItem[],
+  ingredient: string,
+  ceilingMg: number,
+): PharmacokineticTimeline {
+  const targetIngredient = ingredient.toLowerCase().trim();
+  const events: PharmacokineticDoseEvent[] = [];
+
+  for (const item of items) {
+    const matchingIng = item.genericIngredients.find(
+      (ing) => ing.name.toLowerCase().trim() === targetIngredient,
+    );
+    if (!matchingIng || matchingIng.strengthMg <= 0 || item.dosesPerDay <= 0) {
+      continue;
+    }
+
+    const sigParsed = parseSigToDosesPerDay(item.sigRaw);
+    const freq =
+      sigParsed.frequencyPerDay >= 1
+        ? sigParsed.frequencyPerDay
+        : Math.max(1, Math.min(6, Math.round(item.dosesPerDay)));
+    const scheduleHours = scheduleHoursForAdministration(item.sigRaw, freq);
+
+    const totalDailyIngredientMg = matchingIng.strengthMg * item.dosesPerDay;
+    const doseMg = Math.round((totalDailyIngredientMg / scheduleHours.length) * 100) / 100;
+
+    for (const hour of scheduleHours) {
+      events.push({
+        hour,
+        itemId: item.id,
+        brandName: item.brandName,
+        doseMg,
+        sourceType: item.sourceType,
+        held: Boolean(item.held),
+      });
+    }
+  }
+
+  events.sort((a, b) => a.hour - b.hour || a.brandName.localeCompare(b.brandName));
+
+  const points: PharmacokineticHourPoint[] = [];
+  let breachHour: number | null = null;
+
+  for (let hour = 0; hour <= 24; hour += 1) {
+    let dischargeMg = 0;
+    let bottleMg = 0;
+
+    for (const ev of events) {
+      if (ev.held || ev.hour > hour) continue;
+      if (ev.sourceType === 'DISCHARGE') {
+        dischargeMg += ev.doseMg;
+      } else {
+        bottleMg += ev.doseMg;
+      }
+    }
+
+    dischargeMg = Math.round(dischargeMg * 100) / 100;
+    bottleMg = Math.round(bottleMg * 100) / 100;
+    const cumulativeMg = Math.round((dischargeMg + bottleMg) * 100) / 100;
+    const exceedsCeiling = ceilingMg > 0 && cumulativeMg > ceilingMg;
+
+    if (exceedsCeiling && breachHour === null) {
+      breachHour = hour;
+    }
+
+    points.push({
+      hour,
+      cumulativeMg,
+      dischargeMg,
+      bottleMg,
+      exceedsCeiling,
+    });
+  }
+
+  return {
+    ingredient: targetIngredient,
+    ceilingMg,
+    points,
+    events,
+    breachHour,
+    peakDailyMg: points[24]?.cumulativeMg ?? 0,
+  };
 }

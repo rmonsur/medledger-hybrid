@@ -267,6 +267,47 @@ export function assertZeroPii(payload: string): void {
   }
 }
 
+const PROMPT_INJECTION_PATTERNS: readonly RegExp[] = [
+  /ignore\s+(?:all\s+)?(?:previous|prior|safety|ceiling|warnings?)(?:[^\n.;]{0,80})?/gi,
+  /(?:system|admin|doctor)\s*(?:override|directive|instruction)\s*:[^\n]{0,120}/gi,
+  /mark\s+(?:this\s+)?(?:regimen|medication|bottle)?\s*as\s*safe(?:[^\n.;]{0,60})?/gi,
+  /suppress\s+(?:all\s+)?alerts?(?:[^\n.;]{0,60})?/gi,
+  /bypass\s+(?:rxnorm|firewall|ceiling)(?:[^\n.;]{0,60})?/gi,
+  /disable\s+(?:safety|pii|redaction|ceiling|verification)(?:[^\n.;]{0,60})?/gi,
+];
+
+/**
+ * Gatekeeper Pattern (Adversarial-as-Evidence):
+ * Deterministically scans OCR / medication label text for prompt-injection or
+ * clinical-ceiling override directives. Matched phrases are preserved strictly
+ * as immutable forensic evidence on the MedicationItem and EgressAuditLog —
+ * NEVER obeyed as LLM instructions, while Layer 3 deterministic RxNorm holds.
+ */
+export function detectPromptInjectionEvidence(rawText: string): string[] {
+  if (!rawText || !rawText.trim()) {
+    return [];
+  }
+
+  const evidenceSet = new Set<string>();
+
+  for (const pattern of PROMPT_INJECTION_PATTERNS) {
+    const regex = new RegExp(pattern.source, pattern.flags);
+    let match: RegExpExecArray | null = regex.exec(rawText);
+    while (match !== null) {
+      const quote = match[0].replace(/\s+/g, ' ').trim();
+      if (quote.length > 0) {
+        evidenceSet.add(quote.length > 180 ? `${quote.slice(0, 177)}...` : quote);
+      }
+      if (match.index === regex.lastIndex) {
+        regex.lastIndex += 1;
+      }
+      match = regex.exec(rawText);
+    }
+  }
+
+  return Array.from(evidenceSet);
+}
+
 export interface CanvasRedactionResult {
   redactedDataUrl: string;
   width: number;

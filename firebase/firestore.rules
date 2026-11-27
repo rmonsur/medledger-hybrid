@@ -2,12 +2,17 @@ rules_version = '2';
 
 // MedLedger Hybrid (#BuildHybridAI 2026) — Zero-PII Cloud Firestore Security Rules
 // Enforces strict owner-only isolation under users/{uid}/ledgers/{ledgerId}
-// and blocks any document containing raw patient PII keys from ever reaching Firestore.
+// and zero-PII paired-device Caregiver Sync Rooms under syncRooms/{roomCode}
+// while blocking any document containing raw patient PII keys from ever reaching Firestore.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function isOwner(uid) {
       return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isValidSyncRoomCode(roomCode) {
+      return roomCode is string && roomCode.matches('^MED-[A-Z0-9]{4}$');
     }
 
     function hasNoForbiddenPiiKeys() {
@@ -57,7 +62,12 @@ service cloud.firestore {
         && data.confidence >= 0.0
         && data.confidence <= 1.0
         && data.redactedPiiFields is list
-        && data.redactedPiiFields.size() <= 32;
+        && data.redactedPiiFields.size() <= 32
+        && (!('sigRaw' in data) || (data.sigRaw is string && data.sigRaw.size() <= 512))
+        && (!('held' in data) || data.held is bool)
+        && (!('platform' in data) || data.platform in ['iOS', 'Web'])
+        && (!('rxcui' in data) || (data.rxcui is string && data.rxcui.size() <= 32))
+        && (!('adversarialEvidence' in data) || (data.adversarialEvidence is list && data.adversarialEvidence.size() <= 20));
     }
 
     function isValidReconciliationAlert() {
@@ -74,7 +84,11 @@ service cloud.firestore {
         && data.activeIngredient.size() <= 160
         && data.deterministicRuleId is string
         && data.deterministicRuleId.size() > 0
-        && data.deterministicRuleId.size() <= 80;
+        && data.deterministicRuleId.size() <= 80
+        && (!('title' in data) || (data.title is string && data.title.size() <= 240))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 2048))
+        && (!('conflictingItemIds' in data) || (data.conflictingItemIds is list && data.conflictingItemIds.size() <= 32))
+        && (!('fdaCitationUrls' in data) || (data.fdaCitationUrls is list && data.fdaCitationUrls.size() <= 20));
     }
 
     function isValidEgressAuditLog() {
@@ -85,7 +99,15 @@ service cloud.firestore {
         && data.mode in ['ON_DEVICE', 'IN_CLOUD']
         && data.piiBytesSent == 0
         && data.totalBytesSent is number
-        && data.totalBytesSent >= 0;
+        && data.totalBytesSent >= 0
+        && data.totalBytesSent <= 1048576
+        && (!('operation' in data) || (data.operation is string && data.operation.size() <= 160))
+        && (!('payloadSha256' in data) || (data.payloadSha256 is string && data.payloadSha256.size() <= 128))
+        && (!('previousHash' in data) || (data.previousHash is string && data.previousHash.size() <= 128))
+        && (!('sequenceNumber' in data) || (data.sequenceNumber is number && data.sequenceNumber >= 1))
+        && (!('sanitizedPayloadPreview' in data) || (data.sanitizedPayloadPreview is string && data.sanitizedPayloadPreview.size() <= 4096))
+        && (!('sanitizedPayloadJson' in data) || (data.sanitizedPayloadJson is string && data.sanitizedPayloadJson.size() <= 4096))
+        && (!('adversarialEvidence' in data) || (data.adversarialEvidence is list && data.adversarialEvidence.size() <= 20));
     }
 
     // Owner-isolated user ledgers
@@ -126,7 +148,42 @@ service cloud.firestore {
       }
     }
 
-    // Default deny everything outside authenticated user ledgers
+    // Zero-PII Paired-Device Caregiver Sync Rooms (iOS <-> Chrome Desktop via MED-XXXX code)
+    // Allows different Anonymous Auth UIDs to sync strictly redacted medication ledgers with 0 B PHI.
+    match /syncRooms/{roomCode} {
+      allow read: if request.auth != null && isValidSyncRoomCode(roomCode);
+      allow create, update: if request.auth != null
+        && isValidSyncRoomCode(roomCode)
+        && hasNoForbiddenPiiKeys()
+        && request.resource.data.keys().size() <= 12;
+      allow delete: if false;
+
+      match /items/{itemId} {
+        allow read: if request.auth != null && isValidSyncRoomCode(roomCode);
+        allow create, update: if request.auth != null
+          && isValidSyncRoomCode(roomCode)
+          && isValidMedicationItem();
+        allow delete: if request.auth != null && isValidSyncRoomCode(roomCode);
+      }
+
+      match /alerts/{alertId} {
+        allow read: if request.auth != null && isValidSyncRoomCode(roomCode);
+        allow create, update: if request.auth != null
+          && isValidSyncRoomCode(roomCode)
+          && isValidReconciliationAlert();
+        allow delete: if request.auth != null && isValidSyncRoomCode(roomCode);
+      }
+
+      match /auditLogs/{logId} {
+        allow read: if request.auth != null && isValidSyncRoomCode(roomCode);
+        allow create, update: if request.auth != null
+          && isValidSyncRoomCode(roomCode)
+          && isValidEgressAuditLog();
+        allow delete: if request.auth != null && isValidSyncRoomCode(roomCode);
+      }
+    }
+
+    // Default deny everything outside authenticated ledgers and zero-PII sync rooms
     match /{document=**} {
       allow read, write: if false;
     }
