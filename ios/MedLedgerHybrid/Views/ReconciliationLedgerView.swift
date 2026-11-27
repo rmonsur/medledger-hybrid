@@ -2,9 +2,9 @@ import SwiftUI
 
 /// Screen 2: Split-Pane Clinical Reconciliation Ledger
 /// Displays Hospital Discharge Sheet vs Home Pill Bottles side-by-side (or stacked on narrow
-/// viewports), Acetaminophen 5,300 / 4,000 mg toxicity ceiling meter, deterministic rule ID chips,
-/// ON_DEVICE / IN_CLOUD receipt pills, FDA Google Search grounding disclosure cards, and
-/// Caregiver Audio synthesis via Gemini TTS (with offline AVSpeechSynthesizer fallback).
+/// viewports), Acetaminophen 5,300 / 4,000 mg toxicity ceiling meter, native Swift Charts 24-hour
+/// ToxicityTimelineView, deterministic rule ID chips, per-item Hold/Active simulation toggle,
+/// 5-language Caregiver Audio synthesis (EN/ES/ZH/BN/VI), and FDA Google Search grounding citations.
 public struct ReconciliationLedgerView: View {
     @Bindable var viewModel: LedgerViewModel
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -21,6 +21,10 @@ public struct ReconciliationLedgerView: View {
                 if viewModel.medications.isEmpty {
                     emptyLedgerState
                 } else {
+                    if viewModel.cumulativeAcetaminophenMg > 0 || viewModel.cumulativeIbuprofenMg > 0 || viewModel.medications.contains(where: { $0.held }) {
+                        ToxicityTimelineView(viewModel: viewModel)
+                    }
+
                     if !viewModel.alerts.isEmpty {
                         alertsSection
                     }
@@ -112,9 +116,9 @@ public struct ReconciliationLedgerView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text("\(Int(viewModel.cumulativeIbuprofenMg).formatted()) / \(Int(viewModel.firebaseManager.remoteConfig.ibuprofenCeilingMg).formatted()) mg")
+                    Text("\(Int(viewModel.cumulativeIbuprofenMg).formatted()) / \(Int(viewModel.ibuprofenCeilingMg).formatted()) mg")
                         .font(.system(.caption2, design: .monospaced).bold())
-                        .foregroundStyle(viewModel.cumulativeIbuprofenMg > viewModel.firebaseManager.remoteConfig.ibuprofenCeilingMg ? MedTheme.criticalCoral : .primary)
+                        .foregroundStyle(viewModel.cumulativeIbuprofenMg > viewModel.ibuprofenCeilingMg ? MedTheme.criticalCoral : .primary)
                 }
             }
         }
@@ -126,7 +130,7 @@ public struct ReconciliationLedgerView: View {
         )
     }
 
-    // MARK: - Deterministic Safety Alerts + FDA Grounding + Gemini TTS
+    // MARK: - Deterministic Safety Alerts + 5-Language Caregiver Audio Picker + FDA Grounding
 
     private var alertsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -141,6 +145,27 @@ public struct ReconciliationLedgerView: View {
                     .padding(.vertical, 3)
                     .background(MedTheme.deepTeal.opacity(0.12), in: Capsule())
             }
+
+            // 5-Language Multilingual Caregiver Audio Selector (EN / ES / ZH / BN / VI)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Label("Caregiver Audio Language (Gemini TTS / Offline AVSpeech)", systemImage: "globe")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(viewModel.selectedAudioLanguage.nativeDisplayName)
+                        .font(.caption2.bold())
+                        .foregroundStyle(MedTheme.deepTeal)
+                }
+                Picker("Caregiver Language", selection: $viewModel.selectedAudioLanguage) {
+                    ForEach(CaregiverLanguage.allCases) { lang in
+                        Text(lang.shortCode).tag(lang)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+            .padding(10)
+            .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             ForEach(viewModel.alerts) { alert in
                 AlertClinicalCard(alert: alert, viewModel: viewModel)
@@ -218,9 +243,17 @@ public struct ReconciliationLedgerView: View {
                     .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             } else {
                 ForEach(items) { item in
-                    MedicationItemCard(item: item) {
-                        withAnimation { viewModel.removeMedication(item) }
-                    }
+                    MedicationItemCard(
+                        item: item,
+                        onToggleHeld: {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                viewModel.toggleItemHeld(id: item.id)
+                            }
+                        },
+                        onDelete: {
+                            withAnimation { viewModel.removeMedication(item) }
+                        }
+                    )
                 }
             }
         }
@@ -236,7 +269,7 @@ public struct ReconciliationLedgerView: View {
                 .foregroundStyle(MedTheme.deepTeal)
             Text("No Medications Reconciled Yet")
                 .font(.headline)
-            Text("Run the Flagship Norco + Tylenol Scenario or scan individual bottles in the Optical PII Scanner to compute deterministic daily active ingredient totals.")
+            Text("Run the Flagship Norco + Tylenol Scenario or scan bottles in the Optical PII Scanner to compute deterministic daily active ingredient totals.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -257,7 +290,7 @@ public struct ReconciliationLedgerView: View {
     }
 }
 
-// MARK: - Clinical Alert Card (FDA Grounding + Gemini TTS Playback)
+// MARK: - Clinical Alert Card (FDA Grounding + Multilingual Gemini TTS Playback)
 
 struct AlertClinicalCard: View {
     let alert: ReconciliationAlert
@@ -301,7 +334,7 @@ struct AlertClinicalCard: View {
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            // Action Row: FDA Search Grounding + Caregiver Audio (Gemini TTS)
+            // Action Row: FDA Search Grounding + Multilingual Caregiver Audio (Gemini TTS)
             HStack(spacing: 8) {
                 Button {
                     Task { await viewModel.escalateToFDAGrounding(alert: alert) }
@@ -328,7 +361,7 @@ struct AlertClinicalCard: View {
                     HStack(spacing: 5) {
                         Image(systemName: isSpeaking ? "stop.circle.fill" : "waveform.circle.fill")
                             .symbolEffect(.pulse, isActive: isSpeaking)
-                        Text(isSpeaking ? "Stop Audio" : "Caregiver Audio (TTS)")
+                        Text(isSpeaking ? "Stop Audio" : "Speak (\(viewModel.selectedAudioLanguage.shortCode))")
                             .font(.caption2.bold())
                     }
                     .frame(maxWidth: .infinity)
@@ -343,7 +376,7 @@ struct AlertClinicalCard: View {
                     Image(systemName: "speaker.wave.3.fill")
                         .foregroundStyle(MedTheme.deepTeal)
                         .symbolEffect(.variableColor.iterative)
-                    Text("Speaking via \(engine) · Anonymized Script (0 B PII)")
+                    Text("Speaking via \(engine) · 0 B PII")
                         .font(.system(.caption2, design: .monospaced))
                         .foregroundStyle(MedTheme.deepTeal)
                 }
@@ -408,10 +441,11 @@ struct AlertClinicalCard: View {
     }
 }
 
-// MARK: - Reconciled Medication Row Card with ON_DEVICE / IN_CLOUD Receipt Pill
+// MARK: - Reconciled Medication Row Card with Hold/Active Toggle & ON_DEVICE Receipt Pill
 
 struct MedicationItemCard: View {
     let item: MedicationItem
+    let onToggleHeld: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
@@ -420,13 +454,32 @@ struct MedicationItemCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.brandName)
                         .font(.subheadline.bold())
+                        .strikethrough(item.held, color: .secondary)
                     Text(item.primarySummaryStrength)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(MedTheme.deepTeal)
+                        .foregroundStyle(item.held ? .secondary : MedTheme.deepTeal)
                 }
                 Spacer()
 
-                // ON_DEVICE vs IN_CLOUD Cryptographic Inference Receipt Pill
+                // Interactive Active / Hold Clinical Toggle Pill
+                Button(action: onToggleHeld) {
+                    HStack(spacing: 4) {
+                        Image(systemName: item.held ? "pause.circle.fill" : "checkmark.circle.fill")
+                            .font(.system(size: 10))
+                        Text(item.held ? "HOLD" : "ACTIVE")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    }
+                    .foregroundStyle(item.held ? MedTheme.warningAmber : MedTheme.verifiedEmerald)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        (item.held ? MedTheme.warningAmber : MedTheme.verifiedEmerald).opacity(0.14),
+                        in: Capsule()
+                    )
+                }
+                .buttonStyle(.plain)
+
+                // ON_DEVICE vs IN_CLOUD Inference Receipt Pill
                 HStack(spacing: 4) {
                     Image(systemName: item.inferenceSource == .onDevice ? "cpu.fill" : "icloud.fill")
                         .font(.system(size: 9))
@@ -442,17 +495,23 @@ struct MedicationItemCard: View {
                 )
             }
 
+            if item.held {
+                Label("HELD BY CAREGIVER · Excluded from 24h cumulative mg calculation", systemImage: "pause.rectangle.fill")
+                    .font(.caption2.bold())
+                    .foregroundStyle(MedTheme.warningAmber)
+            }
+
             Text("Sig: \(item.sigRaw)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            // Calculated Deterministic Daily Totals
+            // Calculated Deterministic Daily Totals (per-ingredient breakdown)
             HStack(spacing: 6) {
-                ForEach(item.dailyTotalMg.keys.sorted(), id: \.self) { ing in
-                    let total = item.dailyTotalMg[ing] ?? 0
+                ForEach(item.ingredientDailyTotals.keys.sorted(), id: \.self) { ing in
+                    let total = item.ingredientDailyTotals[ing] ?? 0
                     Text("\(ing.capitalized): \(Int(total).formatted()) mg/day")
                         .font(.system(.caption2, design: .monospaced).bold())
-                        .foregroundStyle(ing == "acetaminophen" && total >= 1300 ? MedTheme.warningAmber : .primary)
+                        .foregroundStyle(item.held ? .secondary : (ing == "acetaminophen" && total >= 1300 ? MedTheme.warningAmber : .primary))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -463,7 +522,20 @@ struct MedicationItemCard: View {
                     .foregroundStyle(.secondary)
             }
 
-            if item.needsHumanReview {
+            if !item.adversarialEvidence.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "shield.slash.fill")
+                        .foregroundStyle(MedTheme.criticalCoral)
+                    Text("Gatekeeper quarantined \(item.adversarialEvidence.count) prompt-injection attempt(s)")
+                        .font(.caption2.bold())
+                        .foregroundStyle(MedTheme.criticalCoral)
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(MedTheme.criticalCoral.opacity(0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+
+            if item.needsHumanReview && item.adversarialEvidence.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "person.badge.shield.checkmark.fill")
                         .foregroundStyle(MedTheme.warningAmber)
@@ -492,10 +564,11 @@ struct MedicationItemCard: View {
             }
         }
         .padding(12)
+        .opacity(item.held ? 0.72 : 1.0)
         .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+                .strokeBorder(item.held ? MedTheme.warningAmber.opacity(0.5) : MedTheme.borderSubtle, lineWidth: item.held ? 1.5 : 1)
         )
     }
 }

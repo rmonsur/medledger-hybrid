@@ -1,9 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// Screen 3: Clinical Wire-Inspector / Egress Audit Drawer
-/// Provides cryptographic SHA-256 verification, live `pii_bytes: 0` proof,
-/// per-call ON_DEVICE vs IN_CLOUD wire receipts, and formatted sanitized JSON inspection.
+/// Screen 3: Clinical Wire-Inspector / Tamper-Evident SHA-256 Egress Audit Drawer
+/// Displays live `SHA-256 Chain Verified (N/N)` attestation, 3 Live Red-Team Proof triggers
+/// (Prompt Injection Evidence, PHI Exfiltration Block, Hash-Chain Tamper Test),
+/// `pii_bytes: 0` verification, and per-event formatted sanitized JSON inspection.
 public struct EgressAuditDrawer: View {
     @Bindable var viewModel: LedgerViewModel
     @State private var filterMode: WireFilter = .all
@@ -32,7 +33,8 @@ public struct EgressAuditDrawer: View {
     public var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                zeroPiiShieldHero
+                hashChainAttestationHero
+                redTeamProofDeck
                 kpiGrid
                 modeFilterPicker
 
@@ -43,9 +45,10 @@ public struct EgressAuditDrawer: View {
                         ForEach(filteredLogs) { log in
                             WireAuditEventCard(
                                 log: log,
+                                isBrokenLink: viewModel.auditChainVerification.brokenSequenceNumber == log.sequenceNumber,
                                 isCopied: copiedLogId == log.id
                             ) {
-                                UIPasteboard.general.string = "\(log.operation)\nSHA-256: \(log.payloadSha256)\n\(log.sanitizedPayloadPreview)"
+                                UIPasteboard.general.string = "SEQ #\(log.sequenceNumber) | \(log.operation)\nPREV: \(log.previousHash)\nSHA-256: \(log.payloadSha256)\n\(log.sanitizedPayloadJson)"
                                 copiedLogId = log.id
                                 Task {
                                     try? await Task.sleep(for: .seconds(1.5))
@@ -63,36 +66,61 @@ public struct EgressAuditDrawer: View {
         .navigationBarTitleDisplayMode(.large)
     }
 
-    // MARK: - Zero PII Invariant Shield Banner
+    // MARK: - SHA-256 Hash-Chain & Zero-PII Attestation Hero
 
-    private var zeroPiiShieldHero: some View {
-        HStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(MedTheme.verifiedEmerald.opacity(0.18))
-                    .frame(width: 52, height: 52)
-                Image(systemName: "checkmark.shield.fill")
-                    .font(.title2)
-                    .foregroundStyle(MedTheme.verifiedEmerald)
+    private var hashChainAttestationHero: some View {
+        let verification = viewModel.auditChainVerification
+        let tint: Color = verification.isValid ? MedTheme.verifiedEmerald : MedTheme.criticalCoral
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(tint.opacity(0.18))
+                        .frame(width: 50, height: 50)
+                    Image(systemName: verification.isValid ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
+                        .font(.title2)
+                        .foregroundStyle(tint)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(verification.isValid
+                             ? "SHA-256 Chain Verified (\(verification.verifiedCount)/\(verification.totalCount))"
+                             : "TAMPER DETECTED @ SEQ #\(verification.brokenSequenceNumber ?? 0)")
+                            .font(.system(.caption2, design: .monospaced).bold())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(tint, in: Capsule())
+
+                        Text("pii_bytes: \(viewModel.totalPiiBytesSent)")
+                            .font(.system(.caption2, design: .monospaced).bold())
+                            .foregroundStyle(MedTheme.verifiedEmerald)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(MedTheme.verifiedEmerald.opacity(0.14), in: Capsule())
+                    }
+                    Text(verification.isValid ? "Zero Patient Identifiers Transmitted" : "Cryptographic Chain Integrity Breach")
+                        .font(.headline)
+                        .foregroundStyle(verification.isValid ? .primary : MedTheme.criticalCoral)
+                    Text(verification.reason)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text("PII FIREWALL VERIFIED")
-                        .font(.system(.caption2, design: .monospaced).bold())
-                        .foregroundStyle(MedTheme.verifiedEmerald)
-                    Text("pii_bytes: \(viewModel.totalPiiBytesSent)")
-                        .font(.system(.caption2, design: .monospaced).bold())
+            if viewModel.isTamperSimulationActive {
+                Button {
+                    withAnimation { viewModel.restoreVerifiedAuditChain() }
+                } label: {
+                    Label("Restore Verified SHA-256 Chain", systemImage: "arrow.counterclockwise.circle.fill")
+                        .font(.caption.bold())
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(MedTheme.verifiedEmerald, in: Capsule())
+                        .background(MedTheme.verifiedEmerald, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
-                Text("Zero Patient Identifiers Transmitted")
-                    .font(.headline)
-                Text("Every outbound cloud payload passes PIIFirewall.assertZeroPii() and is cryptographically hashed with SHA-256 before leaving this device.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
         .padding(14)
@@ -100,8 +128,109 @@ public struct EgressAuditDrawer: View {
         .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(MedTheme.verifiedEmerald.opacity(0.45), lineWidth: 1.5)
+                .strokeBorder(tint.opacity(0.55), lineWidth: 1.5)
         )
+    }
+
+    // MARK: - 3 Live Adversarial Red-Team Proof Triggers
+
+    private var redTeamProofDeck: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Live Red-Team Security Proofs", systemImage: "bolt.shield.fill")
+                    .font(.subheadline.bold())
+                Spacer()
+                Text("INTERACTIVE VERIFICATION")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(MedTheme.deepTeal)
+            }
+
+            HStack(spacing: 8) {
+                redTeamButton(
+                    title: "Prompt Injection",
+                    subtitle: "Gatekeeper",
+                    icon: "exclamationmark.bubble.fill",
+                    tint: MedTheme.warningAmber
+                ) {
+                    Task { await viewModel.runPromptInjectionRedTeamTest() }
+                }
+
+                redTeamButton(
+                    title: "PHI Exfil Block",
+                    subtitle: "assertZeroPii",
+                    icon: "hand.raised.shield.fill",
+                    tint: MedTheme.deepTeal
+                ) {
+                    Task { await viewModel.runPhiExfiltrationBlockTest() }
+                }
+
+                redTeamButton(
+                    title: viewModel.isTamperSimulationActive ? "Restore Chain" : "Tamper Chain",
+                    subtitle: "SHA-256",
+                    icon: viewModel.isTamperSimulationActive ? "checkmark.seal.fill" : "link.badge.plus",
+                    tint: viewModel.isTamperSimulationActive ? MedTheme.verifiedEmerald : MedTheme.criticalCoral
+                ) {
+                    withAnimation { viewModel.runHashChainTamperTest() }
+                }
+            }
+
+            if let banner = viewModel.lastRedTeamBanner {
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: viewModel.isTamperSimulationActive ? "exclamationmark.triangle.fill" : "checkmark.seal.fill")
+                        .font(.caption)
+                        .foregroundStyle(viewModel.isTamperSimulationActive ? MedTheme.criticalCoral : MedTheme.verifiedEmerald)
+                    Text(banner)
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(.primary)
+                }
+                .padding(9)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    (viewModel.isTamperSimulationActive ? MedTheme.criticalCoral : MedTheme.verifiedEmerald).opacity(0.1),
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                )
+            }
+        }
+        .padding(14)
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+        )
+    }
+
+    private func redTeamButton(
+        title: String,
+        subtitle: String,
+        icon: String,
+        tint: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.subheadline)
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(.caption2.bold())
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(subtitle)
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 6)
+            .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(tint.opacity(0.35), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Wire KPI Grid
@@ -169,7 +298,7 @@ public struct EgressAuditDrawer: View {
                 .foregroundStyle(MedTheme.deepTeal)
             Text("No Wire Events Recorded Yet")
                 .font(.headline)
-            Text("Scan a medication bottle, run the Flagship Scenario, or trigger FDA Grounding to inspect live SHA-256 wire receipts and sanitized JSON payloads.")
+            Text("Run the Flagship Scenario or tap any Live Red-Team Proof above to inspect hash-chained SHA-256 wire receipts and sanitized outbound JSON.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -185,10 +314,11 @@ public struct EgressAuditDrawer: View {
     }
 }
 
-// MARK: - Individual Wire Event Card with Formatted JSON Payload Inspector
+// MARK: - Individual Hash-Chained Wire Event Card
 
 struct WireAuditEventCard: View {
     let log: EgressAuditLog
+    let isBrokenLink: Bool
     let isCopied: Bool
     let onCopy: () -> Void
     @State private var showPayload = true
@@ -201,9 +331,18 @@ struct WireAuditEventCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(log.operation)
-                        .font(.system(.caption, design: .monospaced).bold())
-                        .foregroundStyle(.primary)
+                    HStack(spacing: 6) {
+                        Text("SEQ #\(log.sequenceNumber)")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(isBrokenLink ? MedTheme.criticalCoral : MedTheme.clinicalSlate, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        Text(log.operation)
+                            .font(.system(.caption, design: .monospaced).bold())
+                            .foregroundStyle(isBrokenLink ? MedTheme.criticalCoral : .primary)
+                            .lineLimit(1)
+                    }
                     HStack(spacing: 6) {
                         Text(log.platform)
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
@@ -254,20 +393,32 @@ struct WireAuditEventCard: View {
                 .buttonStyle(.plain)
             }
 
-            HStack(spacing: 4) {
-                Text("SHA-256:")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                Text(log.payloadSha256)
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Text("PREV:")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                    Text(log.previousHash)
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                HStack(spacing: 4) {
+                    Text("HASH:")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(isBrokenLink ? MedTheme.criticalCoral : MedTheme.deepTeal)
+                    Text(log.payloadSha256)
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(isBrokenLink ? MedTheme.criticalCoral : .secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
             }
 
             DisclosureGroup(isExpanded: $showPayload) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Text(log.sanitizedPayloadPreview)
+                    Text(log.sanitizedPayloadJson)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(Color(red: 226 / 255, green: 232 / 255, blue: 240 / 255))
                         .padding(10)
@@ -285,7 +436,7 @@ struct WireAuditEventCard: View {
         .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+                .strokeBorder(isBrokenLink ? MedTheme.criticalCoral : MedTheme.borderSubtle, lineWidth: isBrokenLink ? 2 : 1)
         )
     }
 }

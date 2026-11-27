@@ -36,6 +36,9 @@ public struct ContentView: View {
         .sheet(isPresented: $viewModel.showDisclaimerSheet) {
             ClinicalDisclaimerSheet(viewModel: viewModel)
         }
+        .sheet(isPresented: $viewModel.showSyncRoomSheet) {
+            CaregiverSyncRoomSheet(viewModel: viewModel)
+        }
     }
 
     // MARK: - iPhone Adaptive TabView Workspace
@@ -143,7 +146,7 @@ public struct ContentView: View {
     }
 }
 
-// MARK: - Persistent Top Clinical Privacy, Hybrid Status & Airplane Mode Bar
+// MARK: - Persistent Top Clinical Privacy, Hybrid Status, Room Sync & Airplane Mode Bar
 
 struct ClinicalTelemetryBar: View {
     @Bindable var viewModel: LedgerViewModel
@@ -178,6 +181,23 @@ struct ClinicalTelemetryBar: View {
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
                     .background(MedTheme.verifiedEmerald.opacity(0.12), in: Capsule())
+
+                    // Caregiver Sync Room Code Pill (Tap to edit/pair with Chrome Web)
+                    Button {
+                        viewModel.showSyncRoomSheet = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "iphone.and.arrow.left.and.arrow.right")
+                                .font(.caption2.bold())
+                            Text("Room: \(viewModel.syncRoomCode)")
+                                .font(.system(.caption2, design: .monospaced).bold())
+                        }
+                        .foregroundStyle(MedTheme.deepTeal)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(MedTheme.deepTeal.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
 
                     // Interactive Airplane Mode Toggle Pill
                     Button {
@@ -236,6 +256,76 @@ struct ClinicalTelemetryBar: View {
     }
 }
 
+// MARK: - Caregiver Sync Room Pairing Sheet (iPhone <-> Chrome Web)
+
+struct CaregiverSyncRoomSheet: View {
+    @Bindable var viewModel: LedgerViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var draftRoomCode: String = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Cross-Platform Caregiver Sync Room") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("iPhone SwiftUI ↔ Chrome Web Live Sync", systemImage: "arrow.triangle.2.circlepath.circle.fill")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(MedTheme.deepTeal)
+                        Text("Enter the same room code in the MedLedger Hybrid Chrome Web app to sync anonymized medication records, deterministic alerts, and SHA-256 wire receipts in real time over offline-persistent Firestore.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+
+                    TextField("Room Code (e.g. MED-2026)", text: $draftRoomCode)
+                        .font(.system(.body, design: .monospaced).bold())
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                }
+
+                Section("Live Firestore Room Status") {
+                    LabeledContent("Active Sync Room") {
+                        Text(viewModel.syncRoomCode)
+                            .font(.system(.subheadline, design: .monospaced).bold())
+                            .foregroundStyle(MedTheme.deepTeal)
+                    }
+                    LabeledContent("Firestore Path") {
+                        Text("syncRooms/\(viewModel.syncRoomCode)")
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                    LabeledContent("Realtime Listener") {
+                        Text(viewModel.firebaseManager.activeRoomListenersConnected ? "Connected" : "Local Offline Mode")
+                            .foregroundStyle(viewModel.firebaseManager.activeRoomListenersConnected ? MedTheme.verifiedEmerald : .secondary)
+                    }
+                    LabeledContent("PII Synced") {
+                        Text("0 Bytes (Strictly Scrubbed)")
+                            .font(.system(.caption, design: .monospaced).bold())
+                            .foregroundStyle(MedTheme.verifiedEmerald)
+                    }
+                }
+            }
+            .navigationTitle("Caregiver Sync Room")
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                draftRoomCode = viewModel.syncRoomCode
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Pair Room") {
+                        viewModel.updateSyncRoomCode(draftRoomCode)
+                        dismiss()
+                    }
+                    .bold()
+                }
+            }
+        }
+    }
+}
+
 // MARK: - Guideline 1.4.2 Non-Diagnostic Clinical Safety & Firebase Status Sheet
 
 struct ClinicalDisclaimerSheet: View {
@@ -268,6 +358,10 @@ struct ClinicalDisclaimerSheet: View {
                         Text(viewModel.firebaseManager.appCheckStatus)
                             .font(.caption)
                             .multilineTextAlignment(.trailing)
+                    }
+                    LabeledContent("Sync Room") {
+                        Text(viewModel.syncRoomCode)
+                            .font(.system(.caption, design: .monospaced).bold())
                     }
                     LabeledContent("Remote Config") {
                         Text(viewModel.firebaseManager.remoteConfig.sourceLabel)

@@ -3,15 +3,18 @@ import SwiftUI
 import UIKit
 
 /// Screen 1: Optical PII Firewall Scanner
-/// Features 1-click Flagship Scenario, 5 Bundled Fixtures, PhotosPicker multi-frame
-/// glare aggregation, native Camera capture, animated PII bounding box overlays, and
-/// live Apple Vision local OCR telemetry proving 0 Bytes PII egress.
+/// Features 1-click Flagship Scenario, Live AR Shield Camera launcher, 5 Bundled Fixtures,
+/// PhotosPicker multi-frame glare aggregation, native Camera capture, Draggable Optical PII
+/// Curtain Slider (`DragGesture`), and live Apple Vision local OCR telemetry proving 0 B PII egress.
 public struct ScannerView: View {
     @Bindable var viewModel: LedgerViewModel
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var showCameraSheet = false
+    @State private var showLiveARCamera = false
     @State private var showCameraUnavailableAlert = false
     @State private var showSanitizedTextExpanded = true
+    /// Curtain split fraction in [0.0 ... 1.0]: left side displays Redacted Safe Bitmap, right side Raw PHI.
+    @State private var curtainSplit: CGFloat = 0.72
 
     public init(viewModel: LedgerViewModel) {
         self.viewModel = viewModel
@@ -21,9 +24,10 @@ public struct ScannerView: View {
         ScrollView {
             VStack(spacing: 16) {
                 flagshipActionCard
+                liveARShieldBannerButton
                 bundledFixtureStrip
                 captureAndSourceBar
-                opticalRedactionViewport
+                opticalRedactionCurtainViewport
                 if !viewModel.sanitizedOcrText.isEmpty {
                     visionOcrTelemetryCard
                 }
@@ -34,6 +38,9 @@ public struct ScannerView: View {
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Optical PII Scanner")
         .navigationBarTitleDisplayMode(.large)
+        .fullScreenCover(isPresented: $showLiveARCamera) {
+            LiveARScannerView(viewModel: viewModel)
+        }
         .onChange(of: selectedPhotoItems) { _, newItems in
             guard !newItems.isEmpty else { return }
             Task {
@@ -64,10 +71,11 @@ public struct ScannerView: View {
             }
             .ignoresSafeArea()
         }
-        .alert("Camera Unavailable on Simulator", isPresented: $showCameraUnavailableAlert) {
-            Button("OK", role: .cancel) {}
+        .alert("Still Camera Unavailable on Simulator", isPresented: $showCameraUnavailableAlert) {
+            Button("Launch Live AR Preview") { showLiveARCamera = true }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Use the 5 bundled clinical fixtures above or choose multiple label photos via PhotosPicker to test multi-frame Vision glare aggregation in iOS Simulator.")
+            Text("Use the Live AR Shield Camera (Simulator Preview Mode), the 5 bundled clinical fixtures, or PhotosPicker multi-frame import to test real Vision OCR in iOS Simulator.")
         }
     }
 
@@ -152,6 +160,55 @@ public struct ScannerView: View {
         .shadow(color: MedTheme.clinicalSlate.opacity(0.15), radius: 10, y: 4)
     }
 
+    // MARK: - Live AR Shield Camera Launcher CTA
+
+    private var liveARShieldBannerButton: some View {
+        Button {
+            showLiveARCamera = true
+        } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(MedTheme.vibrantTeal.opacity(0.18))
+                        .frame(width: 46, height: 46)
+                    Image(systemName: "camera.metering.center.weighted")
+                        .font(.title2)
+                        .foregroundStyle(MedTheme.deepTeal)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text("Launch Live AR Shield Camera")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.primary)
+                        Text("6–8 Hz VISION")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(MedTheme.deepTeal, in: Capsule())
+                    }
+                    Text("Real-time tracking PHI shields, 360° bottle ring & haptic conflict HUD before capture.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                }
+
+                Spacer()
+                Image(systemName: "chevron.right.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(MedTheme.deepTeal)
+            }
+            .padding(12)
+            .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(MedTheme.deepTeal.opacity(0.45), lineWidth: 1.5)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: - 5 Bundled Clinical Fixtures Strip
 
     private var bundledFixtureStrip: some View {
@@ -185,9 +242,10 @@ public struct ScannerView: View {
                                             in: Capsule()
                                         )
                                     Spacer()
-                                    Text(fixture.scenarioTag)
-                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    Text(fixture.scenarioTag.uppercased())
+                                        .font(.system(size: 8, weight: .bold, design: .monospaced))
                                         .foregroundStyle(.secondary)
+                                        .lineLimit(1)
                                 }
 
                                 Text(fixture.title)
@@ -202,7 +260,7 @@ public struct ScannerView: View {
                                     .multilineTextAlignment(.leading)
                             }
                             .padding(12)
-                            .frame(width: 215, alignment: .leading)
+                            .frame(width: 220, alignment: .leading)
                             .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -217,7 +275,7 @@ public struct ScannerView: View {
         }
     }
 
-    // MARK: - Native PhotosPicker (Multi-Frame Glare Aggregation) & Camera Bar
+    // MARK: - Native PhotosPicker (Multi-Frame Glare Aggregation) & Still Camera Bar
 
     private var captureAndSourceBar: some View {
         VStack(spacing: 10) {
@@ -255,7 +313,7 @@ public struct ScannerView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "camera.viewfinder")
-                        Text("Camera")
+                        Text("Photo")
                             .font(.caption.bold())
                     }
                     .padding(.horizontal, 16)
@@ -270,87 +328,119 @@ public struct ScannerView: View {
         .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    // MARK: - Live Optical Redaction Bounding-Box Viewport
+    // MARK: - Interactive Draggable Optical PII Curtain Viewport
 
-    private var opticalRedactionViewport: some View {
+    private var opticalRedactionCurtainViewport: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Optical PII Redaction Preview")
+                    Text("Optical PII Redaction Curtain")
                         .font(.subheadline.bold())
-                    Text(viewModel.selectedFixture?.title ?? "Custom Captured Label")
-                        .font(.caption)
+                    Text("Drag slider left/right to verify 100% local PHI masking")
+                        .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Picker("Overlay Mode", selection: $viewModel.showRedactedPreview) {
-                    Text("Redacted").tag(true)
-                    Text("PII Boxes").tag(false)
+                Button {
+                    withAnimation(.spring(response: 0.35)) {
+                        curtainSplit = curtainSplit > 0.5 ? 0.15 : 0.88
+                    }
+                } label: {
+                    Text(curtainSplit > 0.5 ? "Reveal Raw" : "Full Shield")
+                        .font(.caption2.bold())
+                        .foregroundStyle(MedTheme.deepTeal)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(MedTheme.deepTeal.opacity(0.12), in: Capsule())
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 170)
             }
 
-            ZStack(alignment: .topTrailing) {
-                if let displayImage = (viewModel.showRedactedPreview ? (viewModel.redactedImage ?? viewModel.originalImage) : viewModel.originalImage) {
-                    Image(uiImage: displayImage)
+            if let original = viewModel.originalImage {
+                let redacted = viewModel.redactedImage ?? original
+                ZStack {
+                    // Underlying layer: Raw label with dashed coral PHI outlines
+                    Image(uiImage: original)
                         .resizable()
                         .scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay {
-                            // Animated live bounding-box overlay over detected PII fields.
-                            GeometryReader { geo in
-                                ForEach(viewModel.detectedRegions) { region in
-                                    let rect = CGRect(
-                                        x: region.normalizedRect.minX * geo.size.width,
-                                        y: region.normalizedRect.minY * geo.size.height,
-                                        width: max(44, region.normalizedRect.width * geo.size.width),
-                                        height: max(18, region.normalizedRect.height * geo.size.height)
-                                    )
-                                    ZStack(alignment: .leading) {
-                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                            .fill(viewModel.showRedactedPreview ? MedTheme.clinicalSlate.opacity(0.92) : MedTheme.criticalCoral.opacity(0.22))
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                    .strokeBorder(
-                                                        viewModel.showRedactedPreview ? MedTheme.vibrantTeal : MedTheme.criticalCoral,
-                                                        lineWidth: 1.5
-                                                    )
-                                            )
-                                        Text(viewModel.showRedactedPreview ? "REDACTED · \(region.fieldType)" : region.label)
-                                            .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                            .foregroundStyle(.white)
-                                            .padding(.horizontal, 4)
-                                            .lineLimit(1)
-                                    }
-                                    .frame(width: rect.width, height: rect.height)
-                                    .position(x: rect.midX, y: rect.midY)
-                                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                                }
-                            }
-                            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: viewModel.detectedRegions)
+                            piiBoxOverlay(filled: false)
                         }
-                } else {
-                    ContentUnavailableView(
-                        "No Label Loaded",
-                        systemImage: "viewfinder",
-                        description: Text("Select a clinical fixture or import a medication photo to activate the Optical PII Firewall.")
-                    )
-                    .frame(height: 240)
-                }
 
-                // Floating 0 Bytes Egress verification stamp
-                HStack(spacing: 5) {
-                    Image(systemName: "lock.fill")
-                        .font(.caption2)
-                    Text("0 B PII EGRESS")
-                        .font(.system(.caption2, design: .monospaced).bold())
+                    // Clipped top layer: Redacted safe bitmap (left side of curtain)
+                    Image(uiImage: redacted)
+                        .resizable()
+                        .scaledToFit()
+                        .overlay {
+                            piiBoxOverlay(filled: true)
+                        }
+                        .mask(alignment: .leading) {
+                            GeometryReader { geo in
+                                Rectangle()
+                                    .frame(width: max(0, geo.size.width * curtainSplit))
+                            }
+                        }
+
+                    // Interactive Drag Curtain Line & Handle
+                    GeometryReader { geo in
+                        let xPos = geo.size.width * curtainSplit
+                        ZStack {
+                            Rectangle()
+                                .fill(MedTheme.vibrantTeal)
+                                .frame(width: 2.5, height: geo.size.height)
+                                .shadow(color: MedTheme.vibrantTeal.opacity(0.8), radius: 6)
+                                .position(x: xPos, y: geo.size.height / 2)
+
+                            HStack(spacing: 2) {
+                                Image(systemName: "chevron.left")
+                                Image(systemName: "lock.shield.fill")
+                                Image(systemName: "chevron.right")
+                            }
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 7)
+                            .background(MedTheme.clinicalSlate, in: Capsule())
+                            .overlay(Capsule().strokeBorder(MedTheme.vibrantTeal, lineWidth: 1.5))
+                            .shadow(radius: 4)
+                            .position(x: xPos, y: geo.size.height / 2)
+
+                            // Corner Legend Pills
+                            HStack {
+                                Text("REDACTED (0 B PII)")
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(MedTheme.verifiedEmerald.opacity(0.92), in: Capsule())
+                                Spacer()
+                                Text("RAW LOCAL PIXELS")
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(MedTheme.criticalCoral.opacity(0.88), in: Capsule())
+                            }
+                            .padding(8)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                        }
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { value in
+                                    let clamped = min(0.96, max(0.04, value.location.x / max(1, geo.size.width)))
+                                    curtainSplit = clamped
+                                }
+                        )
+                    }
                 }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(MedTheme.verifiedEmerald.opacity(0.95), in: Capsule())
-                .padding(10)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else {
+                ContentUnavailableView(
+                    "No Label Loaded",
+                    systemImage: "viewfinder",
+                    description: Text("Select a clinical fixture or launch the Live AR Shield Camera.")
+                )
+                .frame(height: 240)
             }
 
             // Redacted PII Fields Summary Chips
@@ -382,6 +472,38 @@ public struct ScannerView: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
         )
+    }
+
+    private func piiBoxOverlay(filled: Bool) -> some View {
+        GeometryReader { geo in
+            ForEach(viewModel.detectedRegions) { region in
+                let rect = CGRect(
+                    x: region.normalizedRect.minX * geo.size.width,
+                    y: region.normalizedRect.minY * geo.size.height,
+                    width: max(46, region.normalizedRect.width * geo.size.width),
+                    height: max(18, region.normalizedRect.height * geo.size.height)
+                )
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(filled ? MedTheme.clinicalSlate.opacity(0.95) : MedTheme.criticalCoral.opacity(0.18))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .strokeBorder(
+                                    filled ? MedTheme.vibrantTeal : MedTheme.criticalCoral,
+                                    lineWidth: 1.5
+                                )
+                        )
+                    Text(filled ? "REDACTED · \(region.fieldType)" : region.label)
+                        .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 4)
+                        .lineLimit(1)
+                }
+                .frame(width: rect.width, height: rect.height)
+                .position(x: rect.midX, y: rect.midY)
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     // MARK: - Local Apple Vision OCR & Sanitized Text Panel
