@@ -3,19 +3,19 @@ import SwiftUI
 import UIKit
 
 public enum AppTab: String, CaseIterable, Identifiable, Hashable {
-    case scanner = "Scanner"
+    case scanner = "Scan"
     case ledger = "Ledger"
-    case egressAudit = "Wire Audit"
-    case benchmark = "Benchmark"
+    case egressAudit = "Privacy"
+    case benchmark = "Eval"
 
     public var id: String { rawValue }
 
     public var systemImage: String {
         switch self {
-        case .scanner: return "viewfinder.rectangular"
-        case .ledger: return "list.clipboard.fill"
-        case .egressAudit: return "network.badge.shield.half.filled"
-        case .benchmark: return "chart.bar.doc.horizontal.fill"
+        case .scanner: return "viewfinder"
+        case .ledger: return "checklist"
+        case .egressAudit: return "lock.shield"
+        case .benchmark: return "chart.bar"
         }
     }
 }

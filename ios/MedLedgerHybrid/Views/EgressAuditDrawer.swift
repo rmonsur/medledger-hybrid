@@ -1,19 +1,19 @@
 import SwiftUI
 import UIKit
 
-/// Screen 3: Clinical Wire-Inspector / Tamper-Evident SHA-256 Egress Audit Drawer
-/// Displays live `SHA-256 Chain Verified (N/N)` attestation, 3 Live Red-Team Proof triggers
-/// (Prompt Injection Evidence, PHI Exfiltration Block, Hash-Chain Tamper Test),
-/// `pii_bytes: 0` verification, and per-event formatted sanitized JSON inspection.
+/// Screen 3: Calm "Dose" Privacy & Wire Audit Inspector
+/// Displays SHA-256 hash-chain verification, `0 B` personal data guarantee,
+/// all 3 live interactive Red-Team security checks (Prompt Injection, PHI Block, Tamper Test),
+/// and collapsible per-event sanitized JSON records.
 public struct EgressAuditDrawer: View {
     @Bindable var viewModel: LedgerViewModel
     @State private var filterMode: WireFilter = .all
     @State private var copiedLogId: String?
 
     public enum WireFilter: String, CaseIterable, Identifiable {
-        case all = "All Events"
-        case onDevice = "ON_DEVICE"
-        case inCloud = "IN_CLOUD"
+        case all = "All"
+        case onDevice = "On-device"
+        case inCloud = "Cloud"
 
         public var id: String { rawValue }
     }
@@ -32,10 +32,10 @@ public struct EgressAuditDrawer: View {
 
     public var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                hashChainAttestationHero
-                redTeamProofDeck
-                kpiGrid
+            VStack(spacing: 20) {
+                chainAttestationCard
+                summaryRow
+                redTeamChecksCard
                 modeFilterPicker
 
                 if filteredLogs.isEmpty {
@@ -59,54 +59,42 @@ public struct EgressAuditDrawer: View {
                     }
                 }
             }
-            .padding(16)
+            .padding(MedTheme.spaceMD)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle("Wire Egress Audit")
+        .background(MedTheme.paper.ignoresSafeArea())
+        .navigationTitle("Privacy")
         .navigationBarTitleDisplayMode(.large)
     }
 
-    // MARK: - SHA-256 Hash-Chain & Zero-PII Attestation Hero
+    // MARK: - SHA-256 Chain & Zero-PII Attestation Card
 
-    private var hashChainAttestationHero: some View {
+    private var chainAttestationCard: some View {
         let verification = viewModel.auditChainVerification
-        let tint: Color = verification.isValid ? MedTheme.verifiedEmerald : MedTheme.criticalCoral
+        let tint: Color = verification.isValid ? MedTheme.pharmacyGreen : MedTheme.crimson
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 ZStack {
                     Circle()
-                        .fill(tint.opacity(0.18))
-                        .frame(width: 50, height: 50)
+                        .fill(verification.isValid ? MedTheme.softMint : MedTheme.softCrimson)
+                        .frame(width: 48, height: 48)
                     Image(systemName: verification.isValid ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
-                        .font(.title2)
+                        .font(.title3)
                         .foregroundStyle(tint)
+                        .accessibilityHidden(true)
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text(verification.isValid
-                             ? "SHA-256 Chain Verified (\(verification.verifiedCount)/\(verification.totalCount))"
-                             : "TAMPER DETECTED @ SEQ #\(verification.brokenSequenceNumber ?? 0)")
-                            .font(.system(.caption2, design: .monospaced).bold())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(tint, in: Capsule())
-
-                        Text("pii_bytes: \(viewModel.totalPiiBytesSent)")
-                            .font(.system(.caption2, design: .monospaced).bold())
-                            .foregroundStyle(MedTheme.verifiedEmerald)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(MedTheme.verifiedEmerald.opacity(0.14), in: Capsule())
-                    }
-                    Text(verification.isValid ? "Zero Patient Identifiers Transmitted" : "Cryptographic Chain Integrity Breach")
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verification.isValid
+                         ? "SHA-256 chain verified (\(verification.verifiedCount)/\(verification.totalCount))"
+                         : "Chain tamper detected at #\(verification.brokenSequenceNumber ?? 0)")
                         .font(.headline)
-                        .foregroundStyle(verification.isValid ? .primary : MedTheme.criticalCoral)
-                    Text(verification.reason)
+                        .foregroundStyle(verification.isValid ? MedTheme.ink : MedTheme.crimson)
+                    Text(verification.isValid
+                         ? "0 bytes of personal data have left this device."
+                         : verification.reason)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(MedTheme.secondaryInk)
                 }
             }
 
@@ -114,176 +102,165 @@ public struct EgressAuditDrawer: View {
                 Button {
                     withAnimation { viewModel.restoreVerifiedAuditChain() }
                 } label: {
-                    Label("Restore Verified SHA-256 Chain", systemImage: "arrow.counterclockwise.circle.fill")
-                        .font(.caption.bold())
+                    Text("Restore verified chain")
+                        .font(.subheadline.bold())
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
+                        .frame(height: 44)
                         .foregroundStyle(.white)
-                        .background(MedTheme.verifiedEmerald, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(MedTheme.pharmacyGreen, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
                 }
             }
         }
-        .padding(14)
+        .padding(MedTheme.spaceMD)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(tint.opacity(0.55), lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
+                .strokeBorder(tint.opacity(0.35), lineWidth: 1.2)
         )
+        .shadow(color: MedTheme.cardShadow, radius: 12, y: 4)
     }
 
-    // MARK: - 3 Live Adversarial Red-Team Proof Triggers
+    // MARK: - 3-Column Privacy Summary Row
 
-    private var redTeamProofDeck: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label("Live Red-Team Security Proofs", systemImage: "bolt.shield.fill")
-                    .font(.subheadline.bold())
-                Spacer()
-                Text("INTERACTIVE VERIFICATION")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(MedTheme.deepTeal)
+    private var summaryRow: some View {
+        HStack(spacing: 10) {
+            summaryTile(
+                title: "Personal data",
+                value: "\(viewModel.totalPiiBytesSent) B",
+                tint: MedTheme.pharmacyGreen
+            )
+            summaryTile(
+                title: "Cloud sent",
+                value: formatByteCount(viewModel.totalCloudBytesSent),
+                tint: MedTheme.ink
+            )
+            summaryTile(
+                title: "Local / Cloud",
+                value: "\(viewModel.onDeviceCallCount) / \(viewModel.inCloudCallCount)",
+                tint: MedTheme.pharmacyGreen
+            )
+        }
+    }
+
+    private func summaryTile(title: String, value: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(MedTheme.secondaryInk)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(.title3, design: .monospaced).bold())
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous)
+                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+        )
+        .shadow(color: MedTheme.cardShadow, radius: 6, y: 2)
+    }
+
+    // MARK: - 3 Live Security Proof Checks
+
+    private var redTeamChecksCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Live security checks")
+                    .font(.headline)
+                    .foregroundStyle(MedTheme.ink)
+                Text("Verify prompt-injection defense, PHI egress block, and hash-chain tamper detection")
+                    .font(.caption)
+                    .foregroundStyle(MedTheme.secondaryInk)
             }
 
             HStack(spacing: 8) {
-                redTeamButton(
-                    title: "Prompt Injection",
-                    subtitle: "Gatekeeper",
-                    icon: "exclamationmark.bubble.fill",
+                securityCheckButton(
+                    title: "Prompt injection",
+                    icon: "exclamationmark.bubble",
                     tint: MedTheme.warningAmber
                 ) {
                     Task { await viewModel.runPromptInjectionRedTeamTest() }
                 }
 
-                redTeamButton(
-                    title: "PHI Exfil Block",
-                    subtitle: "assertZeroPii",
-                    icon: "hand.raised.shield.fill",
-                    tint: MedTheme.deepTeal
+                securityCheckButton(
+                    title: "Block PHI leak",
+                    icon: "hand.raised.slash",
+                    tint: MedTheme.pharmacyGreen
                 ) {
                     Task { await viewModel.runPhiExfiltrationBlockTest() }
                 }
 
-                redTeamButton(
-                    title: viewModel.isTamperSimulationActive ? "Restore Chain" : "Tamper Chain",
-                    subtitle: "SHA-256",
-                    icon: viewModel.isTamperSimulationActive ? "checkmark.seal.fill" : "link.badge.plus",
-                    tint: viewModel.isTamperSimulationActive ? MedTheme.verifiedEmerald : MedTheme.criticalCoral
+                securityCheckButton(
+                    title: viewModel.isTamperSimulationActive ? "Restore chain" : "Test tamper",
+                    icon: viewModel.isTamperSimulationActive ? "checkmark.seal" : "link.badge.plus",
+                    tint: viewModel.isTamperSimulationActive ? MedTheme.pharmacyGreen : MedTheme.crimson
                 ) {
                     withAnimation { viewModel.runHashChainTamperTest() }
                 }
             }
 
             if let banner = viewModel.lastRedTeamBanner {
-                HStack(alignment: .top, spacing: 6) {
-                    Image(systemName: viewModel.isTamperSimulationActive ? "exclamationmark.triangle.fill" : "checkmark.seal.fill")
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: viewModel.isTamperSimulationActive ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                         .font(.caption)
-                        .foregroundStyle(viewModel.isTamperSimulationActive ? MedTheme.criticalCoral : MedTheme.verifiedEmerald)
+                        .foregroundStyle(viewModel.isTamperSimulationActive ? MedTheme.crimson : MedTheme.pharmacyGreen)
                     Text(banner)
-                        .font(.system(.caption2, design: .monospaced))
-                        .foregroundStyle(.primary)
+                        .font(.caption)
+                        .foregroundStyle(MedTheme.ink)
                 }
-                .padding(9)
+                .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    (viewModel.isTamperSimulationActive ? MedTheme.criticalCoral : MedTheme.verifiedEmerald).opacity(0.1),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    viewModel.isTamperSimulationActive ? MedTheme.softCrimson : MedTheme.softMint,
+                    in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous)
                 )
             }
         }
-        .padding(14)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(MedTheme.spaceMD)
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
                 .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
         )
+        .shadow(color: MedTheme.cardShadow, radius: 10, y: 4)
     }
 
-    private func redTeamButton(
+    private func securityCheckButton(
         title: String,
-        subtitle: String,
         icon: String,
         tint: Color,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 4) {
+            VStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.subheadline)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(tint)
                 Text(title)
-                    .font(.caption2.bold())
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Text(subtitle)
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(MedTheme.ink)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 62)
             .padding(.horizontal, 6)
-            .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(MedTheme.subtleSurface, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(tint.opacity(0.35), lineWidth: 1)
+                RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous)
+                    .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
     }
 
-    // MARK: - Wire KPI Grid
-
-    private var kpiGrid: some View {
-        HStack(spacing: 10) {
-            kpiCard(
-                label: "PII BYTES",
-                value: "\(viewModel.totalPiiBytesSent) B",
-                subtitle: "Hard Invariant",
-                tint: MedTheme.verifiedEmerald
-            )
-            kpiCard(
-                label: "CLOUD BYTES",
-                value: formatByteCount(viewModel.totalCloudBytesSent),
-                subtitle: viewModel.airplaneMode ? "Airplane ON" : "Anonymized Only",
-                tint: MedTheme.cloudIndigo
-            )
-            kpiCard(
-                label: "HYBRID SPLIT",
-                value: "\(viewModel.onDeviceCallCount) / \(viewModel.inCloudCallCount)",
-                subtitle: "Local / Cloud",
-                tint: MedTheme.deepTeal
-            )
-        }
-    }
-
-    private func kpiCard(label: String, value: String, subtitle: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.system(.title3, design: .monospaced).bold())
-                .foregroundStyle(tint)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-            Text(subtitle)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
-        )
-    }
-
     private var modeFilterPicker: some View {
-        Picker("Filter Wire Logs", selection: $filterMode) {
+        Picker("Filter records", selection: $filterMode) {
             ForEach(WireFilter.allCases) { option in
                 Text(option.rawValue).tag(option)
             }
@@ -292,20 +269,25 @@ public struct EgressAuditDrawer: View {
     }
 
     private var emptyAuditState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "network.badge.shield.half.filled")
-                .font(.system(size: 38))
-                .foregroundStyle(MedTheme.deepTeal)
-            Text("No Wire Events Recorded Yet")
+        VStack(spacing: 10) {
+            Image(systemName: "lock.shield")
+                .font(.system(size: 34))
+                .foregroundStyle(MedTheme.pharmacyGreen)
+            Text("No activity logged yet")
                 .font(.headline)
-            Text("Run the Flagship Scenario or tap any Live Red-Team Proof above to inspect hash-chained SHA-256 wire receipts and sanitized outbound JSON.")
+                .foregroundStyle(MedTheme.ink)
+            Text("Run the demo or tap a security check above to inspect SHA-256 wire receipts.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(MedTheme.secondaryInk)
                 .multilineTextAlignment(.center)
         }
         .padding(28)
         .frame(maxWidth: .infinity)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
+                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+        )
     }
 
     private func formatByteCount(_ bytes: Int) -> String {
@@ -314,129 +296,95 @@ public struct EgressAuditDrawer: View {
     }
 }
 
-// MARK: - Individual Hash-Chained Wire Event Card
+// MARK: - Calm Hash-Chained Wire Event Card
 
 struct WireAuditEventCard: View {
     let log: EgressAuditLog
     let isBrokenLink: Bool
     let isCopied: Bool
     let onCopy: () -> Void
-    @State private var showPayload = true
-
-    private var modeColor: Color {
-        log.mode == .onDevice ? MedTheme.verifiedEmerald : MedTheme.cloudIndigo
-    }
+    @State private var showPayload = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text("SEQ #\(log.sequenceNumber)")
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(isBrokenLink ? MedTheme.criticalCoral : MedTheme.clinicalSlate, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                        Text(log.operation)
-                            .font(.system(.caption, design: .monospaced).bold())
-                            .foregroundStyle(isBrokenLink ? MedTheme.criticalCoral : .primary)
-                            .lineLimit(1)
-                    }
-                    HStack(spacing: 6) {
-                        Text(log.platform)
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.primary.opacity(0.08), in: Capsule())
-                        Text(log.timestamp.formatted(date: .omitted, time: .standard))
-                            .font(.system(.caption2, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                    }
-                }
+            HStack(alignment: .center, spacing: 8) {
+                Text("#\(log.sequenceNumber)")
+                    .font(.system(.caption2, design: .monospaced).bold())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(isBrokenLink ? MedTheme.crimson : MedTheme.pharmacyGreen, in: Capsule())
+
+                Text(readableOperation(log.operation))
+                    .font(.subheadline.bold())
+                    .foregroundStyle(isBrokenLink ? MedTheme.crimson : MedTheme.ink)
+                    .lineLimit(1)
+
                 Spacer()
 
-                HStack(spacing: 4) {
-                    Image(systemName: log.mode == .onDevice ? "cpu.fill" : "icloud.fill")
-                        .font(.system(size: 9))
-                    Text(log.mode.displayLabel)
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                }
-                .foregroundStyle(modeColor)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(modeColor.opacity(0.12), in: Capsule())
+                Text(log.mode == .onDevice ? "On-device" : "Cloud")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(log.mode == .onDevice ? MedTheme.pharmacyGreen : MedTheme.cloudIndigo)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(
+                        log.mode == .onDevice ? MedTheme.softMint : MedTheme.cloudIndigo.opacity(0.12),
+                        in: Capsule()
+                    )
             }
 
-            HStack(spacing: 8) {
-                Label("pii_bytes: \(log.piiBytesSent)", systemImage: "lock.shield.fill")
-                    .font(.system(.caption2, design: .monospaced).bold())
-                    .foregroundStyle(MedTheme.verifiedEmerald)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(MedTheme.verifiedEmerald.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-
-                Label("total_bytes: \(log.totalBytesSent) B", systemImage: "arrow.up.arrow.down")
-                    .font(.system(.caption2, design: .monospaced).bold())
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-
+            HStack(spacing: 10) {
+                Text("Personal: \(log.piiBytesSent) B")
+                    .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                    .foregroundStyle(MedTheme.pharmacyGreen)
+                Text("Total: \(log.totalBytesSent) B")
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(MedTheme.secondaryInk)
+                Text("· \(log.timestamp.formatted(date: .omitted, time: .shortened))")
+                    .font(.caption2)
+                    .foregroundStyle(MedTheme.secondaryInk)
                 Spacer()
-
                 Button(action: onCopy) {
                     Label(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc")
-                        .font(.caption2.bold())
-                        .foregroundStyle(MedTheme.deepTeal)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(MedTheme.pharmacyGreen)
+                        .frame(minHeight: 32)
                 }
                 .buttonStyle(.plain)
             }
 
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text("PREV:")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                    Text(log.previousHash)
-                        .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-                HStack(spacing: 4) {
-                    Text("HASH:")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(isBrokenLink ? MedTheme.criticalCoral : MedTheme.deepTeal)
-                    Text(log.payloadSha256)
-                        .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(isBrokenLink ? MedTheme.criticalCoral : .secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-            }
+            Text("SHA-256: \(log.payloadSha256)")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(isBrokenLink ? MedTheme.crimson : MedTheme.secondaryInk)
+                .lineLimit(1)
+                .truncationMode(.middle)
 
             DisclosureGroup(isExpanded: $showPayload) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     Text(log.sanitizedPayloadJson)
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(Color(red: 226 / 255, green: 232 / 255, blue: 240 / 255))
+                        .foregroundStyle(MedTheme.ink)
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .background(MedTheme.clinicalSlate, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(MedTheme.subtleSurface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .padding(.top, 4)
             } label: {
-                Text("Sanitized Outbound JSON Inspector")
-                    .font(.caption.bold())
-                    .foregroundStyle(MedTheme.deepTeal)
+                Text("Inspect sanitized payload")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(MedTheme.pharmacyGreen)
             }
         }
-        .padding(14)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(MedTheme.spaceMD)
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(isBrokenLink ? MedTheme.criticalCoral : MedTheme.borderSubtle, lineWidth: isBrokenLink ? 2 : 1)
+            RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous)
+                .strokeBorder(isBrokenLink ? MedTheme.crimson : MedTheme.borderSubtle, lineWidth: isBrokenLink ? 1.5 : 1)
         )
+        .shadow(color: MedTheme.cardShadow, radius: 6, y: 2)
+    }
+
+    private func readableOperation(_ raw: String) -> String {
+        raw.replacingOccurrences(of: "_", with: " ").capitalized
     }
 }

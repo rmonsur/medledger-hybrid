@@ -1,21 +1,100 @@
 import SwiftUI
+import UIKit
 
-// MARK: - MedLedger Hybrid Clinical Design System Tokens
+// MARK: - MedLedger Hybrid "Dose" Adaptive Design Tokens (Light + Dark >= 4.5:1 Contrast)
 
 public enum MedTheme {
-    public static let clinicalSlate = Color(red: 15 / 255, green: 23 / 255, blue: 42 / 255)      // #0F172A
-    public static let deepTeal = Color(red: 15 / 255, green: 118 / 255, blue: 110 / 255)         // #0F766E
-    public static let vibrantTeal = Color(red: 20 / 255, green: 184 / 255, blue: 166 / 255)      // #14B8A6
-    public static let clinicalSurface = Color(red: 248 / 255, green: 250 / 255, blue: 252 / 255) // #F8FAFC
-    public static let cardBackground = Color(uiColor: .secondarySystemGroupedBackground)
-    public static let criticalCoral = Color(red: 220 / 255, green: 38 / 255, blue: 38 / 255)     // #DC2626
-    public static let warningAmber = Color(red: 217 / 255, green: 119 / 255, blue: 6 / 255)      // #D97706
-    public static let verifiedEmerald = Color(red: 5 / 255, green: 150 / 255, blue: 105 / 255)   // #059669
-    public static let cloudIndigo = Color(red: 79 / 255, green: 70 / 255, blue: 229 / 255)       // #4F46E5
-    public static let borderSubtle = Color.primary.opacity(0.08)
+    private static func adaptive(light: UIColor, dark: UIColor) -> Color {
+        Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark ? dark : light
+        })
+    }
+
+    // Surfaces (Warm morning paper in light mode, deep calm pine in dark mode)
+    public static let paper = adaptive(
+        light: UIColor(red: 250 / 255, green: 248 / 255, blue: 244 / 255, alpha: 1), // #FAF8F4
+        dark: UIColor(red: 15 / 255, green: 22 / 255, blue: 20 / 255, alpha: 1)     // #0F1614
+    )
+    public static let cardBackground = adaptive(
+        light: UIColor(red: 255 / 255, green: 255 / 255, blue: 255 / 255, alpha: 1), // #FFFFFF
+        dark: UIColor(red: 24 / 255, green: 35 / 255, blue: 32 / 255, alpha: 1)      // #182320
+    )
+    public static let subtleSurface = adaptive(
+        light: UIColor(red: 242 / 255, green: 239 / 255, blue: 233 / 255, alpha: 1), // #F2EFE9
+        dark: UIColor(red: 32 / 255, green: 47 / 255, blue: 43 / 255, alpha: 1)      // #202F2B
+    )
+    public static let clinicalSurface = paper
+
+    // Typography Ink (Green-black ink in light, soft daylight ink in dark)
+    public static let ink = adaptive(
+        light: UIColor(red: 21 / 255, green: 34 / 255, blue: 30 / 255, alpha: 1),  // #15221E
+        dark: UIColor(red: 242 / 255, green: 247 / 255, blue: 245 / 255, alpha: 1) // #F2F7F5
+    )
+    public static let secondaryInk = adaptive(
+        light: UIColor(red: 75 / 255, green: 94 / 255, blue: 87 / 255, alpha: 1),   // #4B5E57
+        dark: UIColor(red: 165 / 255, green: 186 / 255, blue: 179 / 255, alpha: 1)  // #A5BAB3
+    )
+    public static let clinicalSlate = Color(red: 21 / 255, green: 34 / 255, blue: 30 / 255) // #15221E
+
+    // One Pharmacy Green accent (light #0E7A5F, dark #2AC299 for crisp readability)
+    public static let pharmacyGreen = adaptive(
+        light: UIColor(red: 14 / 255, green: 122 / 255, blue: 95 / 255, alpha: 1),  // #0E7A5F
+        dark: UIColor(red: 42 / 255, green: 194 / 255, blue: 153 / 255, alpha: 1)   // #2AC299
+    )
+    public static let pharmacyGreenSolid = Color(red: 14 / 255, green: 122 / 255, blue: 95 / 255) // #0E7A5F
+    public static let pharmacyGreenDeep = Color(red: 10 / 255, green: 95 / 255, blue: 73 / 255)   // #0A5F49
+    public static let softMint = adaptive(
+        light: UIColor(red: 230 / 255, green: 244 / 255, blue: 239 / 255, alpha: 1), // #E6F4EF
+        dark: UIColor(red: 22 / 255, green: 58 / 255, blue: 48 / 255, alpha: 1)      // #163A30
+    )
+
+    // Backwards-compatible semantic aliases
+    public static let deepTeal = pharmacyGreen
+    public static let verifiedEmerald = pharmacyGreen
+    public static let vibrantTeal = Color(red: 36 / 255, green: 184 / 255, blue: 146 / 255)
+
+    // Calm Clinical Semantic Signals
+    public static let crimson = adaptive(
+        light: UIColor(red: 192 / 255, green: 41 / 255, blue: 43 / 255, alpha: 1),  // #C0292B
+        dark: UIColor(red: 242 / 255, green: 95 / 255, blue: 97 / 255, alpha: 1)    // #F25F61
+    )
+    public static let softCrimson = adaptive(
+        light: UIColor(red: 253 / 255, green: 236 / 255, blue: 236 / 255, alpha: 1), // #FDECEC
+        dark: UIColor(red: 59 / 255, green: 26 / 255, blue: 27 / 255, alpha: 1)      // #3B1A1B
+    )
+    public static let criticalCoral = crimson
+
+    public static let warningAmber = adaptive(
+        light: UIColor(red: 180 / 255, green: 83 / 255, blue: 9 / 255, alpha: 1),   // #B45309
+        dark: UIColor(red: 245 / 255, green: 158 / 255, blue: 11 / 255, alpha: 1)   // #F59E0B
+    )
+    public static let softAmber = adaptive(
+        light: UIColor(red: 254 / 255, green: 243 / 255, blue: 199 / 255, alpha: 1), // #FEF3C7
+        dark: UIColor(red: 58 / 255, green: 43 / 255, blue: 18 / 255, alpha: 1)      // #3A2B12
+    )
+    public static let cloudIndigo = adaptive(
+        light: UIColor(red: 67 / 255, green: 56 / 255, blue: 202 / 255, alpha: 1),  // #4338CA
+        dark: UIColor(red: 129 / 255, green: 140 / 255, blue: 248 / 255, alpha: 1)  // #818CF8
+    )
+
+    // Hairline Borders & Soft Elevation
+    public static let borderSubtle = adaptive(
+        light: UIColor(red: 227 / 255, green: 223 / 255, blue: 214 / 255, alpha: 1), // #E3DFD6
+        dark: UIColor(red: 42 / 255, green: 59 / 255, blue: 54 / 255, alpha: 1)      // #2A3B36
+    )
+    public static let cardShadow = Color.black.opacity(0.06)
+
+    // Concentric Geometry & 8pt Spacing Rhythm
+    public static let outerRadius: CGFloat = 20
+    public static let cardRadius: CGFloat = 16
+    public static let innerRadius: CGFloat = 12
+    public static let spaceXS: CGFloat = 8
+    public static let spaceSM: CGFloat = 12
+    public static let spaceMD: CGFloat = 16
+    public static let spaceLG: CGFloat = 24
 }
 
-// MARK: - Root Adaptive Clinical Workspace (Zero Chat Bubbles)
+// MARK: - Root Adaptive Clinical Workspace (Calm Dose Family Architecture)
 
 public struct ContentView: View {
     @Bindable var viewModel: LedgerViewModel
@@ -33,6 +112,7 @@ public struct ContentView: View {
                 iPhoneWorkspace
             }
         }
+        .tint(MedTheme.pharmacyGreen)
         .sheet(isPresented: $viewModel.showDisclaimerSheet) {
             ClinicalDisclaimerSheet(viewModel: viewModel)
         }
@@ -45,8 +125,7 @@ public struct ContentView: View {
 
     private var iPhoneWorkspace: some View {
         VStack(spacing: 0) {
-            ClinicalTelemetryBar(viewModel: viewModel)
-            Divider()
+            DoseStatusBar(viewModel: viewModel)
 
             TabView(selection: $viewModel.selectedTab) {
                 NavigationStack {
@@ -83,9 +162,10 @@ public struct ContentView: View {
                 .tag(AppTab.benchmark)
             }
         }
+        .background(MedTheme.paper.ignoresSafeArea())
     }
 
-    // MARK: - iPad / Wide Split-Navigation Clinical Workspace
+    // MARK: - iPad / Wide Split-Navigation Workspace
 
     private var iPadWorkspace: some View {
         NavigationSplitView {
@@ -95,7 +175,7 @@ public struct ContentView: View {
             )) { tab in
                 HStack {
                     Label(tab.rawValue, systemImage: tab.systemImage)
-                        .font(.headline)
+                        .font(.body.weight(.medium))
                     Spacer()
                     if tab == .ledger && viewModel.criticalAlertCount > 0 {
                         Text("\(viewModel.criticalAlertCount)")
@@ -103,32 +183,27 @@ public struct ContentView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(MedTheme.criticalCoral, in: Capsule())
+                            .background(MedTheme.crimson, in: Capsule())
                     }
                 }
                 .tag(tab)
             }
-            .navigationTitle("MedLedger Hybrid")
+            .navigationTitle("MedLedger")
             .safeAreaInset(edge: .bottom) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label(viewModel.firebaseManager.appCheckStatus, systemImage: "checkmark.shield.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Button {
-                        viewModel.showDisclaimerSheet = true
-                    } label: {
-                        Label("Clinical Safety Notice (1.4.2)", systemImage: "info.circle")
-                            .font(.caption.weight(.medium))
-                    }
+                Button {
+                    viewModel.showDisclaimerSheet = true
+                } label: {
+                    Label("Safety & config", systemImage: "info.circle")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(MedTheme.pharmacyGreen)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, 16)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-                .background(.ultraThinMaterial)
+                .background(MedTheme.paper)
             }
         } detail: {
             VStack(spacing: 0) {
-                ClinicalTelemetryBar(viewModel: viewModel)
-                Divider()
+                DoseStatusBar(viewModel: viewModel)
                 NavigationStack {
                     switch viewModel.selectedTab {
                     case .scanner:
@@ -142,117 +217,110 @@ public struct ContentView: View {
                     }
                 }
             }
+            .background(MedTheme.paper.ignoresSafeArea())
         }
     }
 }
 
-// MARK: - Persistent Top Clinical Privacy, Hybrid Status, Room Sync & Airplane Mode Bar
+// MARK: - Calm, Non-Clipping 2-Signal Top Status Bar (Zero Clipped Pills)
 
-struct ClinicalTelemetryBar: View {
+struct DoseStatusBar: View {
     @Bindable var viewModel: LedgerViewModel
 
     var body: some View {
-        VStack(spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    // Hardware / Hybrid Tier Pill
-                    HStack(spacing: 5) {
-                        Image(systemName: viewModel.deviceTierStatus.prefersOnDevice ? "cpu.fill" : "icloud.and.arrow.up.fill")
-                            .font(.caption2.bold())
-                        Text(viewModel.deviceTierStatus.shortBadge)
-                            .font(.caption2.weight(.semibold))
-                    }
-                    .foregroundStyle(viewModel.deviceTierStatus.prefersOnDevice ? MedTheme.verifiedEmerald : MedTheme.cloudIndigo)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(
-                        (viewModel.deviceTierStatus.prefersOnDevice ? MedTheme.verifiedEmerald : MedTheme.cloudIndigo).opacity(0.12),
-                        in: Capsule()
-                    )
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                // Left signal: Privacy / Offline indicator (always fits cleanly)
+                HStack(spacing: 6) {
+                    Image(systemName: viewModel.airplaneMode ? "airplane" : "lock.shield.fill")
+                        .font(.caption.weight(.semibold))
+                        .accessibilityHidden(true)
+                    Text(viewModel.airplaneMode
+                         ? "Airplane ON · 0 B"
+                         : "\(viewModel.totalPiiBytesSent) B private · \(viewModel.deviceTierStatus.prefersOnDevice ? "On-Device" : "Hybrid")")
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                .foregroundStyle(viewModel.airplaneMode ? MedTheme.warningAmber : MedTheme.pharmacyGreen)
 
-                    // Guaranteed Zero PII Egress Pill
-                    HStack(spacing: 4) {
-                        Image(systemName: "lock.shield.fill")
-                            .font(.caption2.bold())
-                        Text("PII Egress: \(viewModel.totalPiiBytesSent) B")
-                            .font(.system(.caption2, design: .monospaced).bold())
-                    }
-                    .foregroundStyle(MedTheme.verifiedEmerald)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(MedTheme.verifiedEmerald.opacity(0.12), in: Capsule())
+                Spacer(minLength: 8)
 
-                    // Caregiver Sync Room Code Pill (Tap to edit/pair with Chrome Web)
+                // Right controls: Compact Room Sync pill + Clean Overflow Menu (44pt accessible hits)
+                HStack(spacing: 4) {
                     Button {
                         viewModel.showSyncRoomSheet = true
                     } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "iphone.and.arrow.left.and.arrow.right")
-                                .font(.caption2.bold())
-                            Text("Room: \(viewModel.syncRoomCode)")
-                                .font(.system(.caption2, design: .monospaced).bold())
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(viewModel.firebaseManager.pendingSyncCount > 0 ? MedTheme.warningAmber : MedTheme.pharmacyGreen)
+                                .frame(width: 6, height: 6)
+                                .accessibilityHidden(true)
+                            Text(viewModel.syncRoomCode)
+                                .font(.system(.caption, design: .monospaced).weight(.semibold))
+                                .foregroundStyle(MedTheme.ink)
                         }
-                        .foregroundStyle(MedTheme.deepTeal)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(MedTheme.deepTeal.opacity(0.12), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-
-                    // Interactive Airplane Mode Toggle Pill
-                    Button {
-                        withAnimation(.snappy) {
-                            viewModel.setAirplaneMode(!viewModel.airplaneMode)
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: viewModel.airplaneMode ? "airplane" : "wifi")
-                                .font(.caption2.bold())
-                            Text(viewModel.airplaneMode ? "Airplane ON (0 B)" : "Hybrid Online")
-                                .font(.caption2.weight(.semibold))
-                        }
-                        .foregroundStyle(viewModel.airplaneMode ? .white : MedTheme.clinicalSlate)
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(
-                            viewModel.airplaneMode ? MedTheme.warningAmber : Color.primary.opacity(0.08),
-                            in: Capsule()
-                        )
+                        .padding(.vertical, 6)
+                        .background(MedTheme.cardBackground, in: Capsule())
+                        .overlay(Capsule().strokeBorder(MedTheme.borderSubtle, lineWidth: 1))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Caregiver sync room \(viewModel.syncRoomCode)")
 
-                    // Firestore Offline Persistence / Sync Queue Badge
-                    HStack(spacing: 4) {
-                        Image(systemName: viewModel.firebaseManager.isConfigured ? "externaldrive.badge.checkmark" : "iphone.gen3")
-                            .font(.caption2)
-                        if viewModel.firebaseManager.pendingSyncCount > 0 {
-                            Text("Queued: \(viewModel.firebaseManager.pendingSyncCount)")
-                                .font(.system(.caption2, design: .monospaced).bold())
-                        } else {
-                            Text(viewModel.firebaseManager.syncState.rawValue)
-                                .font(.caption2)
+                    Menu {
+                        Section("Network & Sync") {
+                            Button {
+                                withAnimation(.snappy) {
+                                    viewModel.setAirplaneMode(!viewModel.airplaneMode)
+                                }
+                            } label: {
+                                Label(
+                                    viewModel.airplaneMode ? "Turn Off Airplane Mode" : "Enable Airplane Mode (0 B)",
+                                    systemImage: viewModel.airplaneMode ? "wifi" : "airplane"
+                                )
+                            }
+
+                            Button {
+                                viewModel.showSyncRoomSheet = true
+                            } label: {
+                                Label("Caregiver Sync Room (\(viewModel.syncRoomCode))", systemImage: "iphone.and.arrow.left.and.arrow.right")
+                            }
                         }
-                    }
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(Color.primary.opacity(0.06), in: Capsule())
 
-                    // Guideline 1.4.2 Info Button
-                    Button {
-                        viewModel.showDisclaimerSheet = true
+                        Section("Status") {
+                            Label(
+                                viewModel.firebaseManager.pendingSyncCount > 0
+                                    ? "Offline queue: \(viewModel.firebaseManager.pendingSyncCount) pending"
+                                    : viewModel.firebaseManager.syncState.rawValue,
+                                systemImage: "externaldrive.badge.checkmark"
+                            )
+                            Button {
+                                viewModel.showDisclaimerSheet = true
+                            } label: {
+                                Label("Safety & Firebase Config", systemImage: "info.circle")
+                            }
+                        }
                     } label: {
-                        Image(systemName: "info.circle.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(MedTheme.deepTeal)
+                        Image(systemName: "ellipsis.circle")
+                            .font(.title3)
+                            .foregroundStyle(MedTheme.ink)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
-                    .accessibilityLabel("Clinical safety notice")
+                    .accessibilityLabel("Privacy, Airplane Mode, and settings menu")
                 }
-                .padding(.horizontal, 14)
             }
+            .padding(.horizontal, MedTheme.spaceMD)
+            .frame(height: 44)
+            .background(MedTheme.paper)
+
+            Rectangle()
+                .fill(MedTheme.borderSubtle)
+                .frame(height: 0.5)
         }
-        .padding(.vertical, 8)
-        .background(.bar)
     }
 }
 
@@ -266,46 +334,46 @@ struct CaregiverSyncRoomSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Cross-Platform Caregiver Sync Room") {
+                Section("Family sync room") {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("iPhone SwiftUI ↔ Chrome Web Live Sync", systemImage: "arrow.triangle.2.circlepath.circle.fill")
+                        Label("iPhone ↔ Chrome Web live sync", systemImage: "arrow.triangle.2.circlepath.circle.fill")
                             .font(.subheadline.bold())
-                            .foregroundStyle(MedTheme.deepTeal)
-                        Text("Enter the same room code in the MedLedger Hybrid Chrome Web app to sync anonymized medication records, deterministic alerts, and SHA-256 wire receipts in real time over offline-persistent Firestore.")
+                            .foregroundStyle(MedTheme.pharmacyGreen)
+                        Text("Enter the same code in the Chrome web companion to share anonymized medications, safety alerts, and privacy receipts over offline-persistent Firestore.")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(MedTheme.secondaryInk)
                     }
                     .padding(.vertical, 4)
 
-                    TextField("Room Code (e.g. MED-2026)", text: $draftRoomCode)
+                    TextField("Room code (e.g. MED-2026)", text: $draftRoomCode)
                         .font(.system(.body, design: .monospaced).bold())
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
                 }
 
-                Section("Live Firestore Room Status") {
-                    LabeledContent("Active Sync Room") {
+                Section("Connection status") {
+                    LabeledContent("Active room") {
                         Text(viewModel.syncRoomCode)
                             .font(.system(.subheadline, design: .monospaced).bold())
-                            .foregroundStyle(MedTheme.deepTeal)
+                            .foregroundStyle(MedTheme.pharmacyGreen)
                     }
-                    LabeledContent("Firestore Path") {
+                    LabeledContent("Firestore path") {
                         Text("syncRooms/\(viewModel.syncRoomCode)")
                             .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(MedTheme.secondaryInk)
                     }
-                    LabeledContent("Realtime Listener") {
-                        Text(viewModel.firebaseManager.activeRoomListenersConnected ? "Connected" : "Local Offline Mode")
-                            .foregroundStyle(viewModel.firebaseManager.activeRoomListenersConnected ? MedTheme.verifiedEmerald : .secondary)
+                    LabeledContent("Realtime listener") {
+                        Text(viewModel.firebaseManager.activeRoomListenersConnected ? "Connected" : "Local offline mode")
+                            .foregroundStyle(viewModel.firebaseManager.activeRoomListenersConnected ? MedTheme.pharmacyGreen : MedTheme.secondaryInk)
                     }
-                    LabeledContent("PII Synced") {
-                        Text("0 Bytes (Strictly Scrubbed)")
+                    LabeledContent("Personal data synced") {
+                        Text("0 bytes (scrubbed locally)")
                             .font(.system(.caption, design: .monospaced).bold())
-                            .foregroundStyle(MedTheme.verifiedEmerald)
+                            .foregroundStyle(MedTheme.pharmacyGreen)
                     }
                 }
             }
-            .navigationTitle("Caregiver Sync Room")
+            .navigationTitle("Caregiver sync room")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 draftRoomCode = viewModel.syncRoomCode
@@ -315,7 +383,7 @@ struct CaregiverSyncRoomSheet: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Pair Room") {
+                    Button("Pair") {
                         viewModel.updateSyncRoomCode(draftRoomCode)
                         dismiss()
                     }
@@ -335,31 +403,32 @@ struct ClinicalDisclaimerSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Non-Diagnostic Clinical Decision Support (App Store 1.4.2)") {
+                Section("Safety notice (App Store 1.4.2)") {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("Medication Organization & Safety Verification Only", systemImage: "cross.case.fill")
+                        Label("Medication organization only", systemImage: "cross.case.fill")
                             .font(.headline)
-                            .foregroundStyle(MedTheme.deepTeal)
-                        Text("MedLedger Hybrid helps caregivers compare hospital discharge sheets against home pill bottles using local Apple Vision PII redaction, on-device Apple Foundation Models, and deterministic RxNorm dosage arithmetic.")
+                            .foregroundStyle(MedTheme.pharmacyGreen)
+                        Text("MedLedger helps families compare hospital discharge papers against home pill bottles using on-device optical redaction and deterministic RxNorm dosage arithmetic.")
                             .font(.subheadline)
-                        Text("This application does NOT diagnose medical conditions or prescribe treatment. Always verify any dosage changes, duplicate ingredients, or drug interactions with a licensed pharmacist or prescribing clinician before modifying therapy.")
+                            .foregroundStyle(MedTheme.ink)
+                        Text("This app does not diagnose medical conditions or prescribe treatment. Always confirm dosage changes, duplicate ingredients, or drug interactions with a pharmacist or doctor.")
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(MedTheme.criticalCoral)
+                            .foregroundStyle(MedTheme.crimson)
                     }
                     .padding(.vertical, 4)
                 }
 
-                Section("Firebase & Security Telemetry") {
-                    LabeledContent("Firebase Config") {
-                        Text(viewModel.firebaseManager.isConfigured ? "GoogleService-Info.plist Loaded" : "Local Simulator Mode")
-                            .foregroundStyle(viewModel.firebaseManager.isConfigured ? MedTheme.verifiedEmerald : .secondary)
+                Section("Firebase & model settings") {
+                    LabeledContent("Firebase config") {
+                        Text(viewModel.firebaseManager.isConfigured ? "GoogleService-Info.plist loaded" : "Local simulator mode")
+                            .foregroundStyle(viewModel.firebaseManager.isConfigured ? MedTheme.pharmacyGreen : MedTheme.secondaryInk)
                     }
                     LabeledContent("App Check") {
                         Text(viewModel.firebaseManager.appCheckStatus)
                             .font(.caption)
                             .multilineTextAlignment(.trailing)
                     }
-                    LabeledContent("Sync Room") {
+                    LabeledContent("Sync room") {
                         Text(viewModel.syncRoomCode)
                             .font(.system(.caption, design: .monospaced).bold())
                     }
@@ -367,25 +436,25 @@ struct ClinicalDisclaimerSheet: View {
                         Text(viewModel.firebaseManager.remoteConfig.sourceLabel)
                             .font(.caption)
                     }
-                    LabeledContent("Cloud Gemini Model") {
+                    LabeledContent("Cloud Gemini model") {
                         Text(viewModel.firebaseManager.remoteConfig.cloudModelName)
                             .font(.system(.caption, design: .monospaced))
                     }
-                    LabeledContent("Gemini TTS Model") {
+                    LabeledContent("Gemini TTS model") {
                         Text(viewModel.firebaseManager.remoteConfig.ttsModelName)
                             .font(.system(.caption, design: .monospaced))
                     }
-                    LabeledContent("Acetaminophen Ceiling") {
+                    LabeledContent("Acetaminophen ceiling") {
                         Text("\(Int(viewModel.firebaseManager.remoteConfig.acetaminophenCeilingMg)) mg / 24h")
                             .font(.system(.caption, design: .monospaced).bold())
                     }
-                    LabeledContent("Ibuprofen Ceiling") {
+                    LabeledContent("Ibuprofen ceiling") {
                         Text("\(Int(viewModel.firebaseManager.remoteConfig.ibuprofenCeilingMg)) mg / 24h")
                             .font(.system(.caption, design: .monospaced).bold())
                     }
                 }
             }
-            .navigationTitle("Clinical Safety & Config")
+            .navigationTitle("Safety & config")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

@@ -160,32 +160,34 @@ public struct LiveARScannerView: View {
                 Image(systemName: "xmark")
                     .font(.headline.bold())
                     .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
                     .background(.ultraThinMaterial, in: Circle())
             }
+            .accessibilityLabel("Close live camera")
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Circle()
                         .fill(MedTheme.vibrantTeal)
                         .frame(width: 7, height: 7)
-                    Text(cameraSession.isSimulatorPreviewMode ? "LIVE AR PREVIEW (SIMULATOR)" : "LIVE AR PHI SHIELD CAMERA")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .accessibilityHidden(true)
+                    Text(cameraSession.isSimulatorPreviewMode ? "Live AR preview" : "Live privacy camera")
+                        .font(.caption.bold())
                         .foregroundStyle(.white)
                 }
-                Text(String(format: "Apple Vision %.1f Hz · %d PHI Shields · 0 B Egress", cameraSession.currentFps, cameraSession.liveRedactedRegions.count))
+                Text(String(format: "%.1f Hz · %d fields hidden · 0 B sent", cameraSession.currentFps, cameraSession.liveRedactedRegions.count))
                     .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.78))
+                    .foregroundStyle(.white.opacity(0.8))
             }
 
             Spacer()
 
-            Text("0 B PII")
-                .font(.system(.caption2, design: .monospaced).bold())
+            Text("0 B private")
+                .font(.caption2.bold())
                 .foregroundStyle(.white)
-                .padding(.horizontal, 9)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(MedTheme.verifiedEmerald, in: Capsule())
+                .background(MedTheme.pharmacyGreenSolid, in: Capsule())
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

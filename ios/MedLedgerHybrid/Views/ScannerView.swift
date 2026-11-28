@@ -2,19 +2,18 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Screen 1: Optical PII Firewall Scanner
-/// Features 1-click Flagship Scenario, Live AR Shield Camera launcher, 5 Bundled Fixtures,
-/// PhotosPicker multi-frame glare aggregation, native Camera capture, Draggable Optical PII
-/// Curtain Slider (`DragGesture`), and live Apple Vision local OCR telemetry proving 0 B PII egress.
+/// Screen 1: Calm "Dose" Kitchen-Counter Scanner
+/// Plain language, warm morning paper, one pharmacy green, zero uppercase technical eyebrow spam,
+/// Live AR privacy camera launcher, sample bottle strip, draggable privacy curtain, and collapsed-by-default OCR inspector.
 public struct ScannerView: View {
     @Bindable var viewModel: LedgerViewModel
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var showCameraSheet = false
     @State private var showLiveARCamera = false
     @State private var showCameraUnavailableAlert = false
-    @State private var showSanitizedTextExpanded = true
-    /// Curtain split fraction in [0.0 ... 1.0]: left side displays Redacted Safe Bitmap, right side Raw PHI.
-    @State private var curtainSplit: CGFloat = 0.72
+    @State private var showOcrDisclosure = false
+    /// Curtain split fraction in [0.0 ... 1.0]: left displays Redacted Safe Bitmap, right displays Original.
+    @State private var curtainSplit: CGFloat = 0.74
 
     public init(viewModel: LedgerViewModel) {
         self.viewModel = viewModel
@@ -22,21 +21,18 @@ public struct ScannerView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                flagshipActionCard
-                liveARShieldBannerButton
-                bundledFixtureStrip
-                captureAndSourceBar
-                opticalRedactionCurtainViewport
-                if !viewModel.sanitizedOcrText.isEmpty {
-                    visionOcrTelemetryCard
-                }
-                clinicalFooterBanner
+            VStack(spacing: 20) {
+                heroCard
+                liveARCameraCard
+                sampleLabelsSection
+                importOrPhotographCard
+                privacyCurtainCard
+                calmSafetyFootnote
             }
-            .padding(16)
+            .padding(MedTheme.spaceMD)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle("Optical PII Scanner")
+        .background(MedTheme.paper.ignoresSafeArea())
+        .navigationTitle("Scan")
         .navigationBarTitleDisplayMode(.large)
         .fullScreenCover(isPresented: $showLiveARCamera) {
             LiveARScannerView(viewModel: viewModel)
@@ -71,220 +67,200 @@ public struct ScannerView: View {
             }
             .ignoresSafeArea()
         }
-        .alert("Still Camera Unavailable on Simulator", isPresented: $showCameraUnavailableAlert) {
-            Button("Launch Live AR Preview") { showLiveARCamera = true }
+        .alert("Still camera unavailable on simulator", isPresented: $showCameraUnavailableAlert) {
+            Button("Open live AR preview") { showLiveARCamera = true }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Use the Live AR Shield Camera (Simulator Preview Mode), the 5 bundled clinical fixtures, or PhotosPicker multi-frame import to test real Vision OCR in iOS Simulator.")
+            Text("Use the Live AR privacy camera preview, tap a sample label, or choose photos to test local scanning in Simulator.")
         }
     }
 
-    // MARK: - 1-Click Flagship Hero Scenario Card
+    // MARK: - Calm Pharmacy-Green Hero Card
 
-    private var flagshipActionCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "shield.lefthalf.filled.badge.checkmark")
-                            .foregroundStyle(MedTheme.vibrantTeal)
-                        Text("LAYER 1 OPTICAL PII FIREWALL")
-                            .font(.system(.caption2, design: .monospaced).bold())
-                            .foregroundStyle(MedTheme.vibrantTeal)
-                    }
-                    Text("Post-Discharge Acetaminophen Reconciliation")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                    Text("Scan Norco 5/325 mg + Tylenol Extra Strength 500 mg locally to catch 5,300 mg/day hepatotoxicity with 0 B PII egress.")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.82))
-                }
-                Spacer()
+    private var heroCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Check home bottles against discharge")
+                    .font(.title3.bold())
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text("Names and birthdates stay on your phone.")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.88))
             }
 
             HStack(spacing: 10) {
                 Button {
                     Task { await viewModel.runFlagshipNorcoTylenolScenario() }
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         if viewModel.isScanning {
-                            ProgressView().tint(MedTheme.clinicalSlate)
+                            ProgressView().tint(MedTheme.pharmacyGreenDeep)
                         } else {
-                            Image(systemName: "bolt.shield.fill")
+                            Image(systemName: "play.fill")
+                                .font(.caption.bold())
                         }
-                        Text("Run Flagship Scenario")
+                        Text("Run Demo")
                             .font(.subheadline.bold())
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
-                    .foregroundStyle(MedTheme.clinicalSlate)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(height: 48)
+                    .foregroundStyle(MedTheme.pharmacyGreenDeep)
+                    .background(.white, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
                 }
                 .disabled(viewModel.isScanning)
 
                 Button {
                     Task { await viewModel.runFullFiveFixtureClinicalSuite() }
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "square.stack.3d.up.fill")
-                        Text("All 5 Fixtures")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 11)
-                    .foregroundStyle(.white)
-                    .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    Text("All 5")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 20)
+                        .frame(height: 48)
+                        .foregroundStyle(.white)
+                        .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
                 }
                 .disabled(viewModel.isScanning)
             }
 
             if let banner = viewModel.scanStatusBanner {
-                HStack(spacing: 6) {
-                    Image(systemName: "waveform.path.ecg")
-                        .font(.caption2)
-                    Text(banner)
-                        .font(.caption2.weight(.medium))
-                }
-                .foregroundStyle(MedTheme.vibrantTeal)
+                Text(banner)
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(2)
             }
         }
-        .padding(16)
+        .padding(20)
         .background(
             LinearGradient(
-                colors: [MedTheme.clinicalSlate, Color(red: 15 / 255, green: 62 / 255, blue: 68 / 255)],
+                colors: [MedTheme.pharmacyGreenSolid, MedTheme.pharmacyGreenDeep],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ),
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+            in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
         )
-        .shadow(color: MedTheme.clinicalSlate.opacity(0.15), radius: 10, y: 4)
+        .shadow(color: MedTheme.pharmacyGreenDeep.opacity(0.22), radius: 14, y: 6)
     }
 
-    // MARK: - Live AR Shield Camera Launcher CTA
+    // MARK: - Clean Live AR Privacy Camera Card
 
-    private var liveARShieldBannerButton: some View {
+    private var liveARCameraCard: some View {
         Button {
             showLiveARCamera = true
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(MedTheme.vibrantTeal.opacity(0.18))
-                        .frame(width: 46, height: 46)
-                    Image(systemName: "camera.metering.center.weighted")
-                        .font(.title2)
-                        .foregroundStyle(MedTheme.deepTeal)
+                    RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous)
+                        .fill(MedTheme.softMint)
+                        .frame(width: 48, height: 48)
+                    Image(systemName: "camera.viewfinder")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(MedTheme.pharmacyGreen)
+                        .accessibilityHidden(true)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text("Launch Live AR Shield Camera")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(.primary)
-                        Text("6–8 Hz VISION")
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(MedTheme.deepTeal, in: Capsule())
-                    }
-                    Text("Real-time tracking PHI shields, 360° bottle ring & haptic conflict HUD before capture.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.leading)
+                    Text("Live AR privacy camera")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(MedTheme.ink)
+                    Text("Hides names live as you scan a bottle")
+                        .font(.caption)
+                        .foregroundStyle(MedTheme.secondaryInk)
                 }
 
                 Spacer()
-                Image(systemName: "chevron.right.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(MedTheme.deepTeal)
+
+                Image(systemName: "chevron.right")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(MedTheme.secondaryInk)
+                    .accessibilityHidden(true)
             }
-            .padding(12)
-            .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(MedTheme.spaceMD)
+            .frame(minHeight: 72)
+            .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(MedTheme.deepTeal.opacity(0.45), lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
+                    .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
             )
+            .shadow(color: MedTheme.cardShadow, radius: 12, y: 4)
         }
         .buttonStyle(.plain)
     }
 
-    // MARK: - 5 Bundled Clinical Fixtures Strip
+    // MARK: - Clean Sample Labels Strip
 
-    private var bundledFixtureStrip: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Bundled Clinical Fixtures")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(.primary)
-                Spacer()
-                Text("Tap any label to redact & reconcile")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
+    private var sampleLabelsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Sample labels")
+                .font(.headline)
+                .foregroundStyle(MedTheme.ink)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(viewModel.bundledFixtures) { fixture in
                         let isSelected = viewModel.selectedFixture?.id == fixture.id
+                        let alreadyInLedger = isFixtureInLedger(fixture)
                         Button {
                             Task { await viewModel.scanFixture(fixture, appendToLedger: true) }
                         } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
-                                    Label(fixture.sourceType.shortLabel, systemImage: fixture.sourceType.systemImage)
-                                        .font(.system(.caption2, design: .monospaced).bold())
-                                        .foregroundStyle(fixture.sourceType == .discharge ? MedTheme.cloudIndigo : MedTheme.deepTeal)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 3)
-                                        .background(
-                                            (fixture.sourceType == .discharge ? MedTheme.cloudIndigo : MedTheme.deepTeal).opacity(0.12),
-                                            in: Capsule()
-                                        )
+                                    Text(fixture.sourceType == .discharge ? "Discharge" : "Home bottle")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(fixture.sourceType == .discharge ? MedTheme.cloudIndigo : MedTheme.pharmacyGreen)
                                     Spacer()
-                                    Text(fixture.scenarioTag.uppercased())
-                                        .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
+                                    if alreadyInLedger {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.caption)
+                                            .foregroundStyle(MedTheme.pharmacyGreen)
+                                    }
                                 }
 
-                                Text(fixture.title)
+                                Text(shortTitle(for: fixture))
                                     .font(.subheadline.bold())
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(MedTheme.ink)
                                     .lineLimit(1)
 
-                                Text(fixture.subtitle)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
+                                Text(shortDoseSummary(for: fixture))
+                                    .font(.system(.caption, design: .monospaced))
+                                    .foregroundStyle(MedTheme.secondaryInk)
+                                    .lineLimit(1)
                             }
-                            .padding(12)
-                            .frame(width: 220, alignment: .leading)
-                            .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .padding(14)
+                            .frame(width: 196, alignment: .leading)
+                            .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .strokeBorder(isSelected ? MedTheme.deepTeal : MedTheme.borderSubtle, lineWidth: isSelected ? 2 : 1)
+                                RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous)
+                                    .strokeBorder(isSelected ? MedTheme.pharmacyGreen : MedTheme.borderSubtle, lineWidth: isSelected ? 2 : 1)
                             )
+                            .shadow(color: MedTheme.cardShadow, radius: 8, y: 3)
                         }
                         .buttonStyle(.plain)
                         .disabled(viewModel.isScanning)
                     }
                 }
+                .padding(.vertical, 2)
             }
         }
     }
 
-    // MARK: - Native PhotosPicker (Multi-Frame Glare Aggregation) & Still Camera Bar
+    // MARK: - Import or Photograph Card
 
-    private var captureAndSourceBar: some View {
-        VStack(spacing: 10) {
-            Picker("Scan Source Category", selection: $viewModel.selectedSourceType) {
-                ForEach(MedicationSourceType.allCases, id: \.self) { type in
-                    Label(type.displayTitle, systemImage: type.systemImage).tag(type)
+    private var importOrPhotographCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Import or photograph")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(MedTheme.ink)
+                Spacer()
+                Picker("Source type", selection: $viewModel.selectedSourceType) {
+                    Text("Bottle").tag(MedicationSourceType.bottle)
+                    Text("Discharge").tag(MedicationSourceType.discharge)
                 }
+                .pickerStyle(.segmented)
+                .frame(width: 176)
             }
-            .pickerStyle(.segmented)
 
             HStack(spacing: 10) {
                 PhotosPicker(
@@ -292,15 +268,12 @@ public struct ScannerView: View {
                     maxSelectionCount: 3,
                     matching: .images
                 ) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "photo.stack.fill")
-                        Text("Import 1–3 Photos (Glare Merge)")
-                            .font(.caption.bold())
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .foregroundStyle(MedTheme.deepTeal)
-                    .background(MedTheme.deepTeal.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    Label("Choose 1–3 photos", systemImage: "photo.on.rectangle.angled")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .foregroundStyle(MedTheme.pharmacyGreen)
+                        .background(MedTheme.softMint, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
                 }
                 .disabled(viewModel.isScanning)
 
@@ -311,68 +284,66 @@ public struct ScannerView: View {
                         showCameraUnavailableAlert = true
                     }
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "camera.viewfinder")
-                        Text("Photo")
-                            .font(.caption.bold())
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .foregroundStyle(.white)
-                    .background(MedTheme.deepTeal, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    Label("Camera", systemImage: "camera")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .frame(height: 44)
+                        .foregroundStyle(.white)
+                        .background(MedTheme.pharmacyGreen, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
                 }
                 .disabled(viewModel.isScanning)
             }
         }
-        .padding(12)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(MedTheme.spaceMD)
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
+                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+        )
+        .shadow(color: MedTheme.cardShadow, radius: 10, y: 4)
     }
 
-    // MARK: - Interactive Draggable Optical PII Curtain Viewport
+    // MARK: - Clean Draggable Privacy Curtain Card
 
-    private var opticalRedactionCurtainViewport: some View {
+    private var privacyCurtainCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Optical PII Redaction Curtain")
-                        .font(.subheadline.bold())
-                    Text("Drag slider left/right to verify 100% local PHI masking")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    Text("Privacy shield")
+                        .font(.headline)
+                        .foregroundStyle(MedTheme.ink)
+                    Text("Drag to compare masked and original label")
+                        .font(.caption)
+                        .foregroundStyle(MedTheme.secondaryInk)
                 }
                 Spacer()
                 Button {
                     withAnimation(.spring(response: 0.35)) {
-                        curtainSplit = curtainSplit > 0.5 ? 0.15 : 0.88
+                        curtainSplit = curtainSplit > 0.5 ? 0.14 : 0.88
                     }
                 } label: {
-                    Text(curtainSplit > 0.5 ? "Reveal Raw" : "Full Shield")
-                        .font(.caption2.bold())
-                        .foregroundStyle(MedTheme.deepTeal)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(MedTheme.deepTeal.opacity(0.12), in: Capsule())
+                    Text(curtainSplit > 0.5 ? "Show original" : "Hide names")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(MedTheme.pharmacyGreen)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(MedTheme.softMint, in: Capsule())
                 }
+                .frame(minHeight: 44)
             }
 
             if let original = viewModel.originalImage {
                 let redacted = viewModel.redactedImage ?? original
                 ZStack {
-                    // Underlying layer: Raw label with dashed coral PHI outlines
                     Image(uiImage: original)
                         .resizable()
                         .scaledToFit()
-                        .overlay {
-                            piiBoxOverlay(filled: false)
-                        }
+                        .overlay { piiBoxOverlay(filled: false) }
 
-                    // Clipped top layer: Redacted safe bitmap (left side of curtain)
                     Image(uiImage: redacted)
                         .resizable()
                         .scaledToFit()
-                        .overlay {
-                            piiBoxOverlay(filled: true)
-                        }
+                        .overlay { piiBoxOverlay(filled: true) }
                         .mask(alignment: .leading) {
                             GeometryReader { geo in
                                 Rectangle()
@@ -380,45 +351,42 @@ public struct ScannerView: View {
                             }
                         }
 
-                    // Interactive Drag Curtain Line & Handle
                     GeometryReader { geo in
                         let xPos = geo.size.width * curtainSplit
                         ZStack {
                             Rectangle()
-                                .fill(MedTheme.vibrantTeal)
+                                .fill(MedTheme.pharmacyGreenSolid)
                                 .frame(width: 2.5, height: geo.size.height)
-                                .shadow(color: MedTheme.vibrantTeal.opacity(0.8), radius: 6)
                                 .position(x: xPos, y: geo.size.height / 2)
 
-                            HStack(spacing: 2) {
+                            HStack(spacing: 3) {
                                 Image(systemName: "chevron.left")
-                                Image(systemName: "lock.shield.fill")
+                                Image(systemName: "lock.fill")
                                 Image(systemName: "chevron.right")
                             }
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 8)
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 7)
                             .background(MedTheme.clinicalSlate, in: Capsule())
-                            .overlay(Capsule().strokeBorder(MedTheme.vibrantTeal, lineWidth: 1.5))
+                            .overlay(Capsule().strokeBorder(.white.opacity(0.8), lineWidth: 1.5))
                             .shadow(radius: 4)
                             .position(x: xPos, y: geo.size.height / 2)
 
-                            // Corner Legend Pills
                             HStack {
-                                Text("REDACTED (0 B PII)")
-                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                Text("Hidden locally")
+                                    .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.white)
-                                    .padding(.horizontal, 8)
+                                    .padding(.horizontal, 9)
                                     .padding(.vertical, 4)
-                                    .background(MedTheme.verifiedEmerald.opacity(0.92), in: Capsule())
+                                    .background(MedTheme.pharmacyGreenSolid.opacity(0.92), in: Capsule())
                                 Spacer()
-                                Text("RAW LOCAL PIXELS")
-                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                Text("Original")
+                                    .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.white)
-                                    .padding(.horizontal, 8)
+                                    .padding(.horizontal, 9)
                                     .padding(.vertical, 4)
-                                    .background(MedTheme.criticalCoral.opacity(0.88), in: Capsule())
+                                    .background(MedTheme.clinicalSlate.opacity(0.84), in: Capsule())
                             }
                             .padding(8)
                             .frame(maxHeight: .infinity, alignment: .top)
@@ -433,45 +401,65 @@ public struct ScannerView: View {
                         )
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
             } else {
                 ContentUnavailableView(
-                    "No Label Loaded",
+                    "No label selected",
                     systemImage: "viewfinder",
-                    description: Text("Select a clinical fixture or launch the Live AR Shield Camera.")
+                    description: Text("Pick a sample label above or open the live camera.")
                 )
-                .frame(height: 240)
+                .frame(height: 220)
             }
 
-            // Redacted PII Fields Summary Chips
-            if !viewModel.redactedFieldTypes.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        Text("Masked Locally:")
-                            .font(.caption2.bold())
-                            .foregroundStyle(.secondary)
-                        ForEach(viewModel.redactedFieldTypes, id: \.self) { field in
-                            HStack(spacing: 4) {
-                                Image(systemName: "eye.slash.fill")
-                                    .font(.system(size: 9))
-                                Text(field)
-                                    .font(.system(.caption2, design: .monospaced).bold())
-                            }
-                            .foregroundStyle(MedTheme.clinicalSlate)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(MedTheme.vibrantTeal.opacity(0.18), in: Capsule())
-                        }
-                    }
+            if !viewModel.redactedFieldTypes.isEmpty || !viewModel.detectedRegions.isEmpty {
+                let count = max(viewModel.redactedFieldTypes.count, viewModel.detectedRegions.count)
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.shield.fill")
+                        .font(.caption)
+                        .foregroundStyle(MedTheme.pharmacyGreen)
+                    Text("\(count) personal fields hidden locally · 0 bytes sent")
+                        .font(.caption)
+                        .foregroundStyle(MedTheme.secondaryInk)
                 }
             }
+
+            // Collapsed-by-default OCR disclosure so raw text stays out of the way until inspected
+            if !viewModel.sanitizedOcrText.isEmpty {
+                DisclosureGroup(isExpanded: $showOcrDisclosure) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 12) {
+                            Text("Time: \(viewModel.lastScanLatencyMs) ms")
+                            Text("Confidence: \(Int(viewModel.lastOcrConfidence * 100))%")
+                            if viewModel.lastFrameCount > 1 {
+                                Text("\(viewModel.lastFrameCount) frames")
+                            }
+                        }
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(MedTheme.secondaryInk)
+                        .padding(.top, 4)
+
+                        Text(viewModel.sanitizedOcrText)
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(MedTheme.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(10)
+                            .background(MedTheme.subtleSurface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                } label: {
+                    Text("Inspect scanned text")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(MedTheme.pharmacyGreen)
+                }
+                .padding(.top, 2)
+            }
         }
-        .padding(14)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(MedTheme.spaceMD)
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
                 .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
         )
+        .shadow(color: MedTheme.cardShadow, radius: 12, y: 4)
     }
 
     private func piiBoxOverlay(filled: Bool) -> some View {
@@ -485,16 +473,16 @@ public struct ScannerView: View {
                 )
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(filled ? MedTheme.clinicalSlate.opacity(0.95) : MedTheme.criticalCoral.opacity(0.18))
+                        .fill(filled ? MedTheme.clinicalSlate.opacity(0.95) : MedTheme.crimson.opacity(0.18))
                         .overlay(
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
                                 .strokeBorder(
-                                    filled ? MedTheme.vibrantTeal : MedTheme.criticalCoral,
+                                    filled ? MedTheme.vibrantTeal : MedTheme.crimson,
                                     lineWidth: 1.5
                                 )
                         )
-                    Text(filled ? "REDACTED · \(region.fieldType)" : region.label)
-                        .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                    Text(filled ? "Hidden" : region.label)
+                        .font(.system(size: 8, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 4)
                         .lineLimit(1)
@@ -506,64 +494,49 @@ public struct ScannerView: View {
         .allowsHitTesting(false)
     }
 
-    // MARK: - Local Apple Vision OCR & Sanitized Text Panel
-
-    private var visionOcrTelemetryCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label("Local Apple Vision OCR Output", systemImage: "text.viewfinder")
-                    .font(.subheadline.bold())
-                Spacer()
-                Button(showSanitizedTextExpanded ? "Hide" : "Show") {
-                    withAnimation { showSanitizedTextExpanded.toggle() }
-                }
-                .font(.caption.bold())
-            }
-
-            HStack(spacing: 12) {
-                telemetryStat(title: "Latency", value: "\(viewModel.lastScanLatencyMs) ms", tint: MedTheme.deepTeal)
-                telemetryStat(title: "OCR Conf", value: "\(Int(viewModel.lastOcrConfidence * 100))%", tint: viewModel.lastOcrConfidence >= 0.75 ? MedTheme.verifiedEmerald : MedTheme.warningAmber)
-                telemetryStat(title: "Frames", value: "\(viewModel.lastFrameCount)x", tint: MedTheme.cloudIndigo)
-                telemetryStat(title: "Cloud PII", value: "0 B", tint: MedTheme.verifiedEmerald)
-            }
-
-            if showSanitizedTextExpanded {
-                Text(viewModel.sanitizedOcrText)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
-                    .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            }
-        }
-        .padding(14)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    private var calmSafetyFootnote: some View {
+        Text("For medication organization only — confirm any dosage changes with your pharmacist or doctor.")
+            .font(.caption2)
+            .foregroundStyle(MedTheme.secondaryInk)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
     }
 
-    private func telemetryStat(title: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title.uppercased())
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.system(.subheadline, design: .monospaced).bold())
-                .foregroundStyle(tint)
+    // MARK: - Plain-Language Sample Label Helpers
+
+    private func shortTitle(for fixture: BundledFixture) -> String {
+        switch fixture.id {
+        case "fixture-norco-5-325": return "Norco 5/325 mg"
+        case "fixture-tylenol-500": return "Tylenol 500 mg"
+        case "fixture-discharge-sheet": return "Discharge summary"
+        case "fixture-advil-nsaid": return "Advil 200 mg"
+        case "fixture-aspirin-lipitor": return "Aspirin & Lipitor"
+        default: return fixture.title
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(8)
-        .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
-    private var clinicalFooterBanner: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "checkmark.seal.fill")
-                .foregroundStyle(MedTheme.deepTeal)
-            Text("Decision support only (App Store 1.4.2). Verify all dose reconciliations with a pharmacist or physician.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+    private func shortDoseSummary(for fixture: BundledFixture) -> String {
+        switch fixture.id {
+        case "fixture-norco-5-325": return "1,300 mg/day APAP"
+        case "fixture-tylenol-500": return "4,000 mg/day APAP"
+        case "fixture-discharge-sheet": return "4 discharge orders"
+        case "fixture-advil-nsaid": return "1,600 mg/day NSAID"
+        case "fixture-aspirin-lipitor": return "325 mg · 40 mg"
+        default: return fixture.subtitle
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 4)
+    }
+
+    private func isFixtureInLedger(_ fixture: BundledFixture) -> Bool {
+        let lowerTitle = shortTitle(for: fixture).lowercased()
+        return viewModel.medications.contains { item in
+            let brand = item.brandName.lowercased()
+            if fixture.id == "fixture-norco-5-325" { return brand.contains("norco") }
+            if fixture.id == "fixture-tylenol-500" { return brand.contains("tylenol") }
+            if fixture.id == "fixture-discharge-sheet" { return item.sourceType == .discharge }
+            if fixture.id == "fixture-advil-nsaid" { return brand.contains("advil") }
+            if fixture.id == "fixture-aspirin-lipitor" { return brand.contains("aspirin") || brand.contains("lipitor") }
+            return brand.contains(lowerTitle)
+        }
     }
 }
 

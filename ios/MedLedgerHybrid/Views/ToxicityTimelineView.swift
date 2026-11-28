@@ -1,10 +1,10 @@
 import Charts
 import SwiftUI
 
-/// F-2 Frontier iOS View: Native Swift Charts 24-Hour Cumulative Toxicity Exposure Timeline
-/// Plots hour-by-hour (`00:00 -> 24:00`) cumulative Acetaminophen (or Ibuprofen) exposure
-/// against a dashed red FDA ceiling `RuleMark`, pinpointing exact breach hour (`18:00`) with
-/// 1-tap caregiver "Hold Home Tylenol" live resolution simulation!
+/// F-2 Frontier iOS View: Serene "Dose" 24-Hour Cumulative Exposure Timeline
+/// Plots hour-by-hour (`00:00 -> 24:00`) cumulative Acetaminophen or Ibuprofen load
+/// against a dashed crimson FDA ceiling rule, pinpointing the exact breach hour (`18:00`)
+/// with a 1-tap "Hold Home Tylenol" live resolution simulation.
 public struct ToxicityTimelineView: View {
     @Bindable var viewModel: LedgerViewModel
     @State private var selectedIngredient: String = "acetaminophen"
@@ -53,16 +53,19 @@ public struct ToxicityTimelineView: View {
 
     public var body: some View {
         let isBreached = peakMg > ceilingMg
-        let lineTint: Color = isBreached ? MedTheme.criticalCoral : MedTheme.verifiedEmerald
+        let lineTint: Color = isBreached ? MedTheme.crimson : MedTheme.pharmacyGreen
 
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("24-HOUR CUMULATIVE EXPOSURE TIMELINE")
-                        .font(.system(.caption2, design: .monospaced).bold())
-                        .foregroundStyle(isBreached ? MedTheme.criticalCoral : MedTheme.deepTeal)
-                    Text("\(activeIngredient.capitalized) Pharmacokinetic Load (00:00 → 24:00)")
-                        .font(.subheadline.bold())
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("24-hour \(activeIngredient) exposure")
+                        .font(.headline)
+                        .foregroundStyle(MedTheme.ink)
+                    Text(isBreached
+                         ? "Crosses the safe limit at \(firstBreachPoint?.label ?? "18:00")"
+                         : "Stays safely below the daily ceiling")
+                        .font(.caption)
+                        .foregroundStyle(isBreached ? MedTheme.crimson : MedTheme.secondaryInk)
                 }
                 Spacer()
                 if viewModel.cumulativeAcetaminophenMg > 0 && viewModel.cumulativeIbuprofenMg > 0 {
@@ -71,7 +74,7 @@ public struct ToxicityTimelineView: View {
                         Text("NSAID").tag("ibuprofen")
                     }
                     .pickerStyle(.segmented)
-                    .frame(width: 122)
+                    .frame(width: 124)
                 }
             }
 
@@ -84,7 +87,7 @@ public struct ToxicityTimelineView: View {
                     .interpolationMethod(.stepEnd)
                     .foregroundStyle(
                         LinearGradient(
-                            colors: [lineTint.opacity(0.32), lineTint.opacity(0.03)],
+                            colors: [lineTint.opacity(0.24), lineTint.opacity(0.02)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -99,38 +102,34 @@ public struct ToxicityTimelineView: View {
                     .foregroundStyle(lineTint)
                 }
 
-                // Dashed Red FDA Adult Max Ceiling RuleMark
-                RuleMark(y: .value("FDA Ceiling", ceilingMg))
-                    .foregroundStyle(MedTheme.criticalCoral)
-                    .lineStyle(StrokeStyle(lineWidth: 1.8, dash: [6, 4]))
+                // Dashed Crimson FDA Adult Max Ceiling RuleMark
+                RuleMark(y: .value("FDA Limit", ceilingMg))
+                    .foregroundStyle(MedTheme.crimson.opacity(0.85))
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
                     .annotation(position: .top, alignment: .trailing) {
-                        Text("FDA Ceiling \(Int(ceilingMg).formatted()) mg")
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundStyle(MedTheme.criticalCoral)
-                            .padding(.horizontal, 6)
+                        Text("\(Int(ceilingMg).formatted()) mg limit")
+                            .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                            .foregroundStyle(MedTheme.crimson)
+                            .padding(.horizontal, 7)
                             .padding(.vertical, 2)
-                            .background(MedTheme.criticalCoral.opacity(0.12), in: Capsule())
+                            .background(MedTheme.softCrimson, in: Capsule())
                     }
 
-                // Exact Breach Hour PointMark Callout (e.g., 18:00 — 5,300 mg)
+                // Breach Hour Callout
                 if let breach = firstBreachPoint {
                     PointMark(
                         x: .value("Breach Hour", breach.hour),
                         y: .value("Breach mg", breach.cumulativeMg)
                     )
-                    .symbolSize(90)
-                    .foregroundStyle(MedTheme.criticalCoral)
+                    .symbolSize(85)
+                    .foregroundStyle(MedTheme.crimson)
                     .annotation(position: .top, alignment: .center) {
-                        VStack(spacing: 1) {
-                            Text("BREACH @ \(breach.label)")
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            Text("\(Int(breach.cumulativeMg).formatted()) mg (+\(Int(breach.cumulativeMg - ceilingMg).formatted()))")
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 4)
-                        .background(MedTheme.criticalCoral, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        Text("\(breach.label) · \(Int(breach.cumulativeMg).formatted()) mg")
+                            .font(.system(.caption2, design: .monospaced).bold())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(MedTheme.crimson, in: Capsule())
                     }
                 }
             }
@@ -138,71 +137,69 @@ public struct ToxicityTimelineView: View {
             .chartYScale(domain: 0...max(ceilingMg * 1.25, peakMg * 1.18))
             .chartXAxis {
                 AxisMarks(values: [0, 6, 12, 18, 24]) { value in
-                    AxisGridLine()
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     AxisValueLabel {
                         if let h = value.as(Int.self) {
                             Text(String(format: "%02d:00", h))
                                 .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(MedTheme.secondaryInk)
                         }
                     }
                 }
             }
             .chartYAxis {
                 AxisMarks(position: .leading) { value in
-                    AxisGridLine()
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     AxisValueLabel {
                         if let mg = value.as(Double.self) {
                             Text("\(Int(mg))")
                                 .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(MedTheme.secondaryInk)
                         }
                     }
                 }
             }
-            .frame(height: 196)
+            .frame(height: 186)
             .animation(.spring(response: 0.45, dampingFraction: 0.8), value: peakMg)
 
-            // 1-Tap Caregiver Resolution Simulation ("Hold Home Tylenol")
+            // 1-Tap Caregiver Resolution Action
             if let candidate = homeBottleCandidate {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(candidate.held ? "Resolution Active: \(candidate.brandName) Held" : "Interactive Resolution Simulation")
-                            .font(.caption.bold())
-                            .foregroundStyle(candidate.held ? MedTheme.verifiedEmerald : .primary)
-                        Text(candidate.held
-                             ? "Peak 24h exposure safely reduced to \(Int(peakMg).formatted()) mg (below \(Int(ceilingMg).formatted()) mg ceiling)."
-                             : "Tap to simulate pausing \(candidate.brandName) before the \(firstBreachPoint?.label ?? "18:00") breach dose.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
+                HStack(spacing: 12) {
+                    Text(candidate.held
+                         ? "\(candidate.brandName) paused · Peak \(Int(peakMg).formatted()) mg"
+                         : "Pause \(candidate.brandName) to stay under \(Int(ceilingMg).formatted()) mg")
+                        .font(.caption)
+                        .foregroundStyle(candidate.held ? MedTheme.pharmacyGreen : MedTheme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button {
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
                             viewModel.toggleItemHeld(id: candidate.id)
                         }
                     } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: candidate.held ? "arrow.uturn.backward.circle.fill" : "pause.circle.fill")
-                            Text(candidate.held ? "Resume" : (activeIngredient == "acetaminophen" ? "Hold Home Tylenol" : "Hold Home NSAID"))
-                                .font(.caption2.bold())
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .foregroundStyle(.white)
-                        .background(candidate.held ? MedTheme.deepTeal : MedTheme.criticalCoral, in: Capsule())
+                        Text(candidate.held ? "Resume" : (activeIngredient == "acetaminophen" ? "Hold Tylenol" : "Hold NSAID"))
+                            .font(.caption.bold())
+                            .padding(.horizontal, 14)
+                            .frame(height: 36)
+                            .foregroundStyle(.white)
+                            .background(candidate.held ? MedTheme.pharmacyGreen : MedTheme.crimson, in: Capsule())
                     }
+                    .frame(minHeight: 44)
                 }
-                .padding(10)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
                 .background(
-                    (candidate.held ? MedTheme.verifiedEmerald : MedTheme.criticalCoral).opacity(0.08),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    candidate.held ? MedTheme.softMint : MedTheme.softCrimson.opacity(0.75),
+                    in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous)
                 )
             }
         }
-        .padding(16)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(MedTheme.spaceMD)
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(isBreached ? MedTheme.criticalCoral.opacity(0.45) : MedTheme.borderSubtle, lineWidth: 1.2)
+            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
+                .strokeBorder(isBreached ? MedTheme.crimson.opacity(0.35) : MedTheme.borderSubtle, lineWidth: 1)
         )
+        .shadow(color: MedTheme.cardShadow, radius: 12, y: 4)
     }
 }

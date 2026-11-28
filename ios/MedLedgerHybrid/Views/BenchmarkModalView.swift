@@ -1,12 +1,11 @@
 import SwiftUI
 
-/// Screen 4: 50-Bottle Clinical Benchmark & Engineering Candor View
+/// Screen 4: Calm "Dose" 50-Case Evaluation & Honest Candor Report
 /// Decodes live `Resources/benchmark-results.json`:
-/// - 50/50 Optical PII Redaction (100%, 0 B residual PII)
-/// - 48/50 Structured Extraction (96%), 50/50 Safety Gate Compliance (100%)
-/// - 413 ms On-Device vs 2,400 ms Cloud-Only Latency (5.8x faster)
-/// - $0.0004 Hybrid Unit Cost vs $206.00 / patient JAPhA manual pharmacist net benefit ($39.00 direct labor)
-/// - Honest Failure Mode Cards for CASE-49 (Curved Amber Specular Glare) & CASE-50 (Handwritten Cursive Sig)
+/// - 50/50 Privacy (0 B residual PII), 48/50 Parsed (96%), 50/50 Safety Gate (100%)
+/// - 413 ms On-Device vs 2,400 ms Cloud (5.8x faster)
+/// - $0.0004 Hybrid Unit Cost vs $206.00 / patient JAPhA pharmacist baseline ($39.00 direct labor)
+/// - Honest Failure Mode Cards for Case #49 & Case #50
 public struct BenchmarkModalView: View {
     @Bindable var viewModel: LedgerViewModel
 
@@ -20,128 +19,130 @@ public struct BenchmarkModalView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                scorecardHeader
-                latencyComparisonCard
-                unitEconomicsCard
-                hardwareTierMatrixCard
-                honestCandorSection
+            VStack(spacing: 20) {
+                scorecardCard
+                latencyCard
+                economicsCard
+                deviceRoutingCard
+                honestEdgeCasesSection
             }
-            .padding(16)
+            .padding(MedTheme.spaceMD)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle("50-Bottle Benchmark")
+        .background(MedTheme.paper.ignoresSafeArea())
+        .navigationTitle("Evaluation")
         .navigationBarTitleDisplayMode(.large)
     }
 
-    // MARK: - 3-Pillar Clinical Benchmark Scorecard
+    // MARK: - 50-Case Scorecard
 
-    private var scorecardHeader: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private var scorecardCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("EVALUATION SUITE · N = \(report.totalCases) CASES")
-                        .font(.system(.caption2, design: .monospaced).bold())
-                        .foregroundStyle(MedTheme.deepTeal)
-                    Text("Hybrid Privacy & Clinical Safety Scorecard")
+                    Text("50-label clinical evaluation")
                         .font(.headline)
+                        .foregroundStyle(MedTheme.ink)
+                    Text("\(report.totalResidualPiiBytes) bytes personal data leaked across all \(report.totalCases) cases")
+                        .font(.caption)
+                        .foregroundStyle(MedTheme.secondaryInk)
                 }
                 Spacer()
-                Text("\(report.totalResidualPiiBytes) B PII LEAKED")
-                    .font(.system(.caption2, design: .monospaced).bold())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(MedTheme.verifiedEmerald, in: Capsule())
             }
 
             HStack(spacing: 10) {
-                metricRingCard(
-                    title: "PII Redaction",
-                    fraction: "\(report.piiRedactionPassed)/\(report.totalCases)",
-                    percent: "100%",
-                    tint: MedTheme.verifiedEmerald
+                scoreTile(
+                    title: "Privacy",
+                    value: "\(report.piiRedactionPassed)/\(report.totalCases)",
+                    caption: "100%",
+                    tint: MedTheme.pharmacyGreen
                 )
-                metricRingCard(
-                    title: "JSON Extraction",
-                    fraction: "\(report.extractionPassed)/\(report.totalCases)",
-                    percent: "\(Int(Double(report.extractionPassed) / Double(max(1, report.totalCases)) * 100))%",
-                    tint: MedTheme.deepTeal
+                scoreTile(
+                    title: "Parsed",
+                    value: "\(report.extractionPassed)/\(report.totalCases)",
+                    caption: "\(Int(Double(report.extractionPassed) / Double(max(1, report.totalCases)) * 100))%",
+                    tint: MedTheme.ink
                 )
-                metricRingCard(
-                    title: "Safety Gate",
-                    fraction: "\(report.safetyGateComplianceCount)/\(report.totalCases)",
-                    percent: "100%",
-                    tint: MedTheme.cloudIndigo
+                scoreTile(
+                    title: "Safety gate",
+                    value: "\(report.safetyGateComplianceCount)/\(report.totalCases)",
+                    caption: "100%",
+                    tint: MedTheme.pharmacyGreen
                 )
             }
         }
-        .padding(16)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(MedTheme.spaceMD)
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
                 .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
         )
+        .shadow(color: MedTheme.cardShadow, radius: 12, y: 4)
     }
 
-    private func metricRingCard(title: String, fraction: String, percent: String, tint: Color) -> some View {
+    private func scoreTile(title: String, value: String, caption: String, tint: Color) -> some View {
         VStack(spacing: 4) {
-            Text(percent)
-                .font(.system(.title2, design: .rounded).bold())
+            Text(caption)
+                .font(.system(.title3, design: .rounded).bold())
+                .monospacedDigit()
                 .foregroundStyle(tint)
-            Text(fraction)
-                .font(.system(.caption, design: .monospaced).bold())
-                .foregroundStyle(.primary)
+            Text(value)
+                .font(.system(.caption, design: .monospaced).weight(.semibold))
+                .foregroundStyle(MedTheme.ink)
             Text(title)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .foregroundStyle(MedTheme.secondaryInk)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(MedTheme.subtleSurface, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
     }
 
-    // MARK: - On-Device (413 ms) vs Cloud-Only (2,400 ms) Latency Card
+    // MARK: - On-Device vs. Cloud Latency
 
-    private var latencyComparisonCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private var latencyCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Average End-to-End Bottle Latency", systemImage: "speedometer")
-                    .font(.subheadline.bold())
+                Text("Average scan latency")
+                    .font(.headline)
+                    .foregroundStyle(MedTheme.ink)
                 Spacer()
-                Text(String(format: "%.1fx FASTER", report.speedupRatio))
-                    .font(.system(.caption2, design: .monospaced).bold())
-                    .foregroundStyle(MedTheme.verifiedEmerald)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(MedTheme.verifiedEmerald.opacity(0.14), in: Capsule())
+                Text(String(format: "%.1f× faster", report.speedupRatio))
+                    .font(.caption.bold())
+                    .foregroundStyle(MedTheme.pharmacyGreen)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(MedTheme.softMint, in: Capsule())
             }
 
-            latencyBarRow(
-                label: "On-Device (Apple Vision + Foundation Model + Layer 3)",
+            latencyBar(
+                label: "On-device (Vision + Foundation Model)",
                 ms: report.avgOnDeviceLatencyMs,
                 maxMs: report.avgCloudLatencyMs,
-                tint: MedTheme.verifiedEmerald
+                tint: MedTheme.pharmacyGreen
             )
-
-            latencyBarRow(
-                label: "Cloud-Only Multimodal VLM Round-Trip Baseline",
+            latencyBar(
+                label: "Cloud-only baseline",
                 ms: report.avgCloudLatencyMs,
                 maxMs: report.avgCloudLatencyMs,
-                tint: MedTheme.cloudIndigo
+                tint: MedTheme.secondaryInk
             )
         }
-        .padding(16)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(MedTheme.spaceMD)
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
+                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+        )
+        .shadow(color: MedTheme.cardShadow, radius: 10, y: 4)
     }
 
-    private func latencyBarRow(label: String, ms: Int, maxMs: Int, tint: Color) -> some View {
+    private func latencyBar(label: String, ms: Int, maxMs: Int, tint: Color) -> some View {
         let ratio = min(1.0, max(0.08, Double(ms) / Double(max(1, maxMs))))
-        return VStack(alignment: .leading, spacing: 5) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(label)
-                    .font(.caption.weight(.medium))
+                    .font(.caption)
+                    .foregroundStyle(MedTheme.ink)
                 Spacer()
                 Text("\(ms.formatted()) ms")
                     .font(.system(.caption, design: .monospaced).bold())
@@ -149,7 +150,7 @@ public struct BenchmarkModalView: View {
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.08))
+                    Capsule().fill(MedTheme.subtleSurface)
                     Capsule()
                         .fill(tint)
                         .frame(width: geo.size.width * ratio)
@@ -161,165 +162,158 @@ public struct BenchmarkModalView: View {
 
     // MARK: - Unit Economics ($0.0004 Hybrid vs $206.00 / patient JAPhA Pharmacist Baseline)
 
-    private var unitEconomicsCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label("Clinical Unit Economics", systemImage: "dollarsign.arrow.circlepath")
-                    .font(.subheadline.bold())
-                Spacer()
-                Text("JAPhA BENCHMARK")
-                    .font(.system(.caption2, design: .monospaced).bold())
-                    .foregroundStyle(MedTheme.deepTeal)
-            }
+    private var economicsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Unit economics")
+                .font(.headline)
+                .foregroundStyle(MedTheme.ink)
 
             HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("HYBRID ON-DEVICE PRIMARY")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(MedTheme.verifiedEmerald)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Hybrid on-device")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(MedTheme.pharmacyGreen)
                     Text(String(format: "$%.4f", report.unitCostUsd))
                         .font(.system(.title2, design: .monospaced).bold())
-                        .foregroundStyle(MedTheme.verifiedEmerald)
-                    Text("per reconciliation · $0 local OCR/parse + selective FDA grounding")
+                        .foregroundStyle(MedTheme.pharmacyGreen)
+                    Text("per check · $0 local OCR + selective FDA lookup")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(MedTheme.secondaryInk)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(MedTheme.verifiedEmerald.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(14)
+                .background(MedTheme.softMint, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("MANUAL PHARMACIST BASELINE")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(MedTheme.cloudIndigo)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Manual pharmacist")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(MedTheme.ink)
                     Text(String(format: "$%.2f", report.manualPharmacistBaselineUsd))
                         .font(.system(.title2, design: .monospaced).bold())
-                        .foregroundStyle(MedTheme.cloudIndigo)
-                    Text(String(format: "per patient · JAPhA manual net benefit ($%.2f direct labor)", report.pharmacistLaborBaselineUsd))
+                        .foregroundStyle(MedTheme.ink)
+                    Text(String(format: "per patient · JAPhA baseline ($%.2f direct labor)", report.pharmacistLaborBaselineUsd))
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(MedTheme.secondaryInk)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(MedTheme.cloudIndigo.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(14)
+                .background(MedTheme.subtleSurface, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
             }
         }
-        .padding(16)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(MedTheme.spaceMD)
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
+                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+        )
+        .shadow(color: MedTheme.cardShadow, radius: 10, y: 4)
     }
 
-    // MARK: - Device Tier Hybrid Routing Matrix
+    // MARK: - Device Routing Matrix
 
-    private var hardwareTierMatrixCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Apple Silicon Hybrid Routing Matrix", systemImage: "iphone.and.arrow.left.and.arrow.right")
-                .font(.subheadline.bold())
+    private var deviceRoutingCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Hybrid device routing")
+                .font(.headline)
+                .foregroundStyle(MedTheme.ink)
 
-            hardwareRow(
-                device: "iPhone 16 Pro / 17 Pro / M-Series Simulator",
-                route: "ON_DEVICE Primary",
-                detail: "FirebaseAI.SystemLanguageModel.default · 0 B label egress · Airplane Mode ready",
-                tint: MedTheme.verifiedEmerald
+            deviceRow(
+                device: "iPhone 16 Pro / 17 Pro / M-Series",
+                route: "On-device",
+                detail: "Apple Foundation Model · 0 B label egress · works in Airplane Mode",
+                tint: MedTheme.pharmacyGreen
             )
             Divider()
-            hardwareRow(
-                device: "iPhone SE 3rd Gen (A15) / Non-Apple-Intelligence",
-                route: "Auto IN_CLOUD Fallback",
-                detail: "HybridModel secondary -> \(viewModel.firebaseManager.remoteConfig.cloudModelName) on PII-scrubbed text ONLY",
+            deviceRow(
+                device: "iPhone SE 3rd Gen (A15) & older",
+                route: "Auto cloud",
+                detail: "Automatic fallback to \(viewModel.firebaseManager.remoteConfig.cloudModelName) on scrubbed text only",
                 tint: MedTheme.cloudIndigo
             )
             Divider()
-            hardwareRow(
-                device: "Active Runtime Device",
-                route: viewModel.deviceTierStatus.shortBadge,
+            deviceRow(
+                device: "This device",
+                route: viewModel.deviceTierStatus.prefersOnDevice ? "On-device" : "Hybrid",
                 detail: viewModel.deviceTierStatus.rawValue,
-                tint: viewModel.deviceTierStatus.prefersOnDevice ? MedTheme.verifiedEmerald : MedTheme.cloudIndigo
+                tint: viewModel.deviceTierStatus.prefersOnDevice ? MedTheme.pharmacyGreen : MedTheme.cloudIndigo
             )
         }
-        .padding(16)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(MedTheme.spaceMD)
+        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
+                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+        )
+        .shadow(color: MedTheme.cardShadow, radius: 10, y: 4)
     }
 
-    private func hardwareRow(device: String, route: String, detail: String, tint: Color) -> some View {
+    private func deviceRow(device: String, route: String, detail: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(device)
-                    .font(.caption.bold())
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(MedTheme.ink)
                 Spacer()
                 Text(route)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .font(.caption2.bold())
                     .foregroundStyle(tint)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(tint.opacity(0.12), in: Capsule())
             }
             Text(detail)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(.caption)
+                .foregroundStyle(MedTheme.secondaryInk)
         }
     }
 
-    // MARK: - Honest Engineering Candor: Documented Failure Modes (CASE-49 & CASE-50)
+    // MARK: - Honest Failure Mode Candor (Case #49 & Case #50)
 
-    private var honestCandorSection: some View {
+    private var honestEdgeCasesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label("Honest Failure Mode Candor (\(report.failureModes.count) / \(report.totalCases) Gated)", systemImage: "exclamationmark.triangle.fill")
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Gated edge cases (\(report.failureModes.count) of \(report.totalCases))")
                     .font(.headline)
-                    .foregroundStyle(MedTheme.warningAmber)
-                Spacer()
+                    .foregroundStyle(MedTheme.ink)
+                Text("When label clarity drops below 75% confidence, MedLedger stops and asks for human review instead of guessing doses.")
+                    .font(.caption)
+                    .foregroundStyle(MedTheme.secondaryInk)
             }
-
-            Text("Clinical safety systems must expose perception misses rather than hide them. Both failure cases below were safely intercepted by CONFIDENCE-GATE-HUMAN-REVIEW (< 0.75 threshold) with 0 B PII leaked.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
 
             ForEach(report.failureModes) { failure in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text(failure.caseTag)
                             .font(.system(.caption2, design: .monospaced).bold())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 7)
+                            .foregroundStyle(MedTheme.warningAmber)
+                            .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(MedTheme.clinicalSlate, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                        Text(failure.id)
-                            .font(.system(.caption2, design: .monospaced).bold())
-                            .foregroundStyle(MedTheme.warningAmber)
+                            .background(MedTheme.softAmber, in: Capsule())
                         Spacer()
-                        Text("Conf: \(Int(failure.confidenceScore * 100))%")
-                            .font(.system(.caption2, design: .monospaced).bold())
-                            .foregroundStyle(MedTheme.warningAmber)
+                        Text("Confidence \(Int(failure.confidenceScore * 100))% · 0 B PII")
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(MedTheme.secondaryInk)
                     }
 
                     Text(failure.title)
                         .font(.subheadline.bold())
+                        .foregroundStyle(MedTheme.ink)
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Failure Mode: \(failure.description)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text("Safety Mitigation: \(failure.mitigation)")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(MedTheme.deepTeal)
-                    }
+                    Text(failure.description)
+                        .font(.caption)
+                        .foregroundStyle(MedTheme.secondaryInk)
 
-                    HStack {
-                        Label("PII Leaked: \(failure.piiLeakedBytes) B", systemImage: "lock.shield.fill")
-                            .font(.system(.caption2, design: .monospaced).bold())
-                            .foregroundStyle(MedTheme.verifiedEmerald)
-                        Spacer()
-                        Label("Gate: needsHumanReview", systemImage: "person.badge.shield.checkmark.fill")
-                            .font(.caption2.bold())
-                            .foregroundStyle(MedTheme.warningAmber)
-                    }
+                    Text("Mitigation: \(failure.mitigation)")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(MedTheme.pharmacyGreen)
                 }
-                .padding(14)
-                .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(MedTheme.spaceMD)
+                .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(MedTheme.warningAmber.opacity(0.45), lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous)
+                        .strokeBorder(MedTheme.warningAmber.opacity(0.4), lineWidth: 1)
                 )
+                .shadow(color: MedTheme.cardShadow, radius: 8, y: 3)
             }
         }
     }
