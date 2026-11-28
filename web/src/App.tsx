@@ -478,7 +478,7 @@ export function App(): React.ReactElement {
     stopCaregiverAudio();
 
     try {
-      ledgerStore.clearLocalLedger();
+      await ledgerStore.clearLedgerAll();
       setItems([]);
       setAlerts([]);
       setGlareMerged(false);
@@ -568,7 +568,7 @@ export function App(): React.ReactElement {
     stopCaregiverAudio();
 
     try {
-      ledgerStore.clearLocalLedger();
+      await ledgerStore.clearLedgerAll();
       setItems([]);
       setAlerts([]);
 
@@ -633,7 +633,7 @@ export function App(): React.ReactElement {
     stopCaregiverAudio();
 
     try {
-      ledgerStore.clearLocalLedger();
+      await ledgerStore.clearLedgerAll();
       const case49 = CANDID_EDGE_FIXTURES[0];
       const case50 = CANDID_EDGE_FIXTURES[1];
       setSelectedFixture(case49);
@@ -736,7 +736,7 @@ export function App(): React.ReactElement {
 
   const handleClearLedger = () => {
     stopCaregiverAudio();
-    ledgerStore.clearLocalLedger();
+    void ledgerStore.clearLedgerAll();
     setItems([]);
     setAlerts([]);
     setGlareMerged(false);

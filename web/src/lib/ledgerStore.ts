@@ -20,6 +20,7 @@ import {
   disableNetwork,
   doc,
   enableNetwork,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
@@ -304,7 +305,17 @@ export class MedLedgerStore {
     const unsubItems = onSnapshot(
       query(itemsCol, orderBy('createdAt', 'desc')),
       (snapshot) => {
-        const remoteItems = snapshot.docs.map((d) => d.data() as MedicationItem);
+        const rawRemoteItems = snapshot.docs.map((d) => d.data() as MedicationItem);
+        // Deduplicate by (sourceType + canonical brandName + fixtureId) keeping newest entry
+        const seenKeys = new Set<string>();
+        const remoteItems: MedicationItem[] = [];
+        for (const item of rawRemoteItems) {
+          const dedupKey = `${item.sourceType}::${item.brandName.toLowerCase()}::${item.fixtureId ?? item.id}`;
+          if (!seenKeys.has(dedupKey)) {
+            seenKeys.add(dedupKey);
+            remoteItems.push(item);
+          }
+        }
         const remoteIosItem = remoteItems.find((item) => item.platform === 'iOS');
         if (remoteIosItem) {
           this.syncRoom = {
@@ -743,6 +754,49 @@ export class MedLedgerStore {
     this.saveItemsLocally([]);
     this.saveAlertsLocally([]);
     this.savePendingQueue([]);
+  }
+
+  /**
+   * Clears both local storage and stale Firestore items/alerts in the active Sync Room
+   * and user ledger so switching scenarios (e.g., Run Demo vs. Load All 5) starts cleanly.
+   */
+  public async clearLedgerAll(): Promise<void> {
+    this.clearLocalLedger();
+
+    const { db, configured } = getFirebaseServices();
+    const isOffline =
+      this.airplaneMode || (typeof navigator !== 'undefined' && navigator.onLine === false);
+    if (isOffline || !configured || !db || !this.uid) {
+      return;
+    }
+
+    try {
+      const collectionsToClear = [
+        collection(db, 'users', this.uid, 'ledgers', this.ledgerId, 'items'),
+        collection(db, 'users', this.uid, 'ledgers', this.ledgerId, 'alerts'),
+      ];
+      if (SYNC_ROOM_CODE_REGEX.test(this.syncRoom.roomCode)) {
+        collectionsToClear.push(
+          collection(db, 'syncRooms', this.syncRoom.roomCode, 'items'),
+          collection(db, 'syncRooms', this.syncRoom.roomCode, 'alerts'),
+        );
+      }
+
+      const batch = writeBatch(db);
+      let deleteCount = 0;
+      for (const colRef of collectionsToClear) {
+        const snap = await getDocs(colRef);
+        for (const docSnap of snap.docs) {
+          batch.delete(docSnap.ref);
+          deleteCount += 1;
+        }
+      }
+      if (deleteCount > 0) {
+        await batch.commit();
+      }
+    } catch {
+      // Non-fatal offline/transient clear error
+    }
   }
 
   public clearAuditLogs(): void {

@@ -426,12 +426,22 @@ export function resolveProductIngredients(
   };
 }
 
-function generateDeterministicItemId(seed: string, index: number): string {
+function generateDeterministicItemId(
+  seed: string,
+  index: number,
+  fixtureId?: string,
+  sourceType?: SourceType,
+): string {
   const slug = seed
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 28);
+  if (fixtureId) {
+    const cleanFixture = fixtureId.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32);
+    const cleanSource = (sourceType ?? 'bottle').toLowerCase();
+    return `med-${cleanFixture}-${cleanSource}-${index}`;
+  }
   return `med-${slug || 'item'}-${index}-${Date.now().toString(36)}`;
 }
 
@@ -608,7 +618,12 @@ export function parseSanitizedLabelDeterministic(
     }
 
     return {
-      id: generateDeterministicItemId(resolved.canonicalBrandName, idx),
+      id: generateDeterministicItemId(
+        resolved.canonicalBrandName,
+        idx,
+        options?.fixtureId,
+        sourceType,
+      ),
       brandName: resolved.canonicalBrandName,
       genericIngredients: resolved.ingredients,
       sigRaw: sigRaw || 'Directions not detected',
