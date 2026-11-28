@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { AlertOctagon, CheckCircle2, FileText, Network, Pill } from 'lucide-react';
 import { getIngredientDailyTotals } from '@/lib/rxnormVerifier';
 import type {
   MedicationItem,
@@ -44,7 +43,6 @@ export const ConflictGraph: React.FC<ConflictGraphProps> = ({
     [items, remoteConfig.acetaminophenCeilingMg, remoteConfig.ibuprofenCeilingMg],
   );
 
-  // Build unique central ingredient hubs across all loaded items
   const hubs = useMemo(() => {
     const map = new Map<
       string,
@@ -131,51 +129,42 @@ export const ConflictGraph: React.FC<ConflictGraphProps> = ({
   const inspectedHub = hubs.find((h) => h.ingredient === focusedIngredient) ?? hubs[0] ?? null;
 
   return (
-    <div className="rounded-lg border border-[#DDE4EC] bg-white p-3.5">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Network className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
-          <div>
-            <h3 className="text-xs font-bold tracking-tight text-[#0F172A]">
-              Polypharmacy Conflict Network (Discharge ↔ Active Ingredients ↔ Home Bottles)
-            </h3>
-            <p className="text-[10px] text-[#64748B]">
-              Click any central generic ingredient hub to filter and highlight conflicting labels below.
-            </p>
-          </div>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h3 className="font-display text-base font-bold text-[var(--color-ink)]">
+            Shared ingredient map
+          </h3>
+          <p className="text-xs text-[var(--color-ink-muted)]">
+            Select any ingredient in the middle to highlight overlapping bottles below.
+          </p>
         </div>
         {selectedIngredient && (
           <button
             type="button"
             onClick={() => onSelectIngredientHub(null)}
-            className="cursor-pointer rounded border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 tabular-mono text-[10px] font-semibold text-[#334155] hover:bg-slate-100"
+            className="cursor-pointer rounded-full bg-[var(--color-surface-tint)] px-3 py-1 text-xs font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-accent-soft)]"
           >
-            Clear Focus ({selectedIngredient})
+            Show all
           </button>
         )}
       </div>
 
-      {/* Column Legend Strip */}
-      <div className="mb-2 grid grid-cols-3 text-center tabular-mono text-[9px] font-bold tracking-wider text-[#64748B] uppercase">
-        <div className="inline-flex items-center justify-center gap-1 text-[#1D4ED8]">
-          <FileText className="h-3 w-3" aria-hidden="true" />
-          Hospital Discharge ({dischargeItems.length})
-        </div>
-        <div className="text-[#0F172A]">Shared Active Ingredients ({hubs.length})</div>
-        <div className="inline-flex items-center justify-center gap-1 text-[#334155]">
-          <Pill className="h-3 w-3" aria-hidden="true" />
-          Home Pill Bottles ({bottleItems.length})
-        </div>
+      {/* Sentence-Case Column Titles */}
+      <div className="grid grid-cols-3 text-center text-xs font-medium text-[var(--color-ink-muted)]">
+        <div>Hospital discharge ({dischargeItems.length})</div>
+        <div>Shared ingredients ({hubs.length})</div>
+        <div>Home bottles ({bottleItems.length})</div>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-[#EEF2F6] bg-[#F8FAFC]">
+      <div className="overflow-x-auto rounded-[14px] bg-[var(--color-paper)] p-2">
         <svg
           viewBox={`0 0 ${SVG_W} ${svgH}`}
           className="h-auto min-w-[540px] w-full select-none"
           role="img"
-          aria-label="Interactive bipartite polypharmacy conflict graph"
+          aria-label="Shared medication ingredients map"
         >
-          {/* Cubic Bezier Edges connecting Discharge & Home Bottles to Shared Ingredient Hubs */}
+          {/* Curved Bezier Connectors */}
           {items.map((item) => {
             const isDischarge = item.sourceType === 'DISCHARGE';
             const srcPos = isDischarge ? dischargePos.get(item.id) : bottlePos.get(item.id);
@@ -187,7 +176,7 @@ export const ConflictGraph: React.FC<ConflictGraphProps> = ({
               const hub = hubs.find((h) => h.ingredient === key);
               if (!target || !hub) return null;
 
-              const endX = isDischarge ? target.x - 58 : target.x + 58;
+              const endX = isDischarge ? target.x - 62 : target.x + 62;
               const midX = (srcPos.x + endX) / 2;
               const d = `M ${srcPos.x} ${srcPos.y} C ${midX} ${srcPos.y}, ${midX} ${target.y}, ${endX} ${target.y}`;
 
@@ -195,52 +184,49 @@ export const ConflictGraph: React.FC<ConflictGraphProps> = ({
               const dailyContribution = Math.round(ing.strengthMg * item.dosesPerDay);
 
               const strokeColor = item.held
-                ? '#94A3B8'
+                ? '#9CA7A2'
                 : hub.severity === 'CRITICAL'
-                  ? '#DC2626'
+                  ? '#C0292B'
                   : hub.severity === 'WARNING'
-                    ? '#D97706'
-                    : isDischarge
-                      ? '#2563EB'
-                      : '#059669';
+                    ? '#B45309'
+                    : '#0E7A5F';
 
               return (
-                <g key={`${item.id}-${key}`} opacity={isFocused ? (item.held ? 0.42 : 0.92) : 0.16}>
+                <g key={`${item.id}-${key}`} opacity={isFocused ? (item.held ? 0.42 : 0.9) : 0.16}>
                   <path
                     d={d}
                     fill="none"
                     stroke={strokeColor}
-                    strokeWidth={hub.severity === 'CRITICAL' && !item.held ? 2.4 : 1.7}
+                    strokeWidth={hub.severity === 'CRITICAL' && !item.held ? 2.2 : 1.6}
                     strokeDasharray={item.held ? '5 4' : undefined}
                   />
-                  {/* Edge Weight Label Pill */}
                   <rect
                     x={midX - 28}
                     y={(srcPos.y + target.y) / 2 - 8}
                     width="56"
-                    height="15"
-                    rx="4"
+                    height="16"
+                    rx="8"
                     fill="#FFFFFF"
                     stroke={strokeColor}
                     strokeWidth="0.9"
                   />
                   <text
                     x={midX}
-                    y={(srcPos.y + target.y) / 2 + 2.5}
+                    y={(srcPos.y + target.y) / 2 + 2.8}
                     textAnchor="middle"
-                    fill={item.held ? '#64748B' : strokeColor}
+                    fill={item.held ? '#52635D' : strokeColor}
                     fontSize="8.5"
-                    fontWeight="700"
-                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="500"
+                    fontFamily="DM Mono, monospace"
                   >
-                    {item.held ? 'HELD' : `${dailyContribution.toLocaleString()}mg`}
+                    {item.held ? 'Held' : `${dailyContribution.toLocaleString()} mg`}
                   </text>
                 </g>
               );
             });
           })}
 
-          {/* Left Column Nodes: Hospital Discharge Orders */}
+          {/* Left Column: Hospital Discharge */}
           {dischargeItems.map((item, idx) => {
             const y = rowY(idx, dischargeItems.length);
             const isHeld = Boolean(item.held);
@@ -251,98 +237,97 @@ export const ConflictGraph: React.FC<ConflictGraphProps> = ({
                   y={y - 22}
                   width={nodeW}
                   height={44}
-                  rx="7"
+                  rx="10"
                   fill="#FFFFFF"
-                  stroke={isHeld ? '#94A3B8' : '#2563EB'}
-                  strokeWidth="1.5"
+                  stroke={isHeld ? '#C5C9C5' : '#0E7A5F'}
+                  strokeWidth="1.4"
                   strokeDasharray={isHeld ? '4 3' : undefined}
                 />
                 <text
-                  x={leftX + 10}
-                  y={y - 4}
-                  fill="#0F172A"
-                  fontSize="10.5"
-                  fontWeight="700"
-                  fontFamily="IBM Plex Sans, sans-serif"
+                  x={leftX + 12}
+                  y={y - 3}
+                  fill="#15221E"
+                  fontSize="11"
+                  fontWeight="600"
+                  fontFamily="Instrument Sans, sans-serif"
                 >
                   {item.brandName.slice(0, 22)}
                 </text>
                 <text
-                  x={leftX + 10}
+                  x={leftX + 12}
                   y={y + 12}
-                  fill={isHeld ? '#B45309' : '#1D4ED8'}
-                  fontSize="8.5"
-                  fontWeight="600"
-                  fontFamily="JetBrains Mono, monospace"
+                  fill={isHeld ? '#B45309' : '#52635D'}
+                  fontSize="9"
+                  fontFamily="DM Mono, monospace"
                 >
-                  {isHeld ? 'HELD · EXCLUDED' : `DISCHARGE · ${item.dosesPerDay}×/day`}
+                  {isHeld ? 'On hold' : `${item.dosesPerDay} doses/day`}
                 </text>
               </g>
             );
           })}
 
-          {/* Center Column Hubs: Shared Active Ingredients */}
+          {/* Center Column: Shared Active Ingredients */}
           {hubs.map((hub, idx) => {
             const y = rowY(idx, hubs.length);
             const isSelected = selectedIngredient === hub.ingredient;
             const isCrit = hub.severity === 'CRITICAL';
             const isWarn = hub.severity === 'WARNING';
 
-            const fill = isCrit ? '#FEF2F2' : isWarn ? '#FFFBEB' : '#ECFDF5';
-            const stroke = isCrit ? '#B91C1C' : isWarn ? '#B45309' : '#047857';
+            const fill = isCrit ? '#FDF2F2' : isWarn ? '#FEF9EC' : '#E6F4EF';
+            const stroke = isCrit ? '#C0292B' : isWarn ? '#B45309' : '#0E7A5F';
+            const displayLabel =
+              hub.ingredient.charAt(0).toUpperCase() + hub.ingredient.slice(1, 16);
 
             return (
               <g
                 key={hub.ingredient}
-                onClick={() =>
-                  onSelectIngredientHub(isSelected ? null : hub.ingredient)
-                }
+                onClick={() => onSelectIngredientHub(isSelected ? null : hub.ingredient)}
                 onMouseEnter={() => setHoveredHub(hub.ingredient)}
                 onMouseLeave={() => setHoveredHub(null)}
                 className="cursor-pointer"
               >
                 {isCrit && (
                   <rect
-                    x={centerX - 64}
+                    x={centerX - 66}
                     y={y - 27}
-                    width="128"
+                    width="132"
                     height="54"
-                    rx="10"
+                    rx="14"
                     fill="none"
-                    stroke="#DC2626"
-                    strokeWidth="2"
+                    stroke="#C0292B"
+                    strokeWidth="1.8"
                     className="animate-danger-ring"
                   />
                 )}
                 <rect
-                  x={centerX - 58}
+                  x={centerX - 62}
                   y={y - 23}
-                  width="116"
+                  width="124"
                   height="46"
-                  rx="8"
+                  rx="12"
                   fill={fill}
                   stroke={stroke}
-                  strokeWidth={isSelected ? 2.6 : 1.7}
+                  strokeWidth={isSelected ? 2.4 : 1.5}
                 />
                 <text
                   x={centerX}
-                  y={y - 4}
+                  y={y - 3}
                   textAnchor="middle"
-                  fill="#0F172A"
-                  fontSize="10"
-                  fontWeight="700"
-                  fontFamily="IBM Plex Sans, sans-serif"
+                  fill="#15221E"
+                  fontSize="11"
+                  fontWeight="600"
+                  fontFamily="Instrument Sans, sans-serif"
                 >
-                  {hub.ingredient.toUpperCase().slice(0, 15)}
+                  {displayLabel}
                 </text>
                 <text
                   x={centerX}
                   y={y + 12}
                   textAnchor="middle"
                   fill={stroke}
-                  fontSize="8.5"
-                  fontWeight="700"
-                  fontFamily="JetBrains Mono, monospace"
+                  fontSize="9"
+                  fontWeight="500"
+                  fontFamily="DM Mono, monospace"
                 >
                   {hub.cumulativeDailyMg.toLocaleString()} / {hub.ceilingMg.toLocaleString()} mg
                 </text>
@@ -350,7 +335,7 @@ export const ConflictGraph: React.FC<ConflictGraphProps> = ({
             );
           })}
 
-          {/* Right Column Nodes: Home Pill Bottles */}
+          {/* Right Column: Home Bottles */}
           {bottleItems.map((item, idx) => {
             const y = rowY(idx, bottleItems.length);
             const isHeld = Boolean(item.held);
@@ -361,31 +346,30 @@ export const ConflictGraph: React.FC<ConflictGraphProps> = ({
                   y={y - 22}
                   width={nodeW}
                   height={44}
-                  rx="7"
+                  rx="10"
                   fill="#FFFFFF"
-                  stroke={isHeld ? '#94A3B8' : '#334155'}
-                  strokeWidth="1.5"
+                  stroke={isHeld ? '#C5C9C5' : '#15221E'}
+                  strokeWidth="1.4"
                   strokeDasharray={isHeld ? '4 3' : undefined}
                 />
                 <text
-                  x={rightX + 10}
-                  y={y - 4}
-                  fill="#0F172A"
-                  fontSize="10.5"
-                  fontWeight="700"
-                  fontFamily="IBM Plex Sans, sans-serif"
+                  x={rightX + 12}
+                  y={y - 3}
+                  fill="#15221E"
+                  fontSize="11"
+                  fontWeight="600"
+                  fontFamily="Instrument Sans, sans-serif"
                 >
                   {item.brandName.slice(0, 22)}
                 </text>
                 <text
-                  x={rightX + 10}
+                  x={rightX + 12}
                   y={y + 12}
-                  fill={isHeld ? '#B45309' : '#475569'}
-                  fontSize="8.5"
-                  fontWeight="600"
-                  fontFamily="JetBrains Mono, monospace"
+                  fill={isHeld ? '#B45309' : '#52635D'}
+                  fontSize="9"
+                  fontFamily="DM Mono, monospace"
                 >
-                  {isHeld ? 'HELD · EXCLUDED' : `HOME BOTTLE · ${item.dosesPerDay}×/day`}
+                  {isHeld ? 'On hold' : `${item.dosesPerDay} doses/day`}
                 </text>
               </g>
             );
@@ -393,23 +377,14 @@ export const ConflictGraph: React.FC<ConflictGraphProps> = ({
         </svg>
       </div>
 
-      {/* Selected Ingredient Hub Deterministic Math Footer */}
+      {/* Focused Hub Quiet Footnote */}
       {inspectedHub && (
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#DDE4EC] bg-[#F8FAFC] px-3 py-2 text-[11px]">
-          <div className="flex items-center gap-2">
-            {inspectedHub.severity === 'CRITICAL' ? (
-              <AlertOctagon className="h-3.5 w-3.5 shrink-0 text-[#B91C1C]" aria-hidden="true" />
-            ) : (
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#047857]" aria-hidden="true" />
-            )}
-            <span className="font-semibold text-[#0F172A]">
-              Hub Focus: <span className="capitalize">{inspectedHub.displayName}</span>
-            </span>
-          </div>
-          <span className="tabular-mono text-[10px] font-bold text-[#334155]">
-            {inspectedHub.cumulativeDailyMg.toLocaleString()} mg/day active across{' '}
-            {inspectedHub.itemIds.length} label{inspectedHub.itemIds.length === 1 ? '' : 's'} (Max{' '}
-            {inspectedHub.ceilingMg.toLocaleString()} mg/day)
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[var(--color-surface-tint)] px-3.5 py-2 text-xs text-[var(--color-ink)]">
+          <span className="font-medium capitalize">{inspectedHub.displayName}</span>
+          <span className="tabular-mono text-[var(--color-ink-muted)]">
+            {inspectedHub.cumulativeDailyMg.toLocaleString()} mg across {inspectedHub.itemIds.length}{' '}
+            {inspectedHub.itemIds.length === 1 ? 'label' : 'labels'} (limit{' '}
+            {inspectedHub.ceilingMg.toLocaleString()} mg)
           </span>
         </div>
       )}

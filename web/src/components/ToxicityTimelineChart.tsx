@@ -1,12 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Activity,
-  AlertOctagon,
-  CheckCircle2,
-  PauseCircle,
-  PlayCircle,
-  ShieldCheck,
-} from 'lucide-react';
+import { PauseCircle, PlayCircle } from 'lucide-react';
 import {
   buildPharmacokineticTimeline,
   DEFAULT_RXNORM_TABLE,
@@ -40,7 +33,6 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
   const [selectedIngredient, setSelectedIngredient] = useState<string>('');
   const [hoveredHour, setHoveredHour] = useState<number | null>(null);
 
-  // Build list of unique active ingredients present across all items (including held ones so user can un-hold!)
   const ingredientOptions = useMemo(() => {
     const map = new Map<
       string,
@@ -106,7 +98,6 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
     );
   }, [activeOption, items]);
 
-  // Unique medication bottles contributing to this ingredient (for 1-click Hold/Resume chips)
   const contributingItems = useMemo(() => {
     if (!activeOption) return [];
     return items
@@ -132,7 +123,6 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
   const xForHour = (hour: number) => PAD_L + (hour / 24) * PLOT_W;
   const yForMg = (mg: number) => PAD_T + PLOT_H - Math.min(1, mg / maxY) * PLOT_H;
 
-  // Build step-function SVG paths for cumulative exposure and discharge-only baseline
   const pts = timeline.points;
   const buildStepPath = (selector: (pt: (typeof pts)[number]) => number): string => {
     if (pts.length === 0) return '';
@@ -159,61 +149,42 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
   const inspectedPoint =
     hoveredHour !== null ? timeline.points[hoveredHour] : timeline.points[24];
 
-  const exactPct =
-    timeline.ceilingMg > 0
-      ? Math.round((timeline.peakDailyMg / timeline.ceilingMg) * 1000) / 10
-      : 0;
-  const excessMg = Math.round((timeline.peakDailyMg - timeline.ceilingMg) * 100) / 100;
-
   return (
-    <div
-      className={`rounded-lg border p-3.5 transition-colors ${
-        isBreach
-          ? 'border-rose-300 bg-[#FEF2F2]/75'
-          : 'border-emerald-200 bg-[#F8FAFC]'
-      }`}
-    >
+    <div className="space-y-3">
       {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {isBreach ? (
-            <AlertOctagon className="h-4 w-4 shrink-0 text-[#B91C1C]" aria-hidden="true" />
-          ) : (
-            <ShieldCheck className="h-4 w-4 shrink-0 text-[#047857]" aria-hidden="true" />
-          )}
-          <div>
-            <h3 className="text-xs font-bold tracking-tight text-[#0F172A]">
-              24-Hour Cumulative Exposure Curve — {activeOption.displayName}
-            </h3>
-            <p className="text-[10px] text-[#64748B]">
-              Deterministic pharmacokinetic dose stacking (00:00 → 24:00) vs. live Remote Config ceiling
-            </p>
-          </div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h3 className="font-display text-base font-bold text-[var(--color-ink)]">
+            24-hour {activeOption.displayName} exposure
+          </h3>
+          <p className="text-xs text-[var(--color-ink-muted)]">
+            Cumulative total across scheduled doses today
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 tabular-mono">
+        <div className="flex items-baseline gap-2 tabular-mono">
           <span
-            className={`text-sm font-bold ${isBreach ? 'text-[#B91C1C]' : 'text-[#047857]'}`}
-          >
-            {timeline.peakDailyMg.toLocaleString()} / {timeline.ceilingMg.toLocaleString()} mg/d
-          </span>
-          <span
-            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-              isBreach
-                ? 'bg-[#B91C1C] text-white'
-                : 'border border-emerald-200 bg-[#ECFDF5] text-[#047857]'
+            className={`text-base font-medium ${
+              isBreach ? 'text-[var(--color-danger)]' : 'text-[var(--color-accent-deep)]'
             }`}
           >
-            {isBreach
-              ? `+${excessMg.toLocaleString()} mg OVER (${exactPct}%)`
-              : `WITHIN CEILING (${exactPct}%)`}
+            {timeline.peakDailyMg.toLocaleString()} / {timeline.ceilingMg.toLocaleString()} mg
+          </span>
+          <span
+            className={`rounded-full px-2.5 py-0.5 font-sans text-xs font-medium ${
+              isBreach
+                ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)]'
+                : 'bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
+            }`}
+          >
+            {isBreach ? 'Over daily limit' : 'Within limit'}
           </span>
         </div>
       </div>
 
-      {/* Ingredient Switcher Pills (when multiple ingredients are active) */}
+      {/* Ingredient Switcher Pills (when multiple ingredients are loaded) */}
       {ingredientOptions.length > 1 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {ingredientOptions.slice(0, 5).map((opt) => {
             const selected = opt.ingredient === activeOption.ingredient;
             const optBreach = opt.activeDailyMg > opt.ceilingMg;
@@ -222,25 +193,26 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
                 key={opt.ingredient}
                 type="button"
                 onClick={() => setSelectedIngredient(opt.ingredient)}
-                className={`cursor-pointer rounded border px-2 py-0.5 tabular-mono text-[10px] font-semibold transition-colors ${
+                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                   selected
                     ? optBreach
-                      ? 'border-[#B91C1C] bg-[#B91C1C] text-white'
-                      : 'border-[#0F172A] bg-[#0F172A] text-white'
+                      ? 'bg-[var(--color-danger)] text-white'
+                      : 'bg-[var(--color-ink)] text-white'
                     : optBreach
-                      ? 'border-rose-300 bg-white text-[#B91C1C] hover:bg-rose-50'
-                      : 'border-[#DDE4EC] bg-white text-[#475569] hover:border-slate-300'
+                      ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)]'
+                      : 'bg-[var(--color-surface-tint)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
                 }`}
               >
-                {opt.ingredient}: {opt.activeDailyMg.toLocaleString()} mg
+                <span className="capitalize">{opt.ingredient}</span>{' '}
+                <span className="tabular-mono">{opt.activeDailyMg.toLocaleString()} mg</span>
               </button>
             );
           })}
         </div>
       )}
 
-      {/* Interactive SVG Pharmacokinetic Curve */}
-      <div className="mt-2.5 overflow-hidden rounded-md border border-[#DDE4EC] bg-white p-1.5">
+      {/* Clean SVG Pharmacokinetic Curve */}
+      <div className="rounded-[14px] bg-[var(--color-paper)] p-3">
         <svg
           viewBox={`0 0 ${CHART_W} ${CHART_H}`}
           className="h-auto w-full select-none"
@@ -248,25 +220,25 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
           aria-label={`24-hour cumulative exposure chart for ${activeOption.displayName}`}
         >
           <defs>
-            <linearGradient id="pkTotalFill" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="dosePkTotalFill" x1="0" y1="0" x2="0" y2="1">
               <stop
                 offset="0%"
-                stopColor={isBreach ? '#DC2626' : '#059669'}
-                stopOpacity={isBreach ? '0.26' : '0.22'}
+                stopColor={isBreach ? '#C0292B' : '#0E7A5F'}
+                stopOpacity={isBreach ? '0.22' : '0.20'}
               />
               <stop
                 offset="100%"
-                stopColor={isBreach ? '#DC2626' : '#059669'}
-                stopOpacity="0.03"
+                stopColor={isBreach ? '#C0292B' : '#0E7A5F'}
+                stopOpacity="0.02"
               />
             </linearGradient>
-            <linearGradient id="pkDischargeFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.20" />
-              <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0.03" />
+            <linearGradient id="dosePkDischargeFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#0E7A5F" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#0E7A5F" stopOpacity="0.02" />
             </linearGradient>
           </defs>
 
-          {/* Horizontal Y-Axis Gridlines */}
+          {/* Horizontal Gridlines */}
           {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
             const val = Math.round(maxY * frac);
             const y = yForMg(val);
@@ -277,16 +249,16 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
                   y1={y}
                   x2={CHART_W - PAD_R}
                   y2={y}
-                  stroke="#E2E8F0"
+                  stroke="#E4E7E4"
                   strokeWidth="1"
                 />
                 <text
-                  x={PAD_L - 6}
+                  x={PAD_L - 8}
                   y={y + 3}
                   textAnchor="end"
-                  fill="#64748B"
-                  fontSize="9"
-                  fontFamily="JetBrains Mono, monospace"
+                  fill="#52635D"
+                  fontSize="9.5"
+                  fontFamily="DM Mono, monospace"
                 >
                   {val.toLocaleString()}
                 </text>
@@ -294,7 +266,7 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
             );
           })}
 
-          {/* Vertical 6-Hour X-Axis Gridlines */}
+          {/* 6-Hour Labels */}
           {[0, 6, 12, 18, 24].map((hr) => {
             const x = xForHour(hr);
             return (
@@ -304,16 +276,16 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
                   y1={PAD_T}
                   x2={x}
                   y2={baselineY}
-                  stroke="#F1F5F9"
+                  stroke="#EFECE6"
                   strokeWidth="1"
                 />
                 <text
                   x={x}
                   y={CHART_H - 8}
                   textAnchor="middle"
-                  fill="#64748B"
-                  fontSize="9"
-                  fontFamily="JetBrains Mono, monospace"
+                  fill="#52635D"
+                  fontSize="9.5"
+                  fontFamily="DM Mono, monospace"
                 >
                   {formatHourLabel(hr)}
                 </text>
@@ -321,69 +293,66 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
             );
           })}
 
-          {/* Danger Zone Tint Above Ceiling */}
+          {/* Over-Limit Soft Wash */}
           {ceilingY > PAD_T && (
             <rect
               x={PAD_L}
               y={PAD_T}
               width={PLOT_W}
               height={Math.max(0, ceilingY - PAD_T)}
-              fill="#FEE2E2"
-              fillOpacity="0.32"
+              fill="#FDF2F2"
+              fillOpacity="0.55"
             />
           )}
 
-          {/* Stacked Step Areas: Combined Total + Discharge Baseline */}
-          <path d={totalAreaPath} fill="url(#pkTotalFill)" />
-          <path d={dischargeAreaPath} fill="url(#pkDischargeFill)" />
+          <path d={totalAreaPath} fill="url(#dosePkTotalFill)" />
+          <path d={dischargeAreaPath} fill="url(#dosePkDischargeFill)" />
 
-          {/* Discharge-Only Step Curve */}
           <path
             d={dischargeLinePath}
             fill="none"
-            stroke="#1D4ED8"
-            strokeWidth="1.6"
-            strokeDasharray="3 2"
+            stroke="#0E7A5F"
+            strokeWidth="1.5"
+            strokeDasharray="3 3"
           />
 
-          {/* Total Combined Cumulative Curve */}
           <path
             d={totalLinePath}
             fill="none"
-            stroke={isBreach ? '#B91C1C' : '#047857'}
+            stroke={isBreach ? '#C0292B' : '#0E7A5F'}
             strokeWidth="2.4"
           />
 
-          {/* Dynamic Dashed FDA Ceiling Line */}
+          {/* Dynamic Dashed Daily Ceiling Line */}
           <line
             x1={PAD_L}
             y1={ceilingY}
             x2={CHART_W - PAD_R}
             y2={ceilingY}
-            stroke="#B91C1C"
-            strokeWidth="1.6"
+            stroke="#C0292B"
+            strokeWidth="1.5"
             strokeDasharray="6 4"
           />
           <rect
             x={PAD_L + 6}
-            y={Math.max(PAD_T + 2, ceilingY - 16)}
-            width="148"
-            height="14"
-            rx="3"
-            fill="#0F172A"
+            y={Math.max(PAD_T + 2, ceilingY - 17)}
+            width="134"
+            height="15"
+            rx="7"
+            fill="#15221E"
           />
           <text
-            x={PAD_L + 12}
-            y={Math.max(PAD_T + 12, ceilingY - 6)}
-            fill="#FFFFFF"
+            x={PAD_L + 14}
+            y={Math.max(PAD_T + 12.5, ceilingY - 6.5)}
+            fill="#FAF8F4"
             fontSize="8.5"
-            fontWeight="700"
-            fontFamily="JetBrains Mono, monospace"
+            fontWeight="500"
+            fontFamily="DM Mono, monospace"
           >
-            CEILING: {timeline.ceilingMg.toLocaleString()} mg/24h
+            Daily limit {timeline.ceilingMg.toLocaleString()} mg
           </text>
 
-          {/* Dose Administration Dots along Curve */}
+          {/* Scheduled Dose Markers */}
           {timeline.events
             .filter((ev) => !ev.held)
             .map((ev, idx) => {
@@ -395,37 +364,40 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
                   cx={xForHour(ev.hour)}
                   cy={yForMg(pt.cumulativeMg)}
                   r="3.2"
-                  fill={ev.sourceType === 'DISCHARGE' ? '#1D4ED8' : '#0F172A'}
+                  fill={ev.sourceType === 'DISCHARGE' ? '#0E7A5F' : '#15221E'}
                   stroke="#FFFFFF"
                   strokeWidth="1.2"
                 />
               );
             })}
 
-          {/* Glowing CEILING BREACH Pin */}
+          {/* Breach Callout Pin */}
           {breachPoint && timeline.breachHour !== null && (
             <g>
               <circle
                 cx={xForHour(timeline.breachHour)}
                 cy={yForMg(breachPoint.cumulativeMg)}
                 r="8"
-                fill="#DC2626"
-                fillOpacity="0.25"
+                fill="#C0292B"
+                fillOpacity="0.22"
                 className="animate-danger-ring"
               />
               <circle
                 cx={xForHour(timeline.breachHour)}
                 cy={yForMg(breachPoint.cumulativeMg)}
                 r="4.5"
-                fill="#B91C1C"
+                fill="#C0292B"
                 stroke="#FFFFFF"
                 strokeWidth="1.5"
               />
               {(() => {
                 const bx = xForHour(timeline.breachHour);
                 const by = Math.max(PAD_T + 18, yForMg(breachPoint.cumulativeMg) - 10);
-                const boxW = 158;
-                const boxX = Math.min(CHART_W - PAD_R - boxW, Math.max(PAD_L + 4, bx - boxW * 0.65));
+                const boxW = 122;
+                const boxX = Math.min(
+                  CHART_W - PAD_R - boxW,
+                  Math.max(PAD_L + 4, bx - boxW * 0.65),
+                );
                 return (
                   <g>
                     <rect
@@ -433,8 +405,8 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
                       y={by - 15}
                       width={boxW}
                       height="17"
-                      rx="4"
-                      fill="#B91C1C"
+                      rx="8.5"
+                      fill="#C0292B"
                     />
                     <text
                       x={boxX + boxW / 2}
@@ -442,10 +414,10 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
                       textAnchor="middle"
                       fill="#FFFFFF"
                       fontSize="8.5"
-                      fontWeight="700"
-                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight="500"
+                      fontFamily="DM Mono, monospace"
                     >
-                      CEILING BREACH @ {formatHourLabel(timeline.breachHour)}
+                      Breach at {formatHourLabel(timeline.breachHour)}
                     </text>
                   </g>
                 );
@@ -453,20 +425,18 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
             </g>
           )}
 
-          {/* Hover Scrubber Column */}
           {hoveredHour !== null && inspectedPoint && (
             <line
               x1={xForHour(hoveredHour)}
               y1={PAD_T}
               x2={xForHour(hoveredHour)}
               y2={baselineY}
-              stroke="#475569"
+              stroke="#52635D"
               strokeWidth="1"
               strokeDasharray="2 2"
             />
           )}
 
-          {/* Invisible Interactive Hit Targets for Every Hour (0..24) */}
           {timeline.points.map((pt) => (
             <rect
               key={`hit-${pt.hour}`}
@@ -482,74 +452,60 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
           ))}
         </svg>
 
-        {/* Live Inspected Hour Readout Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F6] bg-[#F8FAFC] px-2.5 py-1 tabular-mono text-[10px] text-[#475569]">
-          <span className="inline-flex items-center gap-1.5">
-            <Activity className="h-3 w-3 text-[#0F766E]" aria-hidden="true" />
-            <strong>@{formatHourLabel(inspectedPoint.hour)}</strong>: Total{' '}
-            <strong className={inspectedPoint.exceedsCeiling ? 'text-[#B91C1C]' : 'text-[#0F172A]'}>
-              {inspectedPoint.cumulativeMg.toLocaleString()} mg
+        {/* Quiet Hover Readout */}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-rule)] pt-2 text-xs text-[var(--color-ink-muted)]">
+          <span>
+            At{' '}
+            <strong className="tabular-mono font-medium text-[var(--color-ink)]">
+              {formatHourLabel(inspectedPoint.hour)}
+            </strong>
+            :{' '}
+            <strong
+              className={`tabular-mono font-medium ${
+                inspectedPoint.exceedsCeiling
+                  ? 'text-[var(--color-danger)]'
+                  : 'text-[var(--color-ink)]'
+              }`}
+            >
+              {inspectedPoint.cumulativeMg.toLocaleString()} mg total
             </strong>
           </span>
-          <div className="flex items-center gap-3">
-            <span className="text-[#1D4ED8]">
-              Discharge: <strong>{inspectedPoint.dischargeMg.toLocaleString()} mg</strong>
-            </span>
-            <span className="text-[#334155]">
-              Home Bottles: <strong>{inspectedPoint.bottleMg.toLocaleString()} mg</strong>
-            </span>
-          </div>
+          <span className="tabular-mono text-[11px]">
+            Discharge {inspectedPoint.dischargeMg.toLocaleString()} mg, Home{' '}
+            {inspectedPoint.bottleMg.toLocaleString()} mg
+          </span>
         </div>
       </div>
 
-      {/* Interactive 1-Click Hold / Resume Resolution Chips */}
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-bold tracking-wider text-[#475569] uppercase">
-            Live Caregiver Hold Test:
-          </span>
-          {contributingItems.map(({ item, dailyMg }) => {
-            const isHeld = Boolean(item.held);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onToggleItemHeld(item.id)}
-                title={
-                  isHeld
-                    ? `Resume ${item.brandName} in 24h cumulative exposure calculation`
-                    : `Hold ${item.brandName} to watch 24h cumulative exposure drop below FDA ceiling live`
-                }
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[10px] font-semibold transition-colors ${
-                  isHeld
-                    ? 'border-emerald-300 bg-[#ECFDF5] text-[#047857] hover:bg-emerald-100'
-                    : item.sourceType === 'BOTTLE' && isBreach
-                      ? 'border-rose-300 bg-white text-[#B91C1C] hover:bg-rose-50'
-                      : 'border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-slate-50'
-                }`}
-              >
-                {isHeld ? (
-                  <PlayCircle className="h-3 w-3 shrink-0 text-[#047857]" aria-hidden="true" />
-                ) : (
-                  <PauseCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                )}
-                <span>
-                  {isHeld ? `Resume ${item.brandName}` : `Hold ${item.brandName}`}
-                </span>
-                <span className="tabular-mono opacity-80">
-                  ({isHeld ? 'HELD' : `${dailyMg.toLocaleString()} mg/d`})
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {!isBreach && contributingItems.some((c) => c.item.held) && (
-          <span className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-[#ECFDF5] px-2 py-0.5 tabular-mono text-[10px] font-bold text-[#047857]">
-            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-            SAFE BELOW CEILING
-          </span>
-        )}
+      {/* Interactive Sentence-Case Hold / Resume Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        {contributingItems.map(({ item, dailyMg }) => {
+          const isHeld = Boolean(item.held);
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onToggleItemHeld(item.id)}
+              className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors active:scale-[0.96] ${
+                isHeld
+                  ? 'border-[var(--color-accent)]/40 bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
+                  : item.sourceType === 'BOTTLE' && isBreach
+                    ? 'border-[var(--color-danger)]/35 bg-[var(--color-danger-soft)] text-[var(--color-danger)] hover:bg-[#FCE6E6]'
+                    : 'border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-surface-tint)]'
+              }`}
+            >
+              {isHeld ? (
+                <PlayCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <PauseCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              )}
+              <span>{isHeld ? `Resume ${item.brandName}` : `Hold ${item.brandName}`}</span>
+              <span className="tabular-mono opacity-80">
+                {isHeld ? '(held)' : `${dailyMg.toLocaleString()} mg`}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

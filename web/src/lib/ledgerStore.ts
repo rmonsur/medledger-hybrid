@@ -36,6 +36,7 @@ import {
   createChainedAuditLog,
   resetAuditChain,
   syncAuditChainCursor,
+  verifyAuditChain,
 } from '@/lib/hybridRouter';
 import { parseSanitizedLabelDeterministic } from '@/lib/rxnormVerifier';
 import type {
@@ -352,9 +353,13 @@ export class MedLedgerStore {
       (snapshot) => {
         const remoteLogs = snapshot.docs.map((d) => d.data() as EgressAuditLog);
         if (remoteLogs.length > 0) {
-          syncAuditChainCursor(remoteLogs);
-          this.saveAuditLogsLocally(remoteLogs);
-          callbacks.onAuditLogsUpdate?.(remoteLogs);
+          void verifyAuditChain(remoteLogs).then((verification) => {
+            if (verification.valid) {
+              syncAuditChainCursor(remoteLogs);
+              this.saveAuditLogsLocally(remoteLogs);
+              callbacks.onAuditLogsUpdate?.(remoteLogs);
+            }
+          });
         }
       },
       () => {

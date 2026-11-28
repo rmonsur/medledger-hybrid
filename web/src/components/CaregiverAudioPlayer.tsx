@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Languages, RefreshCw, Square, Volume2 } from 'lucide-react';
+import { RefreshCw, Square, Volume2 } from 'lucide-react';
 import { CAREGIVER_LANGUAGES, localizeCaregiverWarning } from '@/lib/hybridRouter';
 import type { CaregiverLanguage, ReconciliationAlert } from '@/types/medledger';
 
@@ -14,7 +14,7 @@ export interface CaregiverAudioPlayerProps {
   onStop: () => void;
 }
 
-const WAVEFORM_DELAYS = ['0ms', '120ms', '240ms', '80ms', '300ms', '160ms', '60ms'];
+const WAVEFORM_DELAYS = ['0ms', '110ms', '220ms', '70ms', '260ms', '150ms'];
 
 export const CaregiverAudioPlayer: React.FC<CaregiverAudioPlayerProps> = ({
   alert,
@@ -28,7 +28,7 @@ export const CaregiverAudioPlayer: React.FC<CaregiverAudioPlayerProps> = ({
 }) => {
   const englishBaseScript = useMemo(
     () =>
-      `${alert.title}. ${alert.description} This is a non-diagnostic label reconciliation notice. Confirm with a licensed pharmacist or physician.`,
+      `${alert.title}. ${alert.description} This is a label discrepancy check only. Please confirm with your pharmacist or physician.`,
     [alert.description, alert.title],
   );
 
@@ -41,103 +41,87 @@ export const CaregiverAudioPlayer: React.FC<CaregiverAudioPlayerProps> = ({
     CAREGIVER_LANGUAGES.find((l) => l.code === selectedLanguage) ?? CAREGIVER_LANGUAGES[0];
 
   return (
-    <div className="rounded-lg border border-teal-200/90 bg-[#F0FDFA]/65 p-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* 5-Language Caregiver Selector */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wider text-[#0F766E] uppercase">
-            <Languages className="h-3.5 w-3.5" aria-hidden="true" />
-            Caregiver Audio:
-          </span>
-          <div
-            role="group"
-            aria-label="Caregiver TTS language"
-            className="inline-flex rounded border border-teal-200 bg-white p-0.5"
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        {isPlaying ? (
+          <button
+            type="button"
+            onClick={onStop}
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-[var(--color-danger)]/35 bg-[var(--color-danger-soft)] px-3.5 text-sm font-semibold text-[var(--color-danger)] transition-colors active:scale-[0.96]"
           >
-            {CAREGIVER_LANGUAGES.map((lang) => {
-              const active = lang.code === selectedLanguage;
-              return (
-                <button
-                  key={lang.code}
-                  type="button"
-                  onClick={() => onChangeLanguage(lang.code)}
-                  title={`${lang.label} (${lang.nativeLabel})`}
-                  className={`cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-bold transition-colors ${
-                    active
-                      ? 'bg-[#0F766E] text-white'
-                      : 'text-[#334155] hover:bg-teal-50 hover:text-[#0F766E]'
-                  }`}
-                >
-                  {lang.code === 'zh-CN'
-                    ? '中文'
-                    : lang.code === 'bn-BD'
-                      ? 'বাংলা'
-                      : lang.shortTag}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Play / Stop Button + Live Waveform Indicator */}
-        <div className="flex items-center gap-2">
-          {isPlaying && (
-            <div className="flex h-4 items-end gap-[2px] px-1" aria-hidden="true">
+            <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+            <span>Stop</span>
+            <span className="flex h-3.5 items-end gap-[2px] pl-0.5" aria-hidden="true">
               {WAVEFORM_DELAYS.map((delay, idx) => (
                 <span
                   key={idx}
                   style={{ animationDelay: delay }}
-                  className="animate-waveform-bar h-3.5 w-[2.5px] rounded-full bg-[#0F766E]"
+                  className="animate-waveform-bar h-3.5 w-[2px] rounded-full bg-[var(--color-danger)]"
                 />
               ))}
-            </div>
-          )}
-
-          {playbackMode && (isPlaying || isLoading) && (
-            <span className="rounded border border-teal-200 bg-white px-1.5 py-0.5 tabular-mono text-[9px] font-semibold text-[#0F766E]">
-              {playbackMode === 'CLOUD_GEMINI_TTS'
-                ? 'Gemini TTS · Kore'
-                : 'Local Speech · 0 B'}
             </span>
-          )}
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() => void onPlay(alert, selectedLanguage)}
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-3.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)] active:scale-[0.96] disabled:cursor-wait disabled:opacity-70"
+          >
+            {isLoading ? (
+              <RefreshCw className="h-4 w-4 animate-spin text-[var(--color-accent)]" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Volume2 className="h-4 w-4 text-[var(--color-accent)]" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span>{isLoading ? 'Preparing voice...' : 'Listen'}</span>
+          </button>
+        )}
 
-          {isPlaying ? (
-            <button
-              type="button"
-              onClick={onStop}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-rose-300 bg-[#FEF2F2] px-2.5 py-1 text-[11px] font-semibold text-[#B91C1C] transition-colors hover:bg-rose-100"
-            >
-              <Square className="h-3 w-3 fill-current" aria-hidden="true" />
-              <span>Stop Audio</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={() => void onPlay(alert, selectedLanguage)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#0F766E] bg-[#0F766E] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#115E59] disabled:cursor-wait disabled:opacity-70"
-            >
-              {isLoading ? (
-                <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
-              ) : (
-                <Volume2 className="h-3 w-3" aria-hidden="true" />
-              )}
-              <span>
-                {isLoading ? 'Synthesizing...' : `Play ${activeLangMeta.shortTag} Audio`}
-              </span>
-            </button>
-          )}
+        {/* Calm 5-Language Selector Pills */}
+        <div
+          role="group"
+          aria-label="Audio language"
+          className="inline-flex rounded-[12px] bg-[var(--color-surface-tint)] p-1"
+        >
+          {CAREGIVER_LANGUAGES.map((lang) => {
+            const active = lang.code === selectedLanguage;
+            return (
+              <button
+                key={lang.code}
+                type="button"
+                onClick={() => onChangeLanguage(lang.code)}
+                title={lang.label}
+                className={`min-h-[30px] cursor-pointer rounded-[8px] px-2 text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
+                    : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
+                }`}
+              >
+                {lang.code === 'zh-CN'
+                  ? '中文'
+                  : lang.code === 'bn-BD'
+                    ? 'বাংলা'
+                    : lang.shortTag}
+              </button>
+            );
+          })}
         </div>
+
+        {playbackMode && isPlaying && (
+          <span className="text-xs text-[var(--color-ink-muted)]">
+            {playbackMode === 'CLOUD_GEMINI_TTS' ? 'Gemini voice' : 'Device voice'}
+          </span>
+        )}
       </div>
 
-      {/* Synchronized Plain-Language Localized Caregiver Caption */}
+      {/* Synchronized Plain-Language Caption when playing or non-English selected */}
       {(selectedLanguage !== 'en-US' || isPlaying) && (
-        <div className="mt-2 rounded border border-teal-200/80 bg-white px-2.5 py-1.5 text-[11px] leading-relaxed text-[#1E293B]">
-          <span className="mr-1.5 rounded bg-teal-50 px-1 py-0.5 tabular-mono text-[9px] font-bold text-[#0F766E]">
+        <p className="rounded-[12px] bg-[var(--color-surface-tint)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--color-ink)]">
+          <span className="mr-2 rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-xs font-medium text-[var(--color-accent-deep)]">
             {activeLangMeta.nativeLabel}
           </span>
-          <span>{localizedCaption}</span>
-        </div>
+          {localizedCaption}
+        </p>
       )}
     </div>
   );

@@ -469,8 +469,8 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                 </div>
                 <div className="h-4 w-full overflow-hidden rounded bg-slate-800">
                   <div
-                    style={{ width: `${localRacePct}%` }}
-                    className="h-full rounded bg-emerald-500 transition-[width] duration-75"
+                    style={{ transform: `scaleX(${Math.max(0.01, localRacePct / 100)})` }}
+                    className="h-full origin-left rounded bg-emerald-500 transition-transform duration-75"
                   />
                 </div>
               </div>
@@ -492,8 +492,8 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                 </div>
                 <div className="h-4 w-full overflow-hidden rounded bg-slate-800">
                   <div
-                    style={{ width: `${cloudRacePct}%` }}
-                    className="h-full rounded bg-rose-500 transition-[width] duration-75"
+                    style={{ transform: `scaleX(${Math.max(0.01, cloudRacePct / 100)})` }}
+                    className="h-full origin-left rounded bg-rose-500 transition-transform duration-75"
                   />
                 </div>
               </div>

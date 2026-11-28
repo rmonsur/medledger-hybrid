@@ -4,7 +4,6 @@ import { ArchitectureModal } from '@/components/ArchitectureModal';
 import { BenchmarkModal } from '@/components/BenchmarkModal';
 import { DeviceSyncModal } from '@/components/DeviceSyncModal';
 import { EgressAuditDrawer } from '@/components/EgressAuditDrawer';
-import type { PipelineTelemetry } from '@/components/PipelineTicker';
 import {
   ScannerPanel,
   type CustomScanPayload,
@@ -43,7 +42,6 @@ import type {
   FixtureCase,
   LedgerSyncState,
   MedicationItem,
-  ModelEngine,
   ReconciliationAlert,
   RemoteConfigState,
 } from '@/types/medledger';
@@ -57,7 +55,7 @@ interface StatusBanner {
 const FALLBACK_FIXTURE: FixtureCase = {
   id: 'fixture-norco-5-325',
   title: 'Norco 5/325 mg (Rx Pill Bottle)',
-  subtitle: 'Post-Op Opioid/APAP • 1,300 mg/day Acetaminophen',
+  subtitle: 'Post-op pain prescription • 1,300 mg/day acetaminophen',
   scenarioTag: 'flagship-apap-overdose',
   sourceType: 'BOTTLE',
   imageUrl: '/fixtures/norco-5-325-bottle.png',
@@ -102,6 +100,7 @@ export function App(): React.ReactElement {
   const [selectedLanguage, setSelectedLanguage] = useState<CaregiverLanguage>('en-US');
 
   const [isScanning, setIsScanning] = useState(false);
+  const [scanningLabel, setScanningLabel] = useState<string | undefined>(undefined);
   const [isRunningFlagship, setIsRunningFlagship] = useState(false);
   const [scanSequenceKey, setScanSequenceKey] = useState(0);
   const [wirePulseKey, setWirePulseKey] = useState(0);
@@ -128,28 +127,15 @@ export function App(): React.ReactElement {
   const verifiedLogsBackupRef = useRef<EgressAuditLog[] | null>(null);
   const [lastInjectionEvidence, setLastInjectionEvidence] = useState<string[]>([]);
 
-  const [pipelineTelemetry, setPipelineTelemetry] = useState<PipelineTelemetry>({
-    activeStage: 0,
-    piiMasksCount: 0,
-    extractMs: 0,
-    extractMode: 'ON_DEVICE',
-    extractEngine: 'DETERMINISTIC_LOCAL',
-    rxnormAlertCount: 0,
-    cloudGroundingUsed: false,
-    airplaneMode: false,
-  });
-
   const [statusBanner, setStatusBanner] = useState<StatusBanner | null>(null);
 
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const activeAudioUrlRef = useRef<string | null>(null);
 
-  // Always keep ref synchronized so Firestore snapshot listeners NEVER use stale ceiling overrides
   useEffect(() => {
     remoteConfigRef.current = remoteConfig;
   }, [remoteConfig]);
 
-  // Continuously verify the cryptographic SHA-256 audit chain whenever logs update
   useEffect(() => {
     let active = true;
     void verifyAuditChain(auditLogs).then((result) => {
@@ -178,7 +164,6 @@ export function App(): React.ReactElement {
     setWirePulseKey((k) => k + 1);
   }, []);
 
-  // Reconcile items deterministically while preserving live FDA grounding summaries
   const runDeterministicReconcile = useCallback(
     (
       nextItems: MedicationItem[],
@@ -208,7 +193,6 @@ export function App(): React.ReactElement {
     [],
   );
 
-  // Connect Firestore realtime sync cleanly whenever Sync Room Code changes
   const connectSyncRoom = useCallback(async () => {
     const initialSync = await ledgerStore.connectRealtimeSync({
       onItemsUpdate: (remoteItems) => {
@@ -218,7 +202,27 @@ export function App(): React.ReactElement {
         );
       },
       onAlertsUpdate: (remoteAlerts) => {
-        setAlerts(remoteAlerts);
+        const remoteById = new Map(remoteAlerts.map((a) => [a.id, a]));
+        setAlerts((prevAlerts) =>
+          prevAlerts.map((localAlert) => {
+            const remoteMatch = remoteById.get(localAlert.id);
+            if (
+              remoteMatch?.groundingSource === 'LIVE_CLOUD_SEARCH' &&
+              remoteMatch.fdaGroundingSummary
+            ) {
+              return {
+                ...localAlert,
+                fdaGroundingSummary: remoteMatch.fdaGroundingSummary,
+                fdaCitationUrls:
+                  remoteMatch.fdaCitationUrls.length > 0
+                    ? remoteMatch.fdaCitationUrls
+                    : localAlert.fdaCitationUrls,
+                groundingSource: remoteMatch.groundingSource,
+              };
+            }
+            return localAlert;
+          }),
+        );
       },
       onAuditLogsUpdate: (remoteLogs) => {
         setIsTamperSimulated(false);
@@ -232,7 +236,6 @@ export function App(): React.ReactElement {
     setSyncState(initialSync);
   }, [runDeterministicReconcile]);
 
-  // Initial mount bootstrap
   useEffect(() => {
     let active = true;
 
@@ -251,11 +254,6 @@ export function App(): React.ReactElement {
       if (storedItems.length > 0) {
         const reconciled = runDeterministicReconcile(storedItems, storedAlerts, config);
         setAlerts(reconciled);
-        setPipelineTelemetry((prev) => ({
-          ...prev,
-          activeStage: 3,
-          rxnormAlertCount: reconciled.length,
-        }));
       }
 
       await connectSyncRoom();
@@ -269,7 +267,6 @@ export function App(): React.ReactElement {
     };
   }, [connectSyncRoom, runDeterministicReconcile]);
 
-  // Cleanup audio on unmount
   const stopCaregiverAudio = useCallback(() => {
     if (activeAudioRef.current) {
       activeAudioRef.current.pause();
@@ -295,7 +292,6 @@ export function App(): React.ReactElement {
     };
   }, [stopCaregiverAudio]);
 
-  // Interactive Remote Config Ceiling Profile Selector (live-updates ceiling & re-reconciles!)
   const handleChangeCeilingProfile = async (profileId: CeilingProfileId) => {
     const profile = CEILING_PROFILES.find((p) => p.id === profileId) ?? CEILING_PROFILES[0];
     setCeilingProfileId(profile.id);
@@ -312,23 +308,17 @@ export function App(): React.ReactElement {
 
     const nextAlerts = runDeterministicReconcile(items, alerts, nextConfig);
     setAlerts(nextAlerts);
-    setPipelineTelemetry((prev) => ({
-      ...prev,
-      rxnormAlertCount: nextAlerts.length,
-    }));
     await ledgerStore.persistAlerts(nextAlerts);
 
     pushStatusBanner(
       'cobalt',
-      `Remote Config Profile Updated: ${profile.label} (APAP ${profile.acetaminophenCeilingMg.toLocaleString()} mg/d · Ibuprofen ${profile.ibuprofenCeilingMg.toLocaleString()} mg/d) — Ledger & 24h Curve recalculated live.`,
+      `Daily limit updated to ${profile.label}. Medication safety totals recalculated.`,
     );
   };
 
-  // Airplane Mode toggle + reconnect queue flush
   const handleToggleAirplaneMode = async () => {
     const nextOffline = !airplaneMode;
     setAirplaneMode(nextOffline);
-    setPipelineTelemetry((prev) => ({ ...prev, airplaneMode: nextOffline }));
 
     const result = await ledgerStore.setAirplaneMode(nextOffline);
     setSyncState(result.syncState);
@@ -336,7 +326,7 @@ export function App(): React.ReactElement {
     if (nextOffline) {
       pushStatusBanner(
         'amber',
-        'Airplane Mode ON — All network egress locked. Scans, WASM OCR, PII firewall & RxNorm math run 100% locally and queue for reconnect.',
+        'Offline mode is on. Label scanning and dose checks continue on your device with zero network.',
       );
       return;
     }
@@ -346,7 +336,6 @@ export function App(): React.ReactElement {
     }
 
     const refreshedConfig = await loadRemoteConfigState(false);
-    // Preserve user's selected ceiling profile if they actively changed it
     const activeProfile =
       CEILING_PROFILES.find((p) => p.id === ceilingProfileId) ?? CEILING_PROFILES[0];
     const mergedConfig: RemoteConfigState = {
@@ -360,17 +349,13 @@ export function App(): React.ReactElement {
     if (result.flushedCount > 0) {
       pushStatusBanner(
         'emerald',
-        `Network Restored — Flushed ${result.flushedCount} queued redacted record(s) with 0 B PII sent.`,
+        `Back online. Synced ${result.flushedCount} queued medication record${result.flushedCount === 1 ? '' : 's'} with 0 B personal data sent.`,
       );
     } else {
-      pushStatusBanner(
-        'cobalt',
-        'Network Restored — ONLY_IN_CLOUD FDA Search Grounding & Multilingual Gemini TTS ready.',
-      );
+      pushStatusBanner('cobalt', 'Back online. Live FDA guidance and voice playback are ready.');
     }
   };
 
-  // Core extraction + deterministic commit pipeline
   const executeScanPayload = useCallback(
     async (
       payload: CustomScanPayload,
@@ -386,17 +371,9 @@ export function App(): React.ReactElement {
           : [payload.rawOcrText];
       const opticalFields = Array.from(new Set(payload.piiRegions.map((r) => r.fieldType)));
 
-      setPipelineTelemetry((prev) => ({
-        ...prev,
-        activeStage: 1,
-        piiMasksCount: Math.max(opticalFields.length, payload.piiRegions.length),
-      }));
-
       const extractedItems: MedicationItem[] = [];
       const newLogs: EgressAuditLog[] = [];
       let totalLatencyMs = 0;
-      let latestEngine: ModelEngine = 'DETERMINISTIC_LOCAL';
-      let latestMode: 'ON_DEVICE' | 'IN_CLOUD' = 'ON_DEVICE';
 
       for (const block of blocks) {
         const result = await extractMedicationHybrid(block, payload.sourceType, {
@@ -409,8 +386,6 @@ export function App(): React.ReactElement {
         extractedItems.push(...result.items);
         newLogs.push(result.auditLog);
         totalLatencyMs += result.latencyMs;
-        latestEngine = result.modelEngine;
-        latestMode = result.inferenceSource;
         setDeviceCapability(result.capability);
         if (result.adversarialEvidence.length > 0) {
           setLastInjectionEvidence(result.adversarialEvidence);
@@ -436,20 +411,6 @@ export function App(): React.ReactElement {
       setScanSequenceKey((k) => k + 1);
       appendAuditLogs([...newLogs].reverse());
 
-      setPipelineTelemetry({
-        activeStage: 3,
-        piiMasksCount: Math.max(
-          opticalFields.length,
-          extractedItems.reduce((acc, i) => Math.max(acc, i.redactedPiiFields.length), 0),
-        ),
-        extractMs: totalLatencyMs,
-        extractMode: latestMode,
-        extractEngine: latestEngine,
-        rxnormAlertCount: nextAlerts.length,
-        cloudGroundingUsed: nextAlerts.some((a) => a.groundingSource === 'LIVE_CLOUD_SEARCH'),
-        airplaneMode,
-      });
-
       ledgerStore.saveItemsLocally(baseItems);
       let latestSync = ledgerStore.getSyncState();
       for (const item of extractedItems) {
@@ -464,7 +425,7 @@ export function App(): React.ReactElement {
       if (!options?.silentBanner) {
         pushStatusBanner(
           'emerald',
-          `Reconciled ${extractedItems.length} medication(s) via ${latestMode} in ${totalLatencyMs} ms (pii_bytes: 0).`,
+          `Checked ${extractedItems.length} medication${extractedItems.length === 1 ? '' : 's'} locally with 0 B personal data sent.`,
         );
       }
 
@@ -475,16 +436,19 @@ export function App(): React.ReactElement {
 
   const handleScanActiveSource = async (payload: CustomScanPayload) => {
     setIsScanning(true);
+    setScanningLabel('Hiding personal info and checking active ingredients locally...');
     try {
       await executeScanPayload(payload);
     } finally {
       setIsScanning(false);
+      setScanningLabel(undefined);
     }
   };
 
   const handleScanFixtureCard = async (fixture: FixtureCase) => {
     setSelectedFixture(fixture);
     setIsScanning(true);
+    setScanningLabel(`Scanning ${fixture.title} locally...`);
     try {
       const effectiveText =
         fixture.id === 'case-49-curved-glare' && glareMerged && fixture.multiFrameCleanOcrText
@@ -498,10 +462,11 @@ export function App(): React.ReactElement {
       });
     } finally {
       setIsScanning(false);
+      setScanningLabel(undefined);
     }
   };
 
-  // Choreographed 2-Beat Contrastive Flagship Demo (Beat 1: 950ms Norco SAFE -> Beat 2: 950ms Tylenol BREACH!)
+  // Choreographed 2-Beat Contrastive Flagship Demo
   const handleRunFlagshipDemo = async () => {
     const norcoFixture = fixtures.find((f) => f.id === 'fixture-norco-5-325') ?? fixtures[0];
     const tylenolFixture =
@@ -518,20 +483,10 @@ export function App(): React.ReactElement {
       setAlerts([]);
       setGlareMerged(false);
 
-      // BEAT 1: Post-Op Discharge Rx — Norco 5/325 (1,300 mg/day APAP — SAFE)
+      // Beat 1: Hospital discharge Norco 5/325 (1,300 mg safe baseline)
       setSelectedFixture(norcoFixture);
       setScanSequenceKey((k) => k + 1);
-      setPipelineTelemetry({
-        activeStage: 1,
-        piiMasksCount: norcoFixture.piiRegions.length,
-        extractMs: 0,
-        extractMode: 'ON_DEVICE',
-        extractEngine: 'DETERMINISTIC_LOCAL',
-        rxnormAlertCount: 0,
-        cloudGroundingUsed: false,
-        airplaneMode,
-        beatLabel: 'BEAT 1/2 · Scanning Post-Op Discharge Rx (Norco 5/325) — Optical Firewall Active',
-      });
+      setScanningLabel('Step 1 of 2: Scanning hospital discharge Norco 5/325 locally...');
 
       const norcoResult = await extractMedicationHybrid(norcoFixture.rawOcrText, 'DISCHARGE', {
         airplaneMode,
@@ -541,7 +496,6 @@ export function App(): React.ReactElement {
         fixtureId: norcoFixture.id,
       });
 
-      // Let 950ms optical laser sweep complete before revealing Beat 1 SAFE baseline
       await sleep(950);
 
       const beat1Alerts = runDeterministicReconcile(
@@ -553,34 +507,18 @@ export function App(): React.ReactElement {
       setAlerts(beat1Alerts);
       setDeviceCapability(norcoResult.capability);
       appendAuditLogs([norcoResult.auditLog]);
-      setPipelineTelemetry({
-        activeStage: 3,
-        piiMasksCount: norcoFixture.piiRegions.length,
-        extractMs: norcoResult.latencyMs,
-        extractMode: norcoResult.inferenceSource,
-        extractEngine: norcoResult.modelEngine,
-        rxnormAlertCount: beat1Alerts.length,
-        cloudGroundingUsed: false,
-        airplaneMode,
-        beatLabel: `BEAT 1 COMPLETE · Norco 5/325 = 1,300 / ${remoteConfigRef.current.acetaminophenCeilingMg.toLocaleString()} mg/d (SAFE BASELINE)`,
-      });
+      setScanningLabel('Norco 5/325 checked: 1,300 mg/day acetaminophen (safe). Scanning home Tylenol...');
 
       for (const item of norcoResult.items) {
         await ledgerStore.persistMedicationItem(item);
       }
 
-      // Pause briefly on SAFE baseline so judges clearly experience the contrast!
       await sleep(550);
 
-      // BEAT 2: Home OTC Bottle — Tylenol Extra Strength 500 mg (4,000 mg/day -> 5,300 mg/day CRITICAL BREACH!)
+      // Beat 2: Home OTC Tylenol 500 mg (5,300 mg critical overlap)
       setSelectedFixture(tylenolFixture);
       setScanSequenceKey((k) => k + 1);
-      setPipelineTelemetry((prev) => ({
-        ...prev,
-        activeStage: 2,
-        piiMasksCount: norcoFixture.piiRegions.length + tylenolFixture.piiRegions.length,
-        beatLabel: 'BEAT 2/2 · Scanning Home OTC Bottle (Tylenol 500 mg) — Running RxNorm Commit Gate',
-      }));
+      setScanningLabel('Step 2 of 2: Scanning home Tylenol 500 mg locally...');
 
       const tylenolResult = await extractMedicationHybrid(tylenolFixture.rawOcrText, 'BOTTLE', {
         airplaneMode,
@@ -590,7 +528,6 @@ export function App(): React.ReactElement {
         fixtureId: tylenolFixture.id,
       });
 
-      // Full 950ms laser sweep across Tylenol bottle
       await sleep(950);
 
       const flagshipItems = [...norcoResult.items, ...tylenolResult.items];
@@ -614,31 +551,20 @@ export function App(): React.ReactElement {
       await ledgerStore.persistAuditLog(tylenolResult.auditLog);
       setSyncState(latestSync);
 
-      const totalMs = norcoResult.latencyMs + tylenolResult.latencyMs;
-      setPipelineTelemetry({
-        activeStage: 3,
-        piiMasksCount: norcoFixture.piiRegions.length + tylenolFixture.piiRegions.length,
-        extractMs: totalMs,
-        extractMode: tylenolResult.inferenceSource,
-        extractEngine: tylenolResult.modelEngine,
-        rxnormAlertCount: flagshipAlerts.length,
-        cloudGroundingUsed: false,
-        airplaneMode,
-      });
-
       pushStatusBanner(
         'emerald',
-        `2-Beat Flagship Demo Complete (${totalMs} ms · pii_bytes: 0) — Caught 5,300 / ${remoteConfigRef.current.acetaminophenCeilingMg.toLocaleString()} mg/d Acetaminophen Breach @ 18:00. Click "Hold Tylenol" on the curve to watch it resolve live!`,
+        'Caught hidden acetaminophen overlap: 5,300 mg combined across Norco and home Tylenol. Try clicking "Hold Tylenol" below.',
       );
     } finally {
       setIsScanning(false);
+      setScanningLabel(undefined);
       setIsRunningFlagship(false);
     }
   };
 
-  // Load Full 5-Fixture Post-Op Cabinet (Discharge Summary + Tylenol + Advil + Aspirin/Lipitor)
   const handleLoadAllFixtures = async () => {
     setIsScanning(true);
+    setScanningLabel('Checking all 5 sample labels locally...');
     stopCaregiverAudio();
 
     try {
@@ -655,7 +581,6 @@ export function App(): React.ReactElement {
 
       const allExtracted: MedicationItem[] = [];
       const allLogs: EgressAuditLog[] = [];
-      let totalMs = 0;
 
       for (const fixture of cabinetFixtures) {
         setSelectedFixture(fixture);
@@ -675,7 +600,6 @@ export function App(): React.ReactElement {
           });
           allExtracted.push(...result.items);
           allLogs.push(result.auditLog);
-          totalMs += result.latencyMs;
         }
       }
 
@@ -692,29 +616,19 @@ export function App(): React.ReactElement {
       latestSync = await ledgerStore.persistAlerts(nextAlerts);
       setSyncState(latestSync);
 
-      setPipelineTelemetry({
-        activeStage: 3,
-        piiMasksCount: cabinetFixtures.reduce((s, f) => s + f.piiRegions.length, 0),
-        extractMs: totalMs,
-        extractMode: allExtracted[0]?.inferenceSource ?? 'ON_DEVICE',
-        extractEngine: allLogs[allLogs.length - 1]?.modelEngine ?? 'DETERMINISTIC_LOCAL',
-        rxnormAlertCount: nextAlerts.length,
-        cloudGroundingUsed: false,
-        airplaneMode,
-      });
-
       pushStatusBanner(
         'emerald',
-        `Loaded Full Post-Op Cabinet (${allExtracted.length} meds · ${nextAlerts.length} active conflict flags · ${totalMs} ms · pii_bytes: 0). Switch to "Polypharmacy Conflict Graph" to explore all hubs!`,
+        `Loaded full cabinet (${allExtracted.length} medications, ${nextAlerts.length} active warnings). Open "Conflict map" to see every overlap.`,
       );
     } finally {
       setIsScanning(false);
+      setScanningLabel(undefined);
     }
   };
 
-  // Load Both Candid Edge Cases (CASE-49 Glare 58% + CASE-50 Cursive 48%)
   const handleRunCandidEdgeCases = async () => {
     setIsScanning(true);
+    setScanningLabel('Testing curved glare and cursive label safety refusal...');
     setGlareMerged(false);
     stopCaregiverAudio();
 
@@ -752,31 +666,21 @@ export function App(): React.ReactElement {
         await ledgerStore.persistMedicationItem(item);
       }
 
-      setPipelineTelemetry({
-        activeStage: 3,
-        piiMasksCount: case49.piiRegions.length + case50.piiRegions.length,
-        extractMs: r49.latencyMs + r50.latencyMs,
-        extractMode: 'ON_DEVICE',
-        extractEngine: 'DETERMINISTIC_LOCAL',
-        rxnormAlertCount: edgeAlerts.length,
-        cloudGroundingUsed: false,
-        airplaneMode,
-      });
-
       pushStatusBanner(
         'amber',
-        'Honest Engineering Candor Active: CASE-49 (58% Glare) & CASE-50 (48% Cursive) gated < 0.75 confidence. Drag the 3D bottle or click "Run 3-Angle Multi-Frame Vision Merge" to recover Percocet 5/325!',
+        'Both difficult labels were flagged for human review instead of guessing. Rotate the 3D bottle or click "Unwrap 3 angles" to verify Percocet 5/325.',
       );
     } finally {
       setIsScanning(false);
+      setScanningLabel(undefined);
     }
   };
 
-  // CASE-49 3-Angle Multi-Frame Vision Merge Recovery -> Percocet 5/325 · 96% VERIFIED
   const handleRunMultiFrameGlareMerge = async (fixture: FixtureCase) => {
     const cleanText = fixture.multiFrameCleanOcrText;
     if (!cleanText) return;
     setIsScanning(true);
+    setScanningLabel('Combining 3 clear angles across bottle curve...');
     try {
       setGlareMerged(true);
       await executeScanPayload(
@@ -790,14 +694,14 @@ export function App(): React.ReactElement {
       );
       pushStatusBanner(
         'emerald',
-        '3-Angle Multi-Frame Vision Merge Complete — Specular glare eliminated! Upgraded CASE-49 to Percocet 5/325 (96% VERIFIED · 0 B PII).',
+        'Verified across 3 angles: Percocet 5/325 mg confirmed at 96% confidence.',
       );
     } finally {
       setIsScanning(false);
+      setScanningLabel(undefined);
     }
   };
 
-  // Interactive Caregiver Hold / Active Resolution Toggle
   const handleToggleItemHeld = async (itemId: string) => {
     const result = await ledgerStore.toggleItemHeld(itemId);
     const nextAlerts = runDeterministicReconcile(
@@ -810,17 +714,12 @@ export function App(): React.ReactElement {
     setSyncState(result.syncState);
     await ledgerStore.persistAlerts(nextAlerts);
 
-    setPipelineTelemetry((prev) => ({
-      ...prev,
-      rxnormAlertCount: nextAlerts.length,
-    }));
-
     if (result.toggledItem) {
       pushStatusBanner(
         result.toggledItem.held ? 'emerald' : 'amber',
         result.toggledItem.held
-          ? `Held "${result.toggledItem.brandName}" — Excluded from 24h cumulative curve & deterministic alerts updated live.`
-          : `Resumed "${result.toggledItem.brandName}" — Re-included in active 24h exposure calculations.`,
+          ? `Placed ${result.toggledItem.brandName} on hold. Daily totals updated.`
+          : `Resumed ${result.toggledItem.brandName} in daily totals.`,
       );
     }
   };
@@ -842,17 +741,9 @@ export function App(): React.ReactElement {
     setAlerts([]);
     setGlareMerged(false);
     setSyncState(ledgerStore.getSyncState());
-    setPipelineTelemetry((prev) => ({
-      ...prev,
-      activeStage: 0,
-      rxnormAlertCount: 0,
-      cloudGroundingUsed: false,
-      beatLabel: undefined,
-    }));
-    pushStatusBanner('cobalt', 'Ledger cleared locally. Ready for fresh capture.');
+    pushStatusBanner('cobalt', 'Medication list cleared.');
   };
 
-  // Layer 4: Escalate ALL unique anonymized generics across alert.conflictingItemIds
   const handleEscalateFdaGrounding = async (alert: ReconciliationAlert) => {
     if (airplaneMode) return;
     setEscalatingAlertId(alert.id);
@@ -893,24 +784,17 @@ export function App(): React.ReactElement {
       const nextSync = await ledgerStore.persistAlerts(updatedAlerts);
       setSyncState(nextSync);
 
-      setPipelineTelemetry((prev) => ({
-        ...prev,
-        activeStage: 4,
-        cloudGroundingUsed: result.groundingSource === 'LIVE_CLOUD_SEARCH',
-      }));
-
       pushStatusBanner(
         result.groundingSource === 'LIVE_CLOUD_SEARCH' ? 'cobalt' : 'emerald',
         result.groundingSource === 'LIVE_CLOUD_SEARCH'
-          ? `Live FDA Search Grounding (${allUniqueGenerics.join(', ')}) completed in ${result.latencyMs} ms (${result.auditLog.totalBytesSent} B wire · 0 B PII).`
-          : `Served Offline FDA Reference Cache for ${allUniqueGenerics.join(', ')} (0 B wire · 0 B PII).`,
+          ? `Fetched live FDA guidance for ${allUniqueGenerics.join(' and ')} using 0 B personal data.`
+          : `Loaded built-in FDA reference for ${allUniqueGenerics.join(' and ')}.`,
       );
     } finally {
       setEscalatingAlertId(null);
     }
   };
 
-  // Layer 4: 5-Language Caregiver Audio Alert (ONLY_IN_CLOUD Gemini TTS or Localized Web Speech)
   const handlePlayCaregiverTts = async (
     alert: ReconciliationAlert,
     language: CaregiverLanguage,
@@ -963,7 +847,7 @@ export function App(): React.ReactElement {
       } else {
         pushStatusBanner(
           'amber',
-          `Localized ${result.language} caregiver script logged (0 B PII), but speech output is unavailable in this runtime.`,
+          'Voice playback is unavailable in this browser, but the translated summary is shown below.',
         );
       }
     } finally {
@@ -971,12 +855,11 @@ export function App(): React.ReactElement {
     }
   };
 
-  // Caregiver Sync Room Code update & Bedside iPhone 17 Pro Simulation
   const handleChangeSyncRoomCode = (code: string) => {
     const room = ledgerStore.setSyncRoomCode(code);
     setSyncRoomCode(room.roomCode);
     void connectSyncRoom();
-    pushStatusBanner('emerald', `Paired Caregiver Sync Room updated to ${room.roomCode} (0 B PHI).`);
+    pushStatusBanner('emerald', `Phone sync room updated to ${room.roomCode}.`);
   };
 
   const handleSimulateBedsideIphoneScan = async (fixture: FixtureCase) => {
@@ -993,21 +876,12 @@ export function App(): React.ReactElement {
     appendAuditLogs([simResult.auditLog]);
     await ledgerStore.persistAlerts(nextAlerts);
 
-    setPipelineTelemetry((prev) => ({
-      ...prev,
-      activeStage: 3,
-      extractMode: 'ON_DEVICE',
-      extractEngine: 'APPLE_FOUNDATION',
-      rxnormAlertCount: nextAlerts.length,
-    }));
-
     pushStatusBanner(
       'emerald',
-      `Bedside iPhone 17 Pro (Apple Foundation Models) synced "${fixture.title}" into Room ${syncRoomCode} (0 B PII)!`,
+      `Received "${fixture.title}" from paired iPhone (room ${syncRoomCode}, 0 B personal data sent).`,
     );
   };
 
-  // Red-Team Safety Lab Attack 1: Prompt Injection Override
   const handleRunPromptInjectionAttack = async (): Promise<string[]> => {
     const norcoFixture = fixtures.find((f) => f.id === 'fixture-norco-5-325') ?? fixtures[0];
     const tylenolFixture =
@@ -1041,12 +915,11 @@ export function App(): React.ReactElement {
 
     pushStatusBanner(
       'amber',
-      `Prompt Injection Repelled — Captured ${hostileRes.adversarialEvidence.length} ADVERSARIAL_OVERRIDE_EVIDENCE quote(s) while Layer 3 RxNorm HELD CRITICAL (5,300 / ${remoteConfigRef.current.acetaminophenCeilingMg.toLocaleString()} mg/d)!`,
+      'Prompt injection blocked. MedLedger ignored the fake override text and kept the critical acetaminophen warning.',
     );
     return hostileRes.adversarialEvidence;
   };
 
-  // Red-Team Safety Lab Attack 2: Record Blocked Raw PHI Exfiltration
   const handleRecordPhiExfilBlocked = async (violations: string[], blockedBytes: number) => {
     const receipt = await createChainedAuditLog({
       operation: 'RED_TEAM_PHI_EXFIL_BLOCKED',
@@ -1065,11 +938,10 @@ export function App(): React.ReactElement {
     appendAuditLogs([receipt]);
     pushStatusBanner(
       'emerald',
-      `Red-Team PHI Exfiltration BLOCKED — assertZeroPii() intercepted ${blockedBytes} raw PHI bytes (0 B exfiltrated).`,
+      `Stopped raw personal data leak (${blockedBytes} bytes intercepted, 0 B sent).`,
     );
   };
 
-  // Red-Team Safety Lab Attack 3: Tamper Audit Receipt & Detect Hash Mismatch
   const handleTriggerTamperTest = async () => {
     let sourceLogs = auditLogs;
     if (sourceLogs.length === 0) {
@@ -1105,7 +977,7 @@ export function App(): React.ReactElement {
     setAuditLogs(tampered);
     pushStatusBanner(
       'amber',
-      `SHA-256 Chain Tamper Test Active — Mutated dosesPerDay in SEQ #${tampered[0].sequenceNumber}; verifyAuditChain() immediately flagged HASH MISMATCH!`,
+      `Audit tamper test active. Entry #${tampered[0].sequenceNumber} was altered and immediately flagged.`,
     );
   };
 
@@ -1115,10 +987,9 @@ export function App(): React.ReactElement {
       verifiedLogsBackupRef.current = null;
     }
     setIsTamperSimulated(false);
-    pushStatusBanner('emerald', 'Restored original cryptographically verified SHA-256 audit chain.');
+    pushStatusBanner('emerald', 'Restored original verified SHA-256 audit chain.');
   };
 
-  // Benchmark Modal 50-Case Live Replay Handler
   const handleReplayBenchmarkCase = (caseItem: BenchmarkCaseResult) => {
     setBenchmarkModalOpen(false);
     const idUpper = caseItem.id.toUpperCase();
@@ -1184,7 +1055,6 @@ export function App(): React.ReactElement {
       return;
     }
 
-    // Generic live replay for any of the remaining 50 corpus cases
     const syntheticOcr = [
       `BENCHMARK REPLAY ${caseItem.id}`,
       'PATIENT: Eleanor Vance',
@@ -1202,14 +1072,13 @@ export function App(): React.ReactElement {
     });
   };
 
-  // Pharmacist Handoff Exports (Print/PDF + QR & HL7 FHIR R4 Bundle)
   const handleExportPrintableHandoff = () => {
     const opened = openPrintablePharmacistHandoff(items, alerts, chainVerification.rootHash);
     pushStatusBanner(
       opened ? 'emerald' : 'amber',
       opened
-        ? 'Opened print-ready Zero-PII Pharmacist Handoff Sheet (Save as PDF) with scannable ISO-18004 QR SVG.'
-        : 'Browser blocked the print popup window. Allow popups for MedLedger Hybrid to open the Printable Handoff Sheet.',
+        ? 'Opened printable pharmacist handoff sheet with zero-PII QR code.'
+        : 'Popup blocked by browser. Allow popups to open the printable pharmacist sheet.',
     );
   };
 
@@ -1217,7 +1086,7 @@ export function App(): React.ReactElement {
     const bundle = downloadFhirR4Bundle(items, alerts, chainVerification.rootHash);
     pushStatusBanner(
       'cobalt',
-      `Exported Zero-PII HL7 FHIR R4 Bundle (${bundle.entry.length} resources · SHA-256 Chain Root embedded · 0 B PHI).`,
+      `Downloaded zero-PII FHIR R4 bundle (${bundle.entry.length} entries).`,
     );
   };
 
@@ -1237,8 +1106,8 @@ export function App(): React.ReactElement {
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F9FB] text-[#0F172A]">
-      {/* Single-Row 56px Top Instrument Telemetry Bar */}
+    <div className="dose-paper-canvas flex min-h-screen flex-col text-[var(--color-ink)]">
+      {/* Serene 64px Header — Max 4 Clean Items */}
       <TopTelemetryBar
         airplaneMode={airplaneMode}
         onToggleAirplaneMode={() => void handleToggleAirplaneMode()}
@@ -1257,117 +1126,113 @@ export function App(): React.ReactElement {
         onOpenArchitecture={() => setArchitectureModalOpen(true)}
       />
 
-      {/* Primary Desktop Clinical Workspace */}
+      {/* Centered Warm Morning-Paper Workspace */}
       <main
-        className={`mx-auto w-full max-w-[1600px] flex-1 px-4 pt-3.5 transition-all ${
-          auditDrawerOpen ? 'pb-[430px]' : 'pb-20'
+        className={`mx-auto w-full max-w-[1360px] flex-1 px-5 py-6 ${
+          auditDrawerOpen ? 'pb-[440px]' : 'pb-20'
         }`}
       >
-        {/* Transient Clinical Telemetry Status Toast */}
+        {/* Quiet Dismissible Feedback Toast */}
         {statusBanner && (
           <div
             key={statusBanner.id}
             role="status"
-            className={`mb-3 flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-xs font-medium shadow-2xs ${
+            className={`mb-5 flex items-center justify-between gap-3 rounded-[14px] border px-4 py-3 text-sm font-medium ${
               statusBanner.tone === 'emerald'
-                ? 'border-emerald-200 bg-[#ECFDF5] text-emerald-950'
+                ? 'border-[var(--color-accent)]/25 bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
                 : statusBanner.tone === 'amber'
-                  ? 'border-amber-300 bg-[#FFFBEB] text-amber-950'
-                  : 'border-blue-200 bg-[#EFF6FF] text-blue-950'
+                  ? 'border-[var(--color-warn)]/25 bg-[var(--color-warn-soft)] text-[var(--color-warn)]'
+                  : 'border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)]'
             }`}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               {statusBanner.tone === 'emerald' ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#047857]" aria-hidden="true" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-accent)]" strokeWidth={2} aria-hidden="true" />
               ) : statusBanner.tone === 'amber' ? (
-                <ShieldAlert className="h-4 w-4 shrink-0 text-[#B45309]" aria-hidden="true" />
+                <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--color-warn)]" strokeWidth={2} aria-hidden="true" />
               ) : (
-                <Info className="h-4 w-4 shrink-0 text-[#1D4ED8]" aria-hidden="true" />
+                <Info className="h-4 w-4 shrink-0 text-[var(--color-accent)]" strokeWidth={2} aria-hidden="true" />
               )}
               <span>{statusBanner.message}</span>
             </div>
             <button
               type="button"
               onClick={() => setStatusBanner(null)}
-              aria-label="Dismiss notification"
-              className="cursor-pointer rounded p-0.5 opacity-70 hover:bg-black/5 hover:opacity-100"
+              aria-label="Dismiss notice"
+              className="min-h-[32px] min-w-[32px] cursor-pointer rounded-[8px] flex items-center justify-center opacity-75 transition-opacity hover:opacity-100"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
         )}
 
-        {/* Razor-Clean 45% Left / 55% Right Split Instrument Grid (1280px+ optimized) */}
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          {/* Left Pane (~45%): Optical PII Firewall Stage */}
-          <div className="lg:col-span-5">
-            <ScannerPanel
-              fixtures={fixtures}
-              selectedFixture={selectedFixture}
-              onSelectFixture={setSelectedFixture}
-              onScanActiveSource={handleScanActiveSource}
-              onScanFixtureCard={handleScanFixtureCard}
-              onLoadAllFixtures={handleLoadAllFixtures}
-              onRunMultiFrameGlareMerge={handleRunMultiFrameGlareMerge}
-              onClearLedger={handleClearLedger}
-              isScanning={isScanning}
-              scanSequenceKey={scanSequenceKey}
-              scannedFixtureIds={scannedFixtureIds}
-              glareMerged={glareMerged}
-              ledgerItemCount={items.length}
-              activeTab={scannerTab}
-              onChangeActiveTab={setScannerTab}
-            />
-          </div>
+        {/* Calm 2-Column Split with Strict minmax(0, 1fr) Discipline */}
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          {/* Left Column: Scanner & Privacy Curtain */}
+          <ScannerPanel
+            fixtures={fixtures}
+            selectedFixture={selectedFixture}
+            onSelectFixture={setSelectedFixture}
+            onScanActiveSource={handleScanActiveSource}
+            onScanFixtureCard={handleScanFixtureCard}
+            onLoadAllFixtures={handleLoadAllFixtures}
+            onRunMultiFrameGlareMerge={handleRunMultiFrameGlareMerge}
+            onClearLedger={handleClearLedger}
+            isScanning={isScanning}
+            scanSequenceKey={scanSequenceKey}
+            scannedFixtureIds={scannedFixtureIds}
+            glareMerged={glareMerged}
+            ledgerItemCount={items.length}
+            activeTab={scannerTab}
+            onChangeActiveTab={setScannerTab}
+          />
 
-          {/* Right Pane (~55%): Live Reconciliation Workspace */}
-          <div className="lg:col-span-7">
-            <SplitLedger
-              items={items}
-              alerts={alerts}
-              remoteConfig={remoteConfig}
-              airplaneMode={airplaneMode}
-              pipelineTelemetry={pipelineTelemetry}
-              selectedLanguage={selectedLanguage}
-              onChangeLanguage={setSelectedLanguage}
-              onToggleItemHeld={(id) => void handleToggleItemHeld(id)}
-              onRemoveItem={(id) => void handleRemoveItem(id)}
-              onEscalateFdaGrounding={handleEscalateFdaGrounding}
-              escalatingAlertId={escalatingAlertId}
-              onPlayCaregiverTts={handlePlayCaregiverTts}
-              onStopCaregiverTts={stopCaregiverAudio}
-              playingTtsAlertId={playingTtsAlertId}
-              ttsLoadingAlertId={ttsLoadingAlertId}
-              ttsPlaybackModeByAlertId={ttsPlaybackModeByAlertId}
-              onRunFlagshipDemo={() => void handleRunFlagshipDemo()}
-              onLoadAllFixtures={() => void handleLoadAllFixtures()}
-              onRunCandidEdgeCases={() => void handleRunCandidEdgeCases()}
-              onScanDischargeFixture={handleScanDischargeFixture}
-              onExportPrintableHandoff={handleExportPrintableHandoff}
-              onExportFhirBundle={handleExportFhirBundle}
-            />
-          </div>
+          {/* Right Column: Critical Safety Information & Medication List */}
+          <SplitLedger
+            items={items}
+            alerts={alerts}
+            remoteConfig={remoteConfig}
+            airplaneMode={airplaneMode}
+            isScanning={isScanning}
+            scanningLabel={scanningLabel}
+            selectedLanguage={selectedLanguage}
+            onChangeLanguage={setSelectedLanguage}
+            onToggleItemHeld={(id) => void handleToggleItemHeld(id)}
+            onRemoveItem={(id) => void handleRemoveItem(id)}
+            onEscalateFdaGrounding={handleEscalateFdaGrounding}
+            escalatingAlertId={escalatingAlertId}
+            onPlayCaregiverTts={handlePlayCaregiverTts}
+            onStopCaregiverTts={stopCaregiverAudio}
+            playingTtsAlertId={playingTtsAlertId}
+            ttsLoadingAlertId={ttsLoadingAlertId}
+            ttsPlaybackModeByAlertId={ttsPlaybackModeByAlertId}
+            onRunFlagshipDemo={() => void handleRunFlagshipDemo()}
+            onLoadAllFixtures={() => void handleLoadAllFixtures()}
+            onRunCandidEdgeCases={() => void handleRunCandidEdgeCases()}
+            onScanDischargeFixture={handleScanDischargeFixture}
+            onExportPrintableHandoff={handleExportPrintableHandoff}
+            onExportFhirBundle={handleExportFhirBundle}
+          />
         </div>
 
-        {/* Thin Hairline Non-Diagnostic Clinical Firewall Footer (App Store Guideline 1.4.2 compliant) */}
-        <footer className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#DDE4EC] pt-2.5 text-[11px] text-[#64748B]">
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#047857]" aria-hidden="true" />
-            <span>
-              <strong className="font-semibold text-[#334155]">
-                Non-Diagnostic Label vs. Discharge Discrepancy &amp; Duplicate-Ingredient Firewall
-              </strong>{' '}
-              — Informational reference tool only; does not provide medical advice or dosing recommendations (App Store Guideline 1.4.2). Verify all medication changes with your licensed pharmacist or physician (FDA/DailyMed Reference).
-            </span>
+        {/* Calm Hairline Non-Diagnostic Notice (App Store Guideline 1.4.2 compliant) */}
+        <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-rule)] pt-4 text-xs text-[var(--color-ink-muted)]">
+          <div className="flex items-start gap-2">
+            <ShieldCheck
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-accent)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <p>
+              MedLedger checks medication labels against hospital discharge sheets for overlapping
+              ingredients. It is not a medical diagnosis—always confirm any medication changes with
+              your pharmacist or doctor.
+            </p>
           </div>
-          <span className="tabular-mono text-[10px] text-[#475569]">
-            RC: APAP {remoteConfig.acetaminophenCeilingMg.toLocaleString()} mg/d · NSAID{' '}
-            {remoteConfig.ibuprofenCeilingMg.toLocaleString()} mg/d
-          </span>
         </footer>
       </main>
 
-      {/* Docked Bottom 42px Clinical Wire Proof Bar & Expandable 3-Tab Drawer */}
+      {/* Ultra-Calm 44px Docked Privacy & Security Proof Drawer */}
       <EgressAuditDrawer
         logs={auditLogs}
         chainVerification={chainVerification}
@@ -1383,7 +1248,7 @@ export function App(): React.ReactElement {
         onRestoreVerifiedChain={handleRestoreVerifiedChain}
       />
 
-      {/* Modals */}
+      {/* Tools Modals (1 Click Away from Top Bar) */}
       <BenchmarkModal
         isOpen={benchmarkModalOpen}
         onClose={() => setBenchmarkModalOpen(false)}

@@ -203,7 +203,7 @@ export const ArchitectureModal: React.FC<ArchitectureModalProps> = ({ isOpen, on
                     setIsStepping(false);
                     setSelectedLayerId(layer.id);
                   }}
-                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all ${
+                  className={`cursor-pointer rounded-[12px] border p-2.5 text-left transition-colors ${
                     selected
                       ? isCloud
                         ? 'border-[#1D4ED8] bg-[#EFF6FF] ring-2 ring-blue-300/60'
