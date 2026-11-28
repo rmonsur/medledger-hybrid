@@ -2,7 +2,7 @@
 # ==============================================================================
 # MedLedger Hybrid (#BuildHybridAI 2026) — Stage-One Kill Gate & Secret Hygiene Audit
 #
-# Verifies all 7 mandatory hackathon compliance & architectural safety gates:
+# Verifies all 8 mandatory hackathon compliance & v3.5 architectural safety gates:
 #   Gate 1: Apache-2.0 LICENSE present at repository root
 #   Gate 2: Zero committed Firebase plists, .env files, service account JSONs,
 #           private keys, or real FIREBASE_APPCHECK_DEBUG_TOKEN UUIDs
@@ -13,7 +13,11 @@
 #           PREFER_ON_DEVICE, or SystemLanguageModel.default sessions
 #   Gate 6: Verified 3-layer LanguageModel fail-open guard in web/src/lib/hybridRouter.ts
 #   Gate 7: Verified zero real patient PII (all synthetic fixtures use fictional
-#           personas & NANPA 555 exchange numbers)
+#           personas & NANPA 555 exchange numbers, incl. ios/.../ClinicalData)
+#   Gate 8: Verified v3.5 cryptographic hash-chain (`verifyAuditChain`), Gatekeeper
+#           forensic detector (`detectPromptInjectionEvidence`), limited-use App Check
+#           tokens, zero fake "Margaret Chen" upload fallback, and `syncRooms`
+#           zero-PII Firestore rules (`piiBytesSent == 0`)
 #
 # Usage:
 #   bash scripts/secret-hygiene-audit.sh
@@ -297,13 +301,90 @@ if [[ -n "$SHARED_SSN_HITS" ]]; then
 fi
 
 if [[ -z "$GATE7_ERRORS" ]]; then
-  pass_gate 7 "Zero Real Patient PII" "Confirmed 100% synthetic fixtures with fictional personas, NANPA 555-01xx phone numbers, and 0 real patient identifiers."
+  pass_gate 7 "Zero Real Patient PII" "Confirmed 100% synthetic fixtures (including ios/MedLedgerHybrid/ClinicalData) with fictional personas, NANPA 555-01xx phone numbers, and 0 real patient identifiers."
 else
   fail_gate 7 "Zero Real Patient PII" "$GATE7_ERRORS"
 fi
 
+# ------------------------------------------------------------------------------
+# Gate 8: v3.5 Cryptographic & Gatekeeper Integrity Checks
+# ------------------------------------------------------------------------------
+WEB_PII="${REPO_ROOT}/web/src/lib/piiFirewall.ts"
+IOS_PII="${REPO_ROOT}/ios/MedLedgerHybrid/Core/PIIFirewall.swift"
+WEB_SCANNER="${REPO_ROOT}/web/src/components/ScannerPanel.tsx"
+FIRESTORE_RULES="${REPO_ROOT}/firebase/firestore.rules"
+IOS_CLINICAL_DATA="${REPO_ROOT}/ios/MedLedgerHybrid/ClinicalData"
+
+GATE8_ERRORS=""
+
+# 8a. Tamper-evident SHA-256 audit hash-chain verifier on both platforms
+if [[ ! -f "$WEB_ROUTER" ]] || ! grep -qE '\bverifyAuditChain\b' "$WEB_ROUTER"; then
+  GATE8_ERRORS="${GATE8_ERRORS}Missing verifyAuditChain in web/src/lib/hybridRouter.ts; "
+fi
+if [[ ! -f "$IOS_ROUTER" ]] || ! grep -qE '\bverifyAuditChain\b' "$IOS_ROUTER"; then
+  GATE8_ERRORS="${GATE8_ERRORS}Missing verifyAuditChain in ios/MedLedgerHybrid/Core/HybridAIRouter.swift; "
+fi
+
+# 8b. Gatekeeper forensic prompt-injection evidence detector on both platforms
+if [[ ! -f "$WEB_PII" ]] || ! grep -qE '\bdetectPromptInjectionEvidence\b' "$WEB_PII"; then
+  GATE8_ERRORS="${GATE8_ERRORS}Missing detectPromptInjectionEvidence in web/src/lib/piiFirewall.ts; "
+fi
+if [[ ! -f "$IOS_PII" ]] || ! grep -qE '\bdetectPromptInjectionEvidence\b' "$IOS_PII"; then
+  GATE8_ERRORS="${GATE8_ERRORS}Missing detectPromptInjectionEvidence in ios/MedLedgerHybrid/Core/PIIFirewall.swift; "
+fi
+
+# 8c. Limited-use App Check tokens enabled on Firebase AI Logic clients
+if [[ ! -f "$WEB_ROUTER" ]] || ! grep -qE 'useLimitedUseAppCheckTokens:[[:space:]]*true' "$WEB_ROUTER"; then
+  GATE8_ERRORS="${GATE8_ERRORS}Missing useLimitedUseAppCheckTokens: true in web/src/lib/hybridRouter.ts; "
+fi
+if [[ ! -f "$IOS_ROUTER" ]] || ! grep -qE 'useLimitedUseAppCheckTokens:[[:space:]]*true' "$IOS_ROUTER"; then
+  GATE8_ERRORS="${GATE8_ERRORS}Missing useLimitedUseAppCheckTokens: true in ios/MedLedgerHybrid/Core/HybridAIRouter.swift; "
+fi
+
+# 8d. Zero fake "Margaret Chen" upload fallback remaining in Web ScannerPanel
+if [[ ! -f "$WEB_SCANNER" ]]; then
+  GATE8_ERRORS="${GATE8_ERRORS}Missing web/src/components/ScannerPanel.tsx; "
+elif grep -qi 'Margaret Chen' "$WEB_SCANNER"; then
+  GATE8_ERRORS="${GATE8_ERRORS}Found forbidden fake 'Margaret Chen' upload fallback in web/src/components/ScannerPanel.tsx; "
+fi
+
+# 8e. Zero-PII syncRooms rules (piiBytesSent == 0 + isValidEgressAuditLog) in firebase/firestore.rules
+if [[ ! -f "$FIRESTORE_RULES" ]]; then
+  GATE8_ERRORS="${GATE8_ERRORS}Missing firebase/firestore.rules; "
+else
+  if ! grep -qE 'match[[:space:]]+/syncRooms/' "$FIRESTORE_RULES"; then
+    GATE8_ERRORS="${GATE8_ERRORS}Missing match /syncRooms/{roomCode} rule in firebase/firestore.rules; "
+  fi
+  if ! grep -qE 'data\.piiBytesSent[[:space:]]*==[[:space:]]*0' "$FIRESTORE_RULES"; then
+    GATE8_ERRORS="${GATE8_ERRORS}Missing data.piiBytesSent == 0 invariant in firebase/firestore.rules; "
+  fi
+  SYNC_AUDIT_CHECK="$(
+    awk '
+      /match[[:space:]]+\/syncRooms\// { in_sync=1 }
+      in_sync && /isValidEgressAuditLog\(\)/ { found=1 }
+      END { if (found == 1) print "OK" }
+    ' "$FIRESTORE_RULES"
+  )"
+  if [[ "$SYNC_AUDIT_CHECK" != "OK" ]]; then
+    GATE8_ERRORS="${GATE8_ERRORS}syncRooms/auditLogs does not enforce isValidEgressAuditLog() (piiBytesSent == 0) in firebase/firestore.rules; "
+  fi
+fi
+
+# 8f. Verify migrated iOS ClinicalData JSON bundles exist
+for data_file in "fixtures-manifest.json" "rxnorm-synonym-table.json" "benchmark-results.json"; do
+  if [[ ! -f "${IOS_CLINICAL_DATA}/${data_file}" ]]; then
+    GATE8_ERRORS="${GATE8_ERRORS}Missing ios/MedLedgerHybrid/ClinicalData/${data_file}; "
+  fi
+done
+
+if [[ -z "$GATE8_ERRORS" ]]; then
+  pass_gate 8 "v3.5 Cryptographic & Gatekeeper Integrity" "Verified dual-platform verifyAuditChain & detectPromptInjectionEvidence, useLimitedUseAppCheckTokens: true, 0 fake upload fallbacks, syncRooms zero-PII rules, & iOS ClinicalData bundles."
+else
+  fail_gate 8 "v3.5 Cryptographic & Gatekeeper Integrity" "$GATE8_ERRORS"
+fi
+
 echo "========================================================================"
-printf " Audit Summary: %d PASSED, %d FAILED (7/7 Stage-One Kill Gates)\n" "$PASS_COUNT" "$FAIL_COUNT"
+printf " Audit Summary: %d PASSED, %d FAILED (8/8 Stage-One & v3.5 Integrity Gates)\n" "$PASS_COUNT" "$FAIL_COUNT"
 echo "========================================================================"
 
 if [[ "$FAIL_COUNT" -ne 0 ]]; then
