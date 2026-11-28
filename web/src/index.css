@@ -77,13 +77,13 @@
     opacity: 0;
   }
   15% {
-    opacity: 0.9;
+    opacity: 0.95;
   }
   85% {
-    opacity: 0.9;
+    opacity: 0.95;
   }
   100% {
-    transform: translateY(420%);
+    transform: translateY(520%);
     opacity: 0;
   }
 }
@@ -94,7 +94,41 @@
     opacity: 1;
   }
   50% {
-    opacity: 0.4;
+    opacity: 0.38;
+  }
+}
+
+@keyframes waveformBounce {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes dangerRingPulse {
+  0% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+}
+
+@keyframes wireBarFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(16, 185, 129, 0);
   }
 }
 
@@ -103,11 +137,26 @@
 }
 
 .animate-scan-sweep {
-  animation: opticalScanSweep 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: opticalScanSweep 950ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 .animate-live-dot {
   animation: subtlePulseDot 1.8s ease-in-out infinite;
+}
+
+.animate-waveform-bar {
+  transform-origin: bottom;
+  animation: waveformBounce 760ms ease-in-out infinite;
+}
+
+.animate-danger-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dangerRingPulse 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.animate-wire-flash {
+  animation: wireBarFlash 850ms ease-out 2;
 }
 
 /* Precision thin scrollbars for clinical tables & audit inspector */
@@ -132,7 +181,10 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-pii-snap,
   .animate-scan-sweep,
-  .animate-live-dot {
+  .animate-live-dot,
+  .animate-waveform-bar,
+  .animate-danger-ring,
+  .animate-wire-flash {
     animation: none !important;
     transition: none !important;
   }

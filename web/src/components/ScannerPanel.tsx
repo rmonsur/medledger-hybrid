@@ -1,19 +1,30 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  Camera,
   CheckCircle2,
-  Eye,
-  EyeOff,
+  Cpu,
   FileText,
+  Layers,
   Lock,
   Pill,
   RefreshCw,
+  RotateCw,
   ScanLine,
   ShieldCheck,
+  SlidersHorizontal,
+  Square,
   Trash2,
   Upload,
 } from 'lucide-react';
+import { Bottle3DUnwrapper } from '@/components/Bottle3DUnwrapper';
+import { OpticalFirewallSlider } from '@/components/OpticalFirewallSlider';
+import { CANDID_EDGE_FIXTURES } from '@/lib/hybridRouter';
+import { runLocalOpticalOcr } from '@/lib/localOcr';
 import { redactImageOnCanvas, redactTextPii } from '@/lib/piiFirewall';
 import type { FixtureCase, PiiRegion, SourceType } from '@/types/medledger';
+
+export type ScannerStageTab = 'CYLINDER_3D' | 'CURTAIN_SLIDER' | 'CAMERA_UPLOAD';
 
 export interface CustomScanPayload {
   rawOcrText: string;
@@ -28,37 +39,18 @@ export interface ScannerPanelProps {
   onSelectFixture: (fixture: FixtureCase) => void;
   onScanActiveSource: (payload: CustomScanPayload) => Promise<void>;
   onScanFixtureCard: (fixture: FixtureCase) => Promise<void>;
+  onLoadAllFixtures: () => Promise<void>;
+  onRunMultiFrameGlareMerge: (fixture: FixtureCase) => Promise<void>;
   onClearLedger: () => void;
   isScanning: boolean;
   scanSequenceKey: number;
   scannedFixtureIds: Set<string>;
+  glareMerged: boolean;
   ledgerItemCount: number;
+  activeTab: ScannerStageTab;
+  onChangeActiveTab: (tab: ScannerStageTab) => void;
 }
 
-const DEFAULT_CUSTOM_OCR_TEXT = `COMMUNITY CARE PHARMACY #204
-RX NUMBER: RX-9921044
-PATIENT: Margaret Chen
-DOB: 08/19/1951
-ADDRESS: 1840 Oak Ridge Ave, Seattle, WA 98101
-PHONE: (206) 555-0192
-PRESCRIBER: Dr. Samuel Ortiz, MD
-PERCOCET 5/325 MG TABLETS
-Generic: Oxycodone HCl 5 mg / Acetaminophen 325 mg
-TAKE 1 TABLET BY MOUTH EVERY 6 HOURS AS NEEDED FOR PAIN`;
-
-const DEFAULT_CUSTOM_PII_REGIONS: PiiRegion[] = [
-  { label: 'Rx Number', fieldType: 'RX_NUMBER', text: 'RX-9921044', x: 0.14, y: 0.19, width: 0.24, height: 0.06 },
-  { label: 'Patient Name', fieldType: 'NAME', text: 'Margaret Chen', x: 0.14, y: 0.27, width: 0.30, height: 0.06 },
-  { label: 'Date of Birth', fieldType: 'DOB', text: '08/19/1951', x: 0.50, y: 0.27, width: 0.22, height: 0.06 },
-  { label: 'Address', fieldType: 'ADDRESS', text: '1840 Oak Ridge Ave, Seattle, WA 98101', x: 0.14, y: 0.35, width: 0.56, height: 0.06 },
-  { label: 'Phone', fieldType: 'PHONE', text: '(206) 555-0192', x: 0.14, y: 0.43, width: 0.26, height: 0.06 },
-  { label: 'Prescriber', fieldType: 'PRESCRIBER', text: 'Dr. Samuel Ortiz, MD', x: 0.46, y: 0.43, width: 0.32, height: 0.06 },
-];
-
-/**
- * Generates an offline synthetic clinical label frame on an HTML5 Canvas
- * if a bundled image asset is unavailable in a test/dev environment.
- */
 function buildSyntheticClinicalCanvas(
   title: string,
   rawOcrText: string,
@@ -74,25 +66,21 @@ function buildSyntheticClinicalCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
-  // Clean paper surface
   ctx.fillStyle = '#F8FAFC';
   ctx.fillRect(0, 0, width, height);
 
-  // Label border
   ctx.fillStyle = '#FFFFFF';
   ctx.strokeStyle = '#CBD5E1';
   ctx.lineWidth = 3;
   ctx.fillRect(48, 36, width - 96, height - 72);
   ctx.strokeRect(48, 36, width - 96, height - 72);
 
-  // Header strip
   ctx.fillStyle = '#0F172A';
   ctx.fillRect(48, 36, width - 96, 56);
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 20px "IBM Plex Sans", sans-serif';
   ctx.fillText(title.toUpperCase(), 72, 71);
 
-  // Render OCR text lines
   const lines = rawOcrText.split('\n').slice(0, 14);
   ctx.fillStyle = '#1E293B';
   ctx.font = '500 15px "JetBrains Mono", monospace';
@@ -126,10 +114,6 @@ function buildSyntheticClinicalCanvas(
   return canvas.toDataURL('image/png');
 }
 
-/**
- * Splits sanitized OCR text into normal segments and `[REDACTED_*]` tokens
- * for inline emerald badge highlighting.
- */
 function tokenizeSanitizedText(text: string): Array<{ value: string; isRedacted: boolean }> {
   const parts = text.split(/(\[REDACTED_[A-Z_]+\])/g);
   return parts
@@ -146,54 +130,253 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
   onSelectFixture,
   onScanActiveSource,
   onScanFixtureCard,
+  onLoadAllFixtures,
+  onRunMultiFrameGlareMerge,
   onClearLedger,
   isScanning,
   scanSequenceKey,
   scannedFixtureIds,
+  glareMerged,
   ledgerItemCount,
+  activeTab,
+  onChangeActiveTab,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
 
-  const [previewMode, setPreviewMode] = useState<'REDACTED' | 'ORIGINAL'>('REDACTED');
   const [hoveredField, setHoveredField] = useState<string | null>(null);
-  const [customUpload, setCustomUpload] = useState<{
+  const [showSanitizedBuffer, setShowSanitizedBuffer] = useState<boolean>(false);
+
+  // Real local WASM OCR & Live Camera capture state (ZERO fake fallback!)
+  const [customCapture, setCustomCapture] = useState<{
     fileName: string;
     imageDataUrl: string;
     rawOcrText: string;
     sourceType: SourceType;
+    ocrRegions: PiiRegion[];
+    manualRegions: PiiRegion[];
+    ocrConfidence: number | null;
+    ocrDurationMs: number | null;
   } | null>(null);
+
+  const [ocrProgress, setOcrProgress] = useState<{
+    running: boolean;
+    pct: number;
+    status: string;
+    error: string | null;
+  }>({
+    running: false,
+    pct: 0,
+    status: '',
+    error: null,
+  });
+
+  const [cameraState, setCameraState] = useState<{
+    active: boolean;
+    starting: boolean;
+    error: string | null;
+  }>({
+    active: false,
+    starting: false,
+    error: null,
+  });
 
   const [redactedCanvasUrl, setRedactedCanvasUrl] = useState<string>('');
   const [originalFallbackUrl, setOriginalFallbackUrl] = useState<string>('');
-  const [canvasMeta, setCanvasMeta] = useState<{
-    width: number;
-    height: number;
-    regionsMasked: number;
-    usingSyntheticFallback: boolean;
-  }>({
-    width: 0,
-    height: 0,
-    regionsMasked: 0,
-    usingSyntheticFallback: false,
-  });
 
-  const activeTitle = customUpload ? `Uploaded Photo: ${customUpload.fileName}` : selectedFixture.title;
-  const activeImageUrl = customUpload ? customUpload.imageDataUrl : selectedFixture.imageUrl;
-  const activeRawOcrText = customUpload ? customUpload.rawOcrText : selectedFixture.rawOcrText;
-  const activeSourceType: SourceType = customUpload
-    ? customUpload.sourceType
+  const stopCamera = useCallback(() => {
+    if (mediaStreamRef.current) {
+      for (const track of mediaStreamRef.current.getTracks()) {
+        track.stop();
+      }
+      mediaStreamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraState({ active: false, starting: false, error: null });
+  }, []);
+
+  // Automatically release webcam stream when switching away from Camera tab or unmounting
+  useEffect(() => {
+    if (activeTab !== 'CAMERA_UPLOAD' && cameraState.active) {
+      stopCamera();
+    }
+  }, [activeTab, cameraState.active, stopCamera]);
+
+  useEffect(() => {
+    return () => {
+      stopCamera();
+    };
+  }, [stopCamera]);
+
+  const startCamera = async () => {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== 'function'
+    ) {
+      setCameraState({
+        active: false,
+        starting: false,
+        error: 'Camera API unavailable in this browser context. Upload any bottle photo below to run local Tesseract.js WASM OCR.',
+      });
+      return;
+    }
+
+    setCameraState({ active: false, starting: true, error: null });
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+      mediaStreamRef.current = stream;
+      setCameraState({ active: true, starting: false, error: null });
+      window.requestAnimationFrame(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          void videoRef.current.play().catch(() => {
+            // Autoplay blocked cleanly
+          });
+        }
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Camera permission denied or no camera device detected.';
+      setCameraState({
+        active: false,
+        starting: false,
+        error: `Camera unavailable (${message}). Use "Upload Photo" below for 100% local WASM OCR.`,
+      });
+    }
+  };
+
+  // Run 100% local Tesseract.js WASM OCR on an uploaded File or captured canvas frame
+  const runWasmOcrOnSource = async (
+    imageDataUrl: string,
+    ocrSource: File | HTMLCanvasElement | string,
+    fileName: string,
+  ) => {
+    setCustomCapture({
+      fileName,
+      imageDataUrl,
+      rawOcrText: '',
+      sourceType: 'BOTTLE',
+      ocrRegions: [],
+      manualRegions: [],
+      ocrConfidence: null,
+      ocrDurationMs: null,
+    });
+
+    setOcrProgress({
+      running: true,
+      pct: 6,
+      status: 'initializing local tesseract.js wasm worker',
+      error: null,
+    });
+
+    try {
+      const result = await runLocalOpticalOcr(ocrSource, (pct, status) => {
+        setOcrProgress({
+          running: true,
+          pct,
+          status,
+          error: null,
+        });
+      });
+
+      setCustomCapture((prev) =>
+        prev
+          ? {
+              ...prev,
+              rawOcrText: result.rawText,
+              ocrRegions: result.piiRegions,
+              ocrConfidence: result.confidence,
+              ocrDurationMs: result.durationMs,
+            }
+          : null,
+      );
+
+      setOcrProgress({
+        running: false,
+        pct: 100,
+        status: `Local WASM OCR complete (${result.lineCount} lines · ${result.durationMs} ms · 0 B egress)`,
+        error:
+          result.rawText.trim().length === 0
+            ? 'No legible text detected in frame. Edit captured text below or draw manual redaction boxes on the Curtain Slider.'
+            : null,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Local WASM OCR worker error';
+      setOcrProgress({
+        running: false,
+        pct: 0,
+        status: '',
+        error: `Local OCR could not finish (${msg}). You can inspect the frame or enter label text directly below.`,
+      });
+    }
+  };
+
+  const handleCaptureCameraFrame = () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/png');
+    stopCamera();
+    void runWasmOcrOnSource(dataUrl, canvas, `camera-frame-${Date.now().toString(36)}.png`);
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) return;
+      void runWasmOcrOnSource(dataUrl, file, file.name);
+    };
+    reader.readAsDataURL(file);
+    event.target.value = '';
+  };
+
+  const isGlareFixture = selectedFixture.id === 'case-49-curved-glare';
+  const effectiveFixtureOcr =
+    isGlareFixture && glareMerged && selectedFixture.multiFrameCleanOcrText
+      ? selectedFixture.multiFrameCleanOcrText
+      : selectedFixture.rawOcrText;
+
+  const activeTitle = customCapture
+    ? `Local Capture: ${customCapture.fileName}`
+    : selectedFixture.title;
+  const activeImageUrl = customCapture ? customCapture.imageDataUrl : selectedFixture.imageUrl;
+  const activeRawOcrText = customCapture ? customCapture.rawOcrText : effectiveFixtureOcr;
+  const activeSourceType: SourceType = customCapture
+    ? customCapture.sourceType
     : selectedFixture.sourceType;
-  const activePiiRegions = customUpload ? DEFAULT_CUSTOM_PII_REGIONS : selectedFixture.piiRegions;
-  const activeFixtureId = customUpload ? undefined : selectedFixture.id;
+  const activePiiRegions = useMemo(
+    () =>
+      customCapture
+        ? [...customCapture.ocrRegions, ...customCapture.manualRegions]
+        : selectedFixture.piiRegions,
+    [customCapture, selectedFixture.piiRegions],
+  );
+  const activeFixtureId = customCapture ? undefined : selectedFixture.id;
 
-  // Live Layer 1 text PII redaction preview
   const textRedaction = useMemo(() => redactTextPii(activeRawOcrText), [activeRawOcrText]);
   const sanitizedTokens = useMemo(
     () => tokenizeSanitizedText(textRedaction.sanitizedText),
     [textRedaction.sanitizedText],
   );
 
-  // Combined scrubbed field types across optical bounding boxes + text scrubber
   const scrubbedFieldTypes = useMemo(() => {
     const set = new Set<string>([
       ...activePiiRegions.map((r) => r.fieldType),
@@ -202,7 +385,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
     return Array.from(set);
   }, [activePiiRegions, textRedaction.redactedFields]);
 
-  // Layer 1 HTML5 Canvas Optical Redaction Pipeline
+  // Run Layer 1 HTML5 Canvas Optical Redaction Pipeline in memory
   useEffect(() => {
     let cancelled = false;
 
@@ -212,34 +395,14 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
         if (cancelled) return;
         setRedactedCanvasUrl(result.redactedDataUrl);
         setOriginalFallbackUrl('');
-        setCanvasMeta({
-          width: result.width,
-          height: result.height,
-          regionsMasked: result.regionsMasked,
-          usingSyntheticFallback: false,
-        });
       } catch {
         if (cancelled) return;
-        const syntheticRedacted = buildSyntheticClinicalCanvas(
-          activeTitle,
-          activeRawOcrText,
-          activePiiRegions,
-          true,
+        setRedactedCanvasUrl(
+          buildSyntheticClinicalCanvas(activeTitle, activeRawOcrText, activePiiRegions, true),
         );
-        const syntheticOriginal = buildSyntheticClinicalCanvas(
-          activeTitle,
-          activeRawOcrText,
-          activePiiRegions,
-          false,
+        setOriginalFallbackUrl(
+          buildSyntheticClinicalCanvas(activeTitle, activeRawOcrText, activePiiRegions, false),
         );
-        setRedactedCanvasUrl(syntheticRedacted);
-        setOriginalFallbackUrl(syntheticOriginal);
-        setCanvasMeta({
-          width: 960,
-          height: 600,
-          regionsMasked: activePiiRegions.length,
-          usingSyntheticFallback: true,
-        });
       }
     };
 
@@ -250,32 +413,13 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
     };
   }, [activeImageUrl, activePiiRegions, activeRawOcrText, activeTitle]);
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (!dataUrl) return;
-      setCustomUpload({
-        fileName: file.name,
-        imageDataUrl: dataUrl,
-        rawOcrText: DEFAULT_CUSTOM_OCR_TEXT,
-        sourceType: 'BOTTLE',
-      });
-      setPreviewMode('REDACTED');
-    };
-    reader.readAsDataURL(file);
-    event.target.value = '';
-  };
-
-  const handleSelectBundledFixture = (fixture: FixtureCase) => {
-    setCustomUpload(null);
+  const handleSelectFixtureCard = (fixture: FixtureCase) => {
+    setCustomCapture(null);
     onSelectFixture(fixture);
   };
 
   const handleTriggerScan = () => {
+    if (!activeRawOcrText.trim()) return;
     void onScanActiveSource({
       rawOcrText: activeRawOcrText,
       sourceType: activeSourceType,
@@ -284,386 +428,507 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
     });
   };
 
-  const displayImageSrc =
-    previewMode === 'REDACTED'
-      ? redactedCanvasUrl || activeImageUrl
-      : originalFallbackUrl || activeImageUrl;
-
   return (
     <section
       aria-label="Scanner and Optical PII Firewall"
       className="flex flex-col rounded-xl border border-[#DDE4EC] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      {/* Instrument Panel Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4EC] px-4 py-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="rounded bg-[#0F172A] px-1.5 py-0.5 tabular-mono text-[10px] font-bold tracking-wider text-white">
-              LAYER 1
-            </span>
-            <h2 className="text-sm font-bold tracking-tight text-[#0F172A]">
-              Scanner &amp; Optical PII Firewall
-            </h2>
-          </div>
-          <p className="mt-0.5 text-[11px] text-[#64748B]">
-            In-memory HTML5 Canvas redaction paints opaque pixel masks before Layer 2 extraction.
-          </p>
+      {/* Header + 3-Tab Optical Stage Switch */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4EC] px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <span className="rounded bg-[#0F172A] px-1.5 py-0.5 tabular-mono text-[10px] font-bold tracking-wider text-emerald-400">
+            LAYER 1
+          </span>
+          <h2 className="text-xs font-bold tracking-tight text-[#0F172A]">
+            Optical PII Firewall
+          </h2>
         </div>
 
-        {/* Redacted vs Original Segmented Toggle */}
+        {/* Clean 3-Tab Segmented Switch */}
         <div
-          role="group"
-          aria-label="Optical preview mode"
-          className="inline-flex rounded-md border border-[#DDE4EC] bg-[#F7F9FB] p-0.5"
+          role="tablist"
+          aria-label="Optical firewall stage mode"
+          className="inline-flex rounded-md border border-[#DDE4EC] bg-[#F7F9FB] p-0.5 text-[11px] font-semibold"
         >
           <button
             type="button"
-            onClick={() => setPreviewMode('REDACTED')}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-              previewMode === 'REDACTED'
-                ? 'bg-[#047857] text-white shadow-xs'
+            role="tab"
+            aria-selected={activeTab === 'CYLINDER_3D'}
+            onClick={() => onChangeActiveTab('CYLINDER_3D')}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 transition-colors ${
+              activeTab === 'CYLINDER_3D'
+                ? 'bg-[#0F172A] text-white shadow-2xs'
                 : 'text-[#475569] hover:text-[#0F172A]'
             }`}
           >
-            <EyeOff className="h-3 w-3" aria-hidden="true" />
-            Redacted (Zero-PII)
+            <RotateCw className="h-3 w-3" aria-hidden="true" />
+            <span>3D Cylinder</span>
           </button>
           <button
             type="button"
-            onClick={() => setPreviewMode('ORIGINAL')}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-              previewMode === 'ORIGINAL'
-                ? 'bg-[#0F172A] text-white shadow-xs'
+            role="tab"
+            aria-selected={activeTab === 'CURTAIN_SLIDER'}
+            onClick={() => onChangeActiveTab('CURTAIN_SLIDER')}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 transition-colors ${
+              activeTab === 'CURTAIN_SLIDER'
+                ? 'bg-[#047857] text-white shadow-2xs'
                 : 'text-[#475569] hover:text-[#0F172A]'
             }`}
           >
-            <Eye className="h-3 w-3" aria-hidden="true" />
-            Original (Local Only)
+            <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+            <span>Curtain Slider</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'CAMERA_UPLOAD'}
+            onClick={() => onChangeActiveTab('CAMERA_UPLOAD')}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 transition-colors ${
+              activeTab === 'CAMERA_UPLOAD'
+                ? 'bg-[#1D4ED8] text-white shadow-2xs'
+                : 'text-[#475569] hover:text-[#0F172A]'
+            }`}
+          >
+            <Camera className="h-3 w-3" aria-hidden="true" />
+            <span>Camera / Upload</span>
           </button>
         </div>
       </div>
 
-      {/* Live HTML5 Canvas Optical Redaction Viewport */}
-      <div className="p-4">
-        <div className="clinical-grid-bg relative overflow-hidden rounded-lg border border-[#CBD5E1]">
-          {/* Viewport Top Status Ribbon */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4EC] bg-white/95 px-3 py-1.5 backdrop-blur-xs">
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                className={`rounded px-1.5 py-0.5 tabular-mono text-[10px] font-bold uppercase ${
-                  activeSourceType === 'DISCHARGE'
-                    ? 'border border-blue-200 bg-blue-50 text-[#1D4ED8]'
-                    : 'border border-slate-200 bg-slate-100 text-[#334155]'
-                }`}
-              >
-                {activeSourceType}
-              </span>
-              <span className="truncate text-xs font-semibold text-[#0F172A]">{activeTitle}</span>
-            </div>
+      <div className="space-y-3 p-3.5">
+        {/* TAB 1: Interactive 3D Rotating Amber Pill Bottle */}
+        {activeTab === 'CYLINDER_3D' && (
+          <Bottle3DUnwrapper
+            title={activeTitle}
+            imageUrl={originalFallbackUrl || activeImageUrl}
+            redactedImageUrl={redactedCanvasUrl || activeImageUrl}
+            piiRegions={activePiiRegions}
+            isGlareCase={isGlareFixture && !glareMerged}
+            isScanning={isScanning}
+            onCompleteMultiFrameUnwrap={
+              isGlareFixture && !glareMerged
+                ? () => void onRunMultiFrameGlareMerge(selectedFixture)
+                : undefined
+            }
+          />
+        )}
 
-            {previewMode === 'REDACTED' ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded border border-emerald-200 bg-[#ECFDF5] px-2 py-0.5 tabular-mono text-[10px] font-bold text-[#047857]">
-                <Lock className="h-3 w-3" aria-hidden="true" />
-                PIXEL MASK ACTIVE · pii_bytes: 0
-              </span>
-            ) : (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 tabular-mono text-[10px] font-bold text-[#B45309]">
-                LOCAL RAM ONLY · NEVER TRANSMITTED
-              </span>
-            )}
-          </div>
+        {/* TAB 2: Tactile Pointer-Draggable Emerald Optical Shield Curtain */}
+        {activeTab === 'CURTAIN_SLIDER' && (
+          <OpticalFirewallSlider
+            title={activeTitle}
+            originalSrc={originalFallbackUrl || activeImageUrl}
+            redactedSrc={redactedCanvasUrl || activeImageUrl}
+            piiRegions={activePiiRegions}
+            hoveredField={hoveredField}
+            isScanning={isScanning}
+            scanSequenceKey={scanSequenceKey}
+            allowManualBrush={Boolean(customCapture)}
+            manualRegionCount={customCapture?.manualRegions.length ?? 0}
+            onAddManualRegion={(region) =>
+              setCustomCapture((prev) =>
+                prev ? { ...prev, manualRegions: [...prev.manualRegions, region] } : null,
+              )
+            }
+            onClearManualRegions={() =>
+              setCustomCapture((prev) => (prev ? { ...prev, manualRegions: [] } : null))
+            }
+          />
+        )}
 
-          {/* Image + Interactive Snapping Bounding-Box Stage */}
-          <div className="relative flex min-h-[250px] items-center justify-center p-2">
-            <div className="relative w-full overflow-hidden rounded border border-slate-300/70 bg-white shadow-xs">
-              <img
-                src={displayImageSrc}
-                alt={
-                  previewMode === 'REDACTED'
-                    ? `Redacted zero-PII canvas output for ${activeTitle}`
-                    : `Local unredacted preview for ${activeTitle}`
-                }
-                className="block h-auto w-full object-contain select-none"
-              />
-
-              {/* Live Snapping Redaction Bounding-Box Overlays */}
-              <div
-                key={`${activeTitle}-${previewMode}-${scanSequenceKey}`}
-                className="pointer-events-none absolute inset-0"
-                aria-hidden="true"
-              >
-                {activePiiRegions.map((region, idx) => {
-                  const isHighlighted =
-                    hoveredField !== null && hoveredField === region.fieldType;
-                  const delayMs = Math.min(idx * 45, 270);
-
-                  if (previewMode === 'REDACTED') {
-                    return (
-                      <div
-                        key={`${region.fieldType}-${idx}`}
-                        style={{
-                          left: `${region.x * 100}%`,
-                          top: `${region.y * 100}%`,
-                          width: `${region.width * 100}%`,
-                          height: `${region.height * 100}%`,
-                          animationDelay: `${delayMs}ms`,
-                        }}
-                        className={`animate-pii-snap absolute rounded-[2px] border transition-all ${
-                          isHighlighted
-                            ? 'border-emerald-300 bg-emerald-500/20 ring-2 ring-emerald-400/90'
-                            : 'border-emerald-400/80 bg-transparent'
-                        }`}
-                      >
-                        {isHighlighted && (
-                          <span className="absolute -top-5 left-0 whitespace-nowrap rounded bg-[#0F172A] px-1.5 py-0.5 tabular-mono text-[9px] font-bold text-emerald-300 shadow-xs">
-                            SCRUBBED: {region.fieldType}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  }
-
-                  // Original (Local Only) caution wireframe showing detected PHI coordinates
-                  return (
-                    <div
-                      key={`${region.fieldType}-${idx}`}
-                      style={{
-                        left: `${region.x * 100}%`,
-                        top: `${region.y * 100}%`,
-                        width: `${region.width * 100}%`,
-                        height: `${region.height * 100}%`,
-                        animationDelay: `${delayMs}ms`,
-                      }}
-                      className={`animate-pii-snap absolute rounded-[2px] border-2 border-dashed transition-all ${
-                        isHighlighted
-                          ? 'border-rose-600 bg-rose-500/20 ring-2 ring-rose-400/80'
-                          : 'border-amber-500 bg-amber-400/15'
-                      }`}
+        {/* TAB 3: Live Continuous Webcam Viewfinder + Real Local Tesseract.js WASM Upload */}
+        {activeTab === 'CAMERA_UPLOAD' && (
+          <div className="space-y-2.5">
+            <div className="overflow-hidden rounded-lg border border-[#CBD5E1] bg-[#0F172A]">
+              {cameraState.active ? (
+                <div className="relative">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="block max-h-[260px] w-full object-cover"
+                  />
+                  {/* Live Local Optical Targeting Reticle */}
+                  <div className="pointer-events-none absolute inset-4 rounded-lg border-2 border-dashed border-emerald-400/80">
+                    <span className="absolute top-2 left-2 rounded bg-[#0F172A]/85 px-2 py-0.5 tabular-mono text-[9px] font-bold text-emerald-300">
+                      LOCAL VIEWFINDER · 0 B STREAMED
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 bg-[#0F172A] px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={handleCaptureCameraFrame}
+                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#065F46]"
                     >
-                      <span className="absolute -top-4 left-0 whitespace-nowrap rounded bg-amber-600 px-1 py-[1px] tabular-mono text-[8px] font-bold tracking-wide text-white">
-                        PHI: {region.fieldType}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Subtle Optical Scan Sweep while extracting */}
-              {isScanning && (
-                <div className="pointer-events-none absolute inset-0 overflow-hidden bg-emerald-950/10">
-                  <div className="animate-scan-sweep h-10 w-full bg-gradient-to-b from-transparent via-emerald-400/35 to-emerald-500/60 border-b-2 border-emerald-400" />
+                      <ScanLine className="h-3.5 w-3.5" aria-hidden="true" />
+                      Capture Frame &amp; Run Local WASM OCR
+                    </button>
+                    <button
+                      type="button"
+                      onClick={stopCamera}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded border border-slate-600 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                    >
+                      <Square className="h-3 w-3" aria-hidden="true" />
+                      Stop
+                    </button>
+                  </div>
+                </div>
+              ) : customCapture ? (
+                <div className="bg-white p-2">
+                  <OpticalFirewallSlider
+                    title={customCapture.fileName}
+                    originalSrc={customCapture.imageDataUrl}
+                    redactedSrc={redactedCanvasUrl || customCapture.imageDataUrl}
+                    piiRegions={activePiiRegions}
+                    hoveredField={hoveredField}
+                    isScanning={isScanning || ocrProgress.running}
+                    scanSequenceKey={scanSequenceKey}
+                    allowManualBrush
+                    manualRegionCount={customCapture.manualRegions.length}
+                    onAddManualRegion={(region) =>
+                      setCustomCapture((prev) =>
+                        prev ? { ...prev, manualRegions: [...prev.manualRegions, region] } : null,
+                      )
+                    }
+                    onClearManualRegions={() =>
+                      setCustomCapture((prev) => (prev ? { ...prev, manualRegions: [] } : null))
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center bg-[#F8FAFC] px-4 py-8 text-center">
+                  <Camera className="h-7 w-7 text-[#1D4ED8]" aria-hidden="true" />
+                  <p className="mt-2 text-xs font-bold text-[#0F172A]">
+                    100% Local Camera &amp; WebAssembly OCR (tesseract.js)
+                  </p>
+                  <p className="mt-1 max-w-sm text-[11px] text-[#64748B]">
+                    Point your camera at any real pill bottle or upload a photo. Text recognition and PII bounding-box redaction run locally in WebAssembly RAM.
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      disabled={cameraState.starting}
+                      onClick={() => void startCamera()}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60"
+                    >
+                      <Camera className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                      {cameraState.starting ? 'Opening Camera...' : 'Start Live Camera'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-slate-50"
+                    >
+                      <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" aria-hidden="true" />
+                      Upload Bottle / Discharge Photo
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
-          </div>
 
-          {/* Viewport Canvas Telemetry Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DDE4EC] bg-white/90 px-3 py-1.5 tabular-mono text-[10px] text-[#475569]">
-            <span>
-              CANVAS:{' '}
-              <strong className="text-[#0F172A]">
-                {canvasMeta.width || 960}×{canvasMeta.height || 600}px
-              </strong>
-              {canvasMeta.usingSyntheticFallback ? ' (vector fallback)' : ' (pixel buffer)'}
-            </span>
-            <span>
-              BOXES MASKED:{' '}
-              <strong className="text-[#047857]">{canvasMeta.regionsMasked}</strong> · TEXT SCRUBS:{' '}
-              <strong className="text-[#047857]">{textRedaction.piiMatchesCount}</strong> · RESIDUAL:{' '}
-              <strong className="text-[#047857]">{textRedaction.residualPiiBytes} B</strong>
-            </span>
+            {cameraState.error && (
+              <div className="rounded border border-amber-300 bg-[#FFFBEB] px-2.5 py-1.5 text-[11px] text-amber-950">
+                {cameraState.error}
+              </div>
+            )}
+
+            {/* Real Local Tesseract.js WASM Progress Bar */}
+            {(ocrProgress.running || ocrProgress.status || ocrProgress.error) && (
+              <div className="rounded-lg border border-blue-200 bg-[#EFF6FF]/70 p-2.5">
+                <div className="flex items-center justify-between gap-2 tabular-mono text-[10px]">
+                  <span className="inline-flex items-center gap-1.5 font-bold text-[#1D4ED8]">
+                    <Cpu className="h-3 w-3" aria-hidden="true" />
+                    {ocrProgress.running ? 'LOCAL WASM OCR RUNNING' : 'LOCAL WASM OCR TELEMETRY'}
+                  </span>
+                  <span className="font-bold text-[#0F172A]">{ocrProgress.pct}%</span>
+                </div>
+                {ocrProgress.running && (
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-blue-200">
+                    <div
+                      style={{ width: `${Math.max(6, ocrProgress.pct)}%` }}
+                      className="h-full rounded-full bg-[#1D4ED8] transition-all duration-200"
+                    />
+                  </div>
+                )}
+                {ocrProgress.status && (
+                  <div className="mt-1 truncate tabular-mono text-[10px] text-[#334155]">
+                    {ocrProgress.status}
+                  </div>
+                )}
+                {ocrProgress.error && (
+                  <div className="mt-1 text-[11px] font-medium text-[#B45309]">
+                    {ocrProgress.error}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Captured Custom Photo OCR Editor & Source Type Toggle */}
+            {customCapture && (
+              <div className="rounded-lg border border-[#DDE4EC] bg-[#F8FAFC] p-2.5">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-[11px] font-bold text-[#0F172A]">
+                    <span>Local OCR Output ({customCapture.fileName})</span>
+                    {customCapture.ocrConfidence !== null && (
+                      <span className="rounded bg-white px-1.5 py-0.5 tabular-mono text-[9px] text-[#475569] ring-1 ring-slate-200">
+                        OCR {Math.round(customCapture.ocrConfidence * 100)}%
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCustomCapture((prev) =>
+                          prev ? { ...prev, sourceType: 'BOTTLE' } : null,
+                        )
+                      }
+                      className={`cursor-pointer rounded px-2 py-0.5 tabular-mono text-[10px] font-bold ${
+                        customCapture.sourceType === 'BOTTLE'
+                          ? 'bg-[#0F172A] text-white'
+                          : 'border border-[#DDE4EC] bg-white text-[#475569]'
+                      }`}
+                    >
+                      BOTTLE
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCustomCapture((prev) =>
+                          prev ? { ...prev, sourceType: 'DISCHARGE' } : null,
+                        )
+                      }
+                      className={`cursor-pointer rounded px-2 py-0.5 tabular-mono text-[10px] font-bold ${
+                        customCapture.sourceType === 'DISCHARGE'
+                          ? 'bg-[#1D4ED8] text-white'
+                          : 'border border-[#DDE4EC] bg-white text-[#475569]'
+                      }`}
+                    >
+                      DISCHARGE
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="cursor-pointer rounded border border-[#CBD5E1] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#0F172A] hover:bg-slate-50"
+                    >
+                      New Photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCustomCapture(null)}
+                      className="cursor-pointer rounded border border-[#DDE4EC] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#64748B] hover:text-[#B91C1C]"
+                    >
+                      Exit
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  value={customCapture.rawOcrText}
+                  onChange={(e) =>
+                    setCustomCapture((prev) =>
+                      prev ? { ...prev, rawOcrText: e.target.value } : null,
+                    )
+                  }
+                  rows={3}
+                  className="w-full rounded border border-[#CBD5E1] bg-white p-2 tabular-mono text-[11px] text-[#0F172A] focus:border-[#047857] focus:outline-none"
+                  placeholder="Tesseract.js WASM OCR text appears here (or paste raw pharmacy label text to test live Layer 1 redaction)..."
+                />
+              </div>
+            )}
           </div>
-        </div>
+        )}
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleFileChange}
+          className="hidden"
+          aria-label="Upload custom pill bottle or discharge photo for local WASM OCR"
+        />
+
+        {/* CASE-49 Honest Candor Human-Review Gate Banner + 1-Click 3-Angle Vision Merge */}
+        {isGlareFixture && !customCapture && (
+          <div
+            className={`rounded-lg border p-2.5 ${
+              glareMerged
+                ? 'border-emerald-300 bg-[#ECFDF5]'
+                : 'border-amber-300 bg-[#FFFBEB]'
+            }`}
+          >
+            {glareMerged ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[#047857]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  3-Angle Multi-Frame Vision Merge Complete: Percocet 5/325 · 96% VERIFIED
+                </span>
+                <span className="tabular-mono text-[10px] font-bold text-[#047857]">0 B PII</span>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]"
+                    aria-hidden="true"
+                  />
+                  <div className="text-[11px] text-amber-950">
+                    <span className="font-bold">
+                      Human Review Gate (&lt;0.75 Confidence · 58% Optical Glare):{' '}
+                    </span>
+                    Overhead LED specular reflection washed out <code className="font-bold">PERC[GLARE]T [??]/[???]</code>. System refuses to guess dosage.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isScanning}
+                  onClick={() => void onRunMultiFrameGlareMerge(selectedFixture)}
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[#047857] bg-[#047857] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#065F46] disabled:opacity-60"
+                >
+                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Run 3-Angle Multi-Frame Vision Merge → Percocet 5/325 (96% VERIFIED)
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Scrubbed PII Field Pill Strip */}
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-wider text-[#475569] uppercase">
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wider text-[#475569] uppercase">
             <ShieldCheck className="h-3.5 w-3.5 text-[#047857]" aria-hidden="true" />
-            Scrubbed Locally:
+            Scrubbed:
           </span>
-          {scrubbedFieldTypes.map((field) => (
-            <button
-              key={field}
-              type="button"
-              onMouseEnter={() => setHoveredField(field)}
-              onMouseLeave={() => setHoveredField(null)}
-              onFocus={() => setHoveredField(field)}
-              onBlur={() => setHoveredField(null)}
-              className={`cursor-pointer rounded border px-1.5 py-0.5 tabular-mono text-[10px] font-semibold transition-colors ${
-                hoveredField === field
-                  ? 'border-emerald-500 bg-emerald-100 text-emerald-950'
-                  : 'border-emerald-200 bg-[#ECFDF5] text-[#047857] hover:border-emerald-400'
-              }`}
-            >
-              {field}
-            </button>
-          ))}
-          <span className="ml-auto rounded border border-emerald-200 bg-[#ECFDF5] px-1.5 py-0.5 tabular-mono text-[10px] font-bold text-[#047857]">
+          {scrubbedFieldTypes.length > 0 ? (
+            scrubbedFieldTypes.map((field) => (
+              <button
+                key={field}
+                type="button"
+                onMouseEnter={() => setHoveredField(field)}
+                onMouseLeave={() => setHoveredField(null)}
+                className={`cursor-pointer rounded border px-1.5 py-0.5 tabular-mono text-[9px] font-bold transition-colors ${
+                  hoveredField === field
+                    ? 'border-emerald-500 bg-emerald-100 text-emerald-950'
+                    : 'border-emerald-200 bg-[#ECFDF5] text-[#047857]'
+                }`}
+              >
+                {field}
+              </button>
+            ))
+          ) : (
+            <span className="tabular-mono text-[10px] text-[#64748B]">0 PHI detected</span>
+          )}
+          <span className="ml-auto inline-flex items-center gap-1 rounded border border-emerald-200 bg-[#ECFDF5] px-1.5 py-0.5 tabular-mono text-[10px] font-bold text-[#047857]">
+            <Lock className="h-2.5 w-2.5" aria-hidden="true" />
             pii_bytes: 0
           </span>
         </div>
 
-        {/* Primary Action Controls */}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        {/* Primary Action Row */}
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={handleTriggerScan}
-            disabled={isScanning}
-            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#047857] bg-[#047857] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#065F46] disabled:cursor-wait disabled:opacity-70"
+            disabled={isScanning || ocrProgress.running || !activeRawOcrText.trim()}
+            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#047857] bg-[#047857] px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-55"
           >
             {isScanning ? (
               <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
             ) : (
               <ScanLine className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            <span>{isScanning ? 'Extracting & Verifying...' : 'Scan & Reconcile Locally'}</span>
+            <span>{isScanning ? 'Reconciling...' : 'Scan & Reconcile Locally'}</span>
           </button>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleFileChange}
-            className="hidden"
-            aria-label="Upload custom pill bottle or discharge sheet photo"
-          />
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DDE4EC] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:border-slate-300 hover:bg-slate-50"
+            onClick={() => void onLoadAllFixtures()}
+            disabled={isScanning}
+            title="Scan all 5 bundled post-op fixtures into the reconciliation workspace at once"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-2 text-[11px] font-semibold text-[#0F172A] transition-colors hover:border-[#047857] hover:bg-[#ECFDF5] hover:text-[#047857] disabled:opacity-50"
           >
-            <Upload className="h-3.5 w-3.5 text-[#475569]" aria-hidden="true" />
-            <span>Upload Photo</span>
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Load All 5 (Full Cabinet)</span>
           </button>
 
           <button
             type="button"
             onClick={onClearLedger}
             disabled={ledgerItemCount === 0}
-            title="Reset reconciled ledger items and alerts"
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DDE4EC] bg-white px-3 py-2 text-xs font-semibold text-[#475569] transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-[#B91C1C] disabled:cursor-not-allowed disabled:opacity-45"
+            title="Clear reconciled ledger"
+            aria-label="Clear ledger"
+            className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-[#DDE4EC] bg-white p-2 text-[#475569] transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-[#B91C1C] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Clear Ledger</span>
           </button>
         </div>
 
-        {/* Custom Upload Editable Local OCR Buffer */}
-        {customUpload && (
-          <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50/50 p-3">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[#1D4ED8]">
-                Custom Photo Local OCR Buffer ({customUpload.fileName})
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCustomUpload((prev) => (prev ? { ...prev, sourceType: 'BOTTLE' } : null))
-                  }
-                  className={`cursor-pointer rounded px-2 py-0.5 tabular-mono text-[10px] font-semibold ${
-                    customUpload.sourceType === 'BOTTLE'
-                      ? 'bg-[#0F172A] text-white'
-                      : 'border border-[#DDE4EC] bg-white text-[#475569]'
-                  }`}
-                >
-                  BOTTLE
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCustomUpload((prev) => (prev ? { ...prev, sourceType: 'DISCHARGE' } : null))
-                  }
-                  className={`cursor-pointer rounded px-2 py-0.5 tabular-mono text-[10px] font-semibold ${
-                    customUpload.sourceType === 'DISCHARGE'
-                      ? 'bg-[#1D4ED8] text-white'
-                      : 'border border-[#DDE4EC] bg-white text-[#475569]'
-                  }`}
-                >
-                  DISCHARGE
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCustomUpload(null)}
-                  className="cursor-pointer rounded border border-[#DDE4EC] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#64748B] hover:text-[#0F172A]"
-                >
-                  Exit Upload
-                </button>
-              </div>
-            </div>
-            <textarea
-              value={customUpload.rawOcrText}
-              onChange={(e) =>
-                setCustomUpload((prev) => (prev ? { ...prev, rawOcrText: e.target.value } : null))
-              }
-              rows={4}
-              className="w-full rounded border border-[#CBD5E1] bg-white p-2 tabular-mono text-[11px] text-[#0F172A] focus:border-[#047857] focus:outline-none"
-              placeholder="Paste raw pharmacy label text containing mock PII to watch Layer 1 scrub it live..."
-            />
-          </div>
-        )}
-
-        {/* 1-Click Bundled Clinical Fixture Selector (All 5 Fixtures) */}
-        <div className="mt-4">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-[11px] font-bold tracking-wider text-[#475569] uppercase">
-              Bundled Clinical Test Fixtures ({fixtures.length})
+        {/* Compact 5 Bundled Fixtures + 2 Playable Candid Edge Cases Selector */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <h3 className="text-[10px] font-bold tracking-wider text-[#475569] uppercase">
+              5 Bundled Fixtures + 2 Candid Edge Cases
             </h3>
-            <span className="tabular-mono text-[10px] text-[#64748B]">
-              Click to preview · Scan to add
-            </span>
+            <button
+              type="button"
+              onClick={() => setShowSanitizedBuffer((prev) => !prev)}
+              className="cursor-pointer tabular-mono text-[10px] font-semibold text-[#0F766E] hover:underline"
+            >
+              {showSanitizedBuffer ? 'Hide L1→L2 Text' : 'Inspect L1→L2 Text'}
+            </button>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="clinical-scroll max-h-[246px] space-y-1 overflow-y-auto pr-0.5">
             {fixtures.map((fixture) => {
-              const isSelected = !customUpload && selectedFixture.id === fixture.id;
+              const isSelected = !customCapture && selectedFixture.id === fixture.id;
               const isScanned = scannedFixtureIds.has(fixture.id);
 
               return (
                 <div
                   key={fixture.id}
-                  onClick={() => handleSelectBundledFixture(fixture)}
+                  onClick={() => handleSelectFixtureCard(fixture)}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      handleSelectBundledFixture(fixture);
+                      handleSelectFixtureCard(fixture);
                     }
                   }}
-                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 transition-colors ${
+                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 transition-colors ${
                     isSelected
-                      ? 'border-[#047857] bg-[#F0FDF4]/70 ring-1 ring-emerald-500/30'
+                      ? 'border-[#047857] bg-[#F0FDF4]/80 ring-1 ring-emerald-500/30'
                       : 'border-[#DDE4EC] bg-white hover:border-slate-300 hover:bg-slate-50/70'
                   }`}
                 >
-                  <div className="flex min-w-0 items-start gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <div
-                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded border ${
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded border ${
                         fixture.sourceType === 'DISCHARGE'
                           ? 'border-blue-200 bg-blue-50 text-[#1D4ED8]'
                           : 'border-slate-200 bg-slate-100 text-[#334155]'
                       }`}
                     >
                       {fixture.sourceType === 'DISCHARGE' ? (
-                        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                        <FileText className="h-3 w-3" aria-hidden="true" />
                       ) : (
-                        <Pill className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Pill className="h-3 w-3" aria-hidden="true" />
                       )}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-xs font-semibold text-[#0F172A]">
+                        <span className="truncate text-[11px] font-semibold text-[#0F172A]">
                           {fixture.title}
                         </span>
                         {isScanned && (
                           <CheckCircle2
-                            className="h-3.5 w-3.5 shrink-0 text-[#047857]"
+                            className="h-3 w-3 shrink-0 text-[#047857]"
                             aria-label="In ledger"
                           />
                         )}
                       </div>
-                      <p className="truncate text-[11px] text-[#64748B]">{fixture.subtitle}</p>
+                      <p className="truncate text-[10px] text-[#64748B]">{fixture.subtitle}</p>
                     </div>
                   </div>
 
@@ -672,12 +937,81 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
                     disabled={isScanning}
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleSelectBundledFixture(fixture);
+                      handleSelectFixtureCard(fixture);
                       void onScanFixtureCard(fixture);
                     }}
-                    className="shrink-0 cursor-pointer rounded border border-[#CBD5E1] bg-white px-2 py-1 tabular-mono text-[10px] font-semibold text-[#0F172A] transition-colors hover:border-[#047857] hover:bg-[#ECFDF5] hover:text-[#047857] disabled:opacity-50"
+                    className="shrink-0 cursor-pointer rounded border border-[#CBD5E1] bg-white px-2 py-0.5 tabular-mono text-[10px] font-semibold text-[#0F172A] hover:border-[#047857] hover:bg-[#ECFDF5] hover:text-[#047857] disabled:opacity-50"
                   >
                     + Scan
+                  </button>
+                </div>
+              );
+            })}
+
+            {/* 2 Playable Candid Edge Cases (CASE-49 Glare 58% + CASE-50 Cursive 48%) */}
+            {CANDID_EDGE_FIXTURES.map((edgeFixture) => {
+              const isSelected = !customCapture && selectedFixture.id === edgeFixture.id;
+              const isScanned = scannedFixtureIds.has(edgeFixture.id);
+              const isCase49 = edgeFixture.id === 'case-49-curved-glare';
+
+              return (
+                <div
+                  key={edgeFixture.id}
+                  onClick={() => {
+                    handleSelectFixtureCard(edgeFixture);
+                    if (isCase49) {
+                      onChangeActiveTab('CYLINDER_3D');
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleSelectFixtureCard(edgeFixture);
+                      if (isCase49) onChangeActiveTab('CYLINDER_3D');
+                    }
+                  }}
+                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 transition-colors ${
+                    isSelected
+                      ? 'border-amber-500 bg-[#FFFBEB] ring-1 ring-amber-400/50'
+                      : 'border-amber-200/90 bg-[#FFFDF7] hover:border-amber-300 hover:bg-[#FFFBEB]'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-amber-300 bg-amber-100 text-[#B45309]">
+                      <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-[11px] font-semibold text-[#0F172A]">
+                          {edgeFixture.title}
+                        </span>
+                        <span className="shrink-0 rounded bg-amber-200/80 px-1 py-[1px] tabular-mono text-[8px] font-bold text-amber-950">
+                          {isCase49 ? (glareMerged ? '96% MERGED' : '58% GLARE') : '48% CURSIVE'}
+                        </span>
+                        {isScanned && (
+                          <CheckCircle2
+                            className="h-3 w-3 shrink-0 text-[#047857]"
+                            aria-label="In ledger"
+                          />
+                        )}
+                      </div>
+                      <p className="truncate text-[10px] text-[#64748B]">{edgeFixture.subtitle}</p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isScanning}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSelectFixtureCard(edgeFixture);
+                      void onScanFixtureCard(edgeFixture);
+                    }}
+                    className="shrink-0 cursor-pointer rounded border border-amber-300 bg-white px-2 py-0.5 tabular-mono text-[10px] font-semibold text-[#B45309] hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    + Test
                   </button>
                 </div>
               );
@@ -685,31 +1019,37 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
           </div>
         </div>
 
-        {/* Layer 1 -> Layer 2 Sanitized OCR Output Preview */}
-        <div className="mt-4 overflow-hidden rounded-lg border border-[#DDE4EC] bg-[#F8FAFC]">
-          <div className="flex items-center justify-between border-b border-[#DDE4EC] px-3 py-1.5">
-            <span className="tabular-mono text-[10px] font-bold tracking-wider text-[#334155] uppercase">
-              Sanitized Layer 1 → Layer 2 Text Buffer
-            </span>
-            <span className="tabular-mono text-[10px] font-semibold text-[#047857]">
-              {textRedaction.piiMatchesCount} PII tokens scrubbed
-            </span>
-          </div>
-          <div className="clinical-scroll max-h-[144px] overflow-y-auto px-3 py-2.5 tabular-mono text-[11px] leading-relaxed text-[#334155] whitespace-pre-wrap break-words">
-            {sanitizedTokens.map((token, idx) =>
-              token.isRedacted ? (
-                <span
-                  key={idx}
-                  className="mx-0.5 inline-block rounded border border-emerald-300 bg-[#ECFDF5] px-1 py-[1px] font-bold text-[#047857]"
-                >
-                  {token.value}
-                </span>
+        {/* Collapsible Layer 1 -> Layer 2 Sanitized OCR Output Preview */}
+        {showSanitizedBuffer && (
+          <div className="overflow-hidden rounded-lg border border-[#DDE4EC] bg-[#F8FAFC]">
+            <div className="flex items-center justify-between border-b border-[#DDE4EC] px-2.5 py-1">
+              <span className="tabular-mono text-[10px] font-bold tracking-wider text-[#334155] uppercase">
+                Layer 1 → Layer 2 Sanitized Buffer
+              </span>
+              <span className="tabular-mono text-[10px] font-semibold text-[#047857]">
+                {textRedaction.piiMatchesCount} PII scrubbed · {textRedaction.residualPiiBytes} B residual
+              </span>
+            </div>
+            <div className="clinical-scroll max-h-[126px] overflow-y-auto px-2.5 py-2 tabular-mono text-[10.5px] leading-relaxed text-[#334155] whitespace-pre-wrap break-words">
+              {sanitizedTokens.length > 0 ? (
+                sanitizedTokens.map((token, idx) =>
+                  token.isRedacted ? (
+                    <span
+                      key={idx}
+                      className="mx-0.5 inline-block rounded border border-emerald-300 bg-[#ECFDF5] px-1 py-[1px] font-bold text-[#047857]"
+                    >
+                      {token.value}
+                    </span>
+                  ) : (
+                    <React.Fragment key={idx}>{token.value}</React.Fragment>
+                  ),
+                )
               ) : (
-                <React.Fragment key={idx}>{token.value}</React.Fragment>
-              ),
-            )}
+                <span className="italic text-[#64748B]">Buffer empty.</span>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </section>
   );

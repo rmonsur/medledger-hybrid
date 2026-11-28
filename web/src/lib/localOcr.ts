@@ -75,13 +75,15 @@ async function resolveImageDimensions(
   }
 
   let objectUrl: string | null = null;
-  const src =
-    typeof imageSource === 'string'
-      ? imageSource
-      : (() => {
-          objectUrl = URL.createObjectURL(imageSource);
-          return objectUrl;
-        })();
+  let src: string;
+  if (typeof imageSource === 'string') {
+    src = imageSource;
+  } else if (typeof Blob !== 'undefined' && imageSource instanceof Blob) {
+    objectUrl = URL.createObjectURL(imageSource);
+    src = objectUrl;
+  } else {
+    return null;
+  }
 
   try {
     return await new Promise<{ width: number; height: number } | null>((resolve) => {
