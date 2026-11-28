@@ -1109,29 +1109,42 @@ export async function escalateFdaGroundingCloud(
   const ai = getFirebaseAIInstance();
 
   if (!browserOffline && ai !== null && cleanGenerics.length > 0) {
-    try {
+    const prompt = [
+      'Provide a concise 2-sentence informational FDA / DailyMed label reference summary for a family caregiver reviewing these anonymized generic active ingredients:',
+      wirePayload,
+      `Reconciliation context (redacted): ${sanitizedAlertNote}`,
+      'Remind the caregiver to confirm any label discrepancies with a licensed pharmacist or prescriber.',
+    ].join('\n');
+
+    assertZeroPii(prompt);
+
+    const invokeCloudGrounding = async (withSearchTool: boolean) => {
       const groundingModel = getGenerativeModel(ai, {
         mode: InferenceMode.ONLY_IN_CLOUD,
         inCloudParams: {
           model: remoteConfig.cloudModelName,
-          tools: [{ googleSearch: {} }],
+          ...(withSearchTool ? { tools: [{ googleSearch: {} }] } : {}),
           generationConfig: {
             temperature: 0.2,
           },
         },
       });
-
-      const prompt = [
-        'Provide a concise 2-sentence informational FDA / DailyMed label reference summary for a family caregiver reviewing these anonymized generic active ingredients:',
-        wirePayload,
-        `Reconciliation context (redacted): ${sanitizedAlertNote}`,
-        'Remind the caregiver to confirm any label discrepancies with a licensed pharmacist or prescriber.',
-      ].join('\n');
-
-      assertZeroPii(prompt);
-
       const result = await groundingModel.generateContent(prompt);
-      const response = result.response as unknown as ResponseWithHybridMetadata;
+      return result.response as unknown as ResponseWithHybridMetadata;
+    };
+
+    try {
+      let response: ResponseWithHybridMetadata;
+      let usedSearchTool = true;
+      try {
+        response = await invokeCloudGrounding(true);
+      } catch {
+        // Free Spark-tier projects have a 0 RPD quota for Google Search grounding;
+        // gracefully retry ONLY_IN_CLOUD Gemini without the search tool before offline fallback.
+        usedSearchTool = false;
+        response = await invokeCloudGrounding(false);
+      }
+
       const groundingChunks =
         response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
 
@@ -1147,7 +1160,7 @@ export async function escalateFdaGroundingCloud(
       const citationUrls = liveUrls.length > 0 ? liveUrls : fallbackRefs.citationUrls;
 
       const auditLog = await createChainedAuditLog({
-        operation: 'CLOUD_FDA_SEARCH_GROUNDING',
+        operation: usedSearchTool ? 'CLOUD_FDA_SEARCH_GROUNDING' : 'CLOUD_FDA_REFERENCE_SUMMARY',
         mode: 'IN_CLOUD',
         modelEngine: 'GEMINI_FLASH_LITE_CLOUD',
         outboundPayload: wirePayloadObj,
