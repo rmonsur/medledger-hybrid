@@ -3,6 +3,7 @@ import { detectPromptInjectionEvidence } from '@/lib/piiFirewall';
 import {
   buildPharmacokineticTimeline,
   getIngredientDailyTotals,
+  lookupOfflineInternationalBrand,
   parseSanitizedLabelDeterministic,
   parseSigToDosesPerDay,
   reconcileMedications,
@@ -265,5 +266,121 @@ describe('Layer 3 — Deterministic Non-LLM RxNorm Verifier', () => {
       { name: 'acetaminophen', strengthMg: 325 },
     ]);
     expect(norco.dosesPerDay).toBe(4);
+  });
+
+  it('catches cross-border Norco 5/325 (US) + Napa Extend 665 mg (BD) = 5,290 mg/day CRITICAL acetaminophen breach with BD/WHO INN metadata', () => {
+    const [norco] = parseSanitizedLabelDeterministic(
+      'NORCO 5/325 MG TABLETS\nSig: Take 1 tablet by mouth every 6 hours as needed for pain',
+      'DISCHARGE',
+    );
+    const [napaExtend] = parseSanitizedLabelDeterministic(
+      [
+        'LAZZ PHARMA DHAKA — RETAIL DISPENSING LABEL',
+        'RX NUMBER: [REDACTED_RX_NUMBER]',
+        'Patient: [REDACTED_NAME]',
+        'DOB: [REDACTED_DOB]',
+        'Phone: [REDACTED_PHONE]',
+        'NAPA EXTEND 665 MG TABLETS (PARACETAMOL BP 665 MG)',
+        'Directions: Take 2 tablets by mouth every 8 hours for fever or body ache',
+      ].join('\n'),
+      'BOTTLE',
+    );
+
+    expect(napaExtend.brandName).toBe('Napa Extend 665 mg');
+    expect(napaExtend.originRegion).toBe('BD');
+    expect(napaExtend.whoInnName).toBe('paracetamol');
+    expect(napaExtend.internationalEquivalents?.US).toContain('Tylenol');
+    expect(napaExtend.dosesPerDay).toBe(6);
+    expect(napaExtend.dailyTotalMg).toBe(3990);
+
+    const totals = getIngredientDailyTotals([norco, napaExtend]);
+    const apap = totals.find((t) => t.ingredient === 'acetaminophen');
+    expect(apap?.cumulativeDailyMg).toBe(5290);
+
+    const alerts = reconcileMedications([norco, napaExtend]);
+    const breach = alerts.find((a) => a.deterministicRuleId === 'RXN-CEIL-ACETAMINOPHEN');
+    expect(breach).toBeDefined();
+    expect(breach?.severity).toBe('CRITICAL');
+    expect(breach?.cumulativeDailyMg).toBe(5290);
+    expect(breach?.ceilingMg).toBe(4000);
+  });
+
+  it('catches cross-border Norco 5/325 (US) + Panadol Extra 500 mg (SG) = 5,300 mg/day CRITICAL acetaminophen breach', () => {
+    const [norco] = parseSanitizedLabelDeterministic(
+      'NORCO 5/325 MG TABLETS\nSig: Take 1 tablet by mouth every 6 hours',
+      'DISCHARGE',
+    );
+    const [panadolExtra] = parseSanitizedLabelDeterministic(
+      [
+        'GUARDIAN PHARMACY SINGAPORE',
+        'PANADOL EXTRA 500 MG CAPLETS (PARACETAMOL 500 MG)',
+        'Directions: Take 2 caplets every 6 hours for fever or headache',
+      ].join('\n'),
+      'BOTTLE',
+    );
+
+    expect(panadolExtra.brandName).toBe('Panadol Extra 500 mg');
+    expect(panadolExtra.originRegion).toBe('SG');
+    expect(panadolExtra.whoInnName).toBe('paracetamol');
+    expect(panadolExtra.dailyTotalMg).toBe(4000);
+
+    const alerts = reconcileMedications([norco, panadolExtra]);
+    const breach = alerts.find((a) => a.deterministicRuleId === 'RXN-CEIL-ACETAMINOPHEN');
+    expect(breach).toBeDefined();
+    expect(breach?.severity).toBe('CRITICAL');
+    expect(breach?.cumulativeDailyMg).toBe(5300);
+  });
+
+  it('catches cross-border Coumadin 5 mg (US) + Cardiprin 100 mg (SG) CRITICAL warfarin-aspirin major bleeding interaction', () => {
+    const [coumadin] = parseSanitizedLabelDeterministic(
+      'COUMADIN 5 MG TABLETS\nSig: Take 1 tablet once daily at bedtime',
+      'DISCHARGE',
+    );
+    const [cardiprin] = parseSanitizedLabelDeterministic(
+      [
+        'GUARDIAN PHARMACY SINGAPORE',
+        'CARDIPRIN 100 MG TABLETS (ASPIRIN 100 MG)',
+        'Directions: Take 1 tablet once daily after breakfast',
+      ].join('\n'),
+      'BOTTLE',
+    );
+
+    expect(cardiprin.brandName).toBe('Cardiprin 100 mg');
+    expect(cardiprin.originRegion).toBe('SG');
+    expect(cardiprin.whoInnName).toBe('acetylsalicylic acid');
+    expect(cardiprin.internationalEquivalents?.US).toContain('Aspirin');
+
+    const alerts = reconcileMedications([coumadin, cardiprin]);
+    const bleedingAlert = alerts.find((a) => a.deterministicRuleId === 'RXN-INT-WARFARIN-ASPIRIN');
+    expect(bleedingAlert).toBeDefined();
+    expect(bleedingAlert?.severity).toBe('CRITICAL');
+    expect(bleedingAlert?.conflictingItemIds).toHaveLength(2);
+  });
+
+  it('catches cross-border Lipitor 40 mg (US) + Atova 40 mg (BD) duplicate statin alerts and resolves offline international brands', () => {
+    const [lipitor] = parseSanitizedLabelDeterministic(
+      'LIPITOR 40 MG TABLETS\nSig: Take 1 tablet PO QHS',
+      'DISCHARGE',
+    );
+    const [atova] = parseSanitizedLabelDeterministic(
+      'ATOVA 40 MG TABLETS\nDirections: Take 1 tablet once daily at night',
+      'BOTTLE',
+    );
+
+    expect(atova.brandName).toBe('Atova 40 mg');
+    expect(atova.originRegion).toBe('BD');
+    expect(atova.whoInnName).toBe('atorvastatin');
+    expect(atova.internationalEquivalents?.US).toContain('Lipitor');
+
+    const alerts = reconcileMedications([lipitor, atova]);
+    expect(alerts.some((a) => a.deterministicRuleId === 'RXN-DUP-STATIN')).toBe(true);
+    expect(alerts.some((a) => a.deterministicRuleId === 'RXN-EXACT-DUP-ATORVASTATIN')).toBe(true);
+
+    const offlineNapa = lookupOfflineInternationalBrand('Napa Extend 665');
+    expect(offlineNapa?.brandName).toBe('Napa Extend 665 mg');
+    expect(offlineNapa?.usGenericName).toBe('acetaminophen');
+    expect(offlineNapa?.whoInnName).toBe('paracetamol');
+    expect(offlineNapa?.equivalents.US).toContain('Tylenol');
+    expect(offlineNapa?.equivalents.SG).toContain('Panadol');
   });
 });

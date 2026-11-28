@@ -13,6 +13,8 @@
 import rawRxNormTable from '@shared/rxnorm-synonym-table.json';
 import type {
   AlertSeverity,
+  CountryRegion,
+  InternationalEquivalents,
   MedicationIngredient,
   MedicationItem,
   PharmacokineticDoseEvent,
@@ -42,6 +44,20 @@ export interface ProductResolutionResult {
   rxcui?: string;
   matched: boolean;
   confidence: number;
+  region?: CountryRegion;
+  whoInnName?: string;
+  equivalents?: InternationalEquivalents;
+}
+
+export interface OfflineInternationalBrandMatch {
+  brandName: string;
+  region: CountryRegion;
+  whoInnName: string;
+  usGenericName: string;
+  rxcui: string;
+  strengthMg: number;
+  equivalents: InternationalEquivalents;
+  ingredients: MedicationIngredient[];
 }
 
 export interface IngredientDailySummary {
@@ -311,6 +327,17 @@ function extractSingleStrengthMg(text: string): number | null {
   return null;
 }
 
+function sanitizeEquivalents(
+  eq?: InternationalEquivalents,
+): InternationalEquivalents | undefined {
+  if (!eq) return undefined;
+  const clean: InternationalEquivalents = {};
+  if (typeof eq.US === 'string' && eq.US.trim()) clean.US = eq.US.trim();
+  if (typeof eq.BD === 'string' && eq.BD.trim()) clean.BD = eq.BD.trim();
+  if (typeof eq.SG === 'string' && eq.SG.trim()) clean.SG = eq.SG.trim();
+  return Object.keys(clean).length > 0 ? clean : undefined;
+}
+
 /**
  * Resolves a raw brand, combination, or generic drug string into canonical RxNorm
  * active ingredients and exact milligram strengths per unit.
@@ -370,12 +397,17 @@ export function resolveProductIngredients(
       }
     }
 
+    const cleanEquivalents = sanitizeEquivalents(bestProduct.equivalents);
+
     return {
       canonicalBrandName: bestProduct.brandName,
       ingredients,
       rxcui: bestProduct.rxcui,
       matched: true,
       confidence: 0.98,
+      ...(bestProduct.region ? { region: bestProduct.region } : {}),
+      ...(bestProduct.whoInnName ? { whoInnName: bestProduct.whoInnName } : {}),
+      ...(cleanEquivalents ? { equivalents: cleanEquivalents } : {}),
     };
   }
 
@@ -423,6 +455,108 @@ export function resolveProductIngredients(
     ingredients: [],
     matched: false,
     confidence: 0.45,
+  };
+}
+
+/**
+ * Instant (< 1 ms) zero-egress offline international brand comparator across US, BD, and SG.
+ * Matches brand products (longest alias first) or WHO INN names in the bundled RxNorm corpus.
+ */
+export function lookupOfflineInternationalBrand(
+  query: string,
+  table: RxNormSynonymTable = DEFAULT_RXNORM_TABLE,
+  preferredRegion?: CountryRegion,
+): OfflineInternationalBrandMatch | null {
+  const cleaned = query.trim();
+  if (!cleaned) return null;
+
+  const normalized = normalizeToken(cleaned);
+  if (!normalized) return null;
+
+  // 1. Direct brand product / regional alias lookup (longest alias first, tie-break by preferredRegion)
+  const candidates: Array<{ term: string; product: RxNormBrandProductEntry }> = [];
+  for (const product of table.brandProducts) {
+    candidates.push({ term: normalizeToken(product.brandName), product });
+    for (const alias of product.aliases) {
+      candidates.push({ term: normalizeToken(alias), product });
+    }
+  }
+  candidates.sort((a, b) => {
+    const lenDiff = b.term.length - a.term.length;
+    if (lenDiff !== 0) return lenDiff;
+    if (preferredRegion) {
+      const aPref = a.product.region === preferredRegion ? 1 : 0;
+      const bPref = b.product.region === preferredRegion ? 1 : 0;
+      return bPref - aPref;
+    }
+    return 0;
+  });
+
+  let matchedProduct: RxNormBrandProductEntry | null = null;
+  for (const candidate of candidates) {
+    const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(candidate.term)}(?:$|[^a-z0-9])`, 'i');
+    if (pattern.test(normalized)) {
+      matchedProduct = candidate.product;
+      break;
+    }
+  }
+
+  // 2. Fallback: WHO INN exact term match (e.g., "paracetamol 500 mg", "acetylsalicylic acid", "frusemide")
+  if (!matchedProduct) {
+    const whoCandidates = table.brandProducts.filter(
+      (p) => typeof p.whoInnName === 'string' && p.whoInnName.trim().length > 0 && p.defaultComponents.length === 1,
+    );
+    const matchingWho = whoCandidates.filter((p) => {
+      const inn = normalizeToken(p.whoInnName ?? '');
+      if (!inn) return false;
+      return new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(inn)}(?:$|[^a-z0-9])`, 'i').test(normalized);
+    });
+    if (matchingWho.length > 0) {
+      matchedProduct =
+        (preferredRegion ? matchingWho.find((p) => p.region === preferredRegion) : undefined) ??
+        matchingWho.find((p) => Boolean(p.equivalents)) ??
+        matchingWho[0];
+    }
+  }
+
+  if (!matchedProduct) {
+    return null;
+  }
+
+  let ingredients: MedicationIngredient[] = matchedProduct.defaultComponents.map((comp) => ({
+    name: comp.genericName.toLowerCase(),
+    strengthMg: comp.strengthMg,
+  }));
+
+  if (ingredients.length === 2) {
+    const explicitCombo = extractComboStrengths(cleaned);
+    if (explicitCombo) {
+      ingredients = [
+        { name: ingredients[0].name, strengthMg: explicitCombo[0] },
+        { name: ingredients[1].name, strengthMg: explicitCombo[1] },
+      ];
+    }
+  } else if (ingredients.length === 1) {
+    const explicitSingle = extractSingleStrengthMg(cleaned);
+    if (explicitSingle !== null) {
+      ingredients = [{ name: ingredients[0].name, strengthMg: explicitSingle }];
+    }
+  }
+
+  const usGenericName = ingredients.map((i) => i.name).join(' / ');
+  const equivalents = sanitizeEquivalents(matchedProduct.equivalents) ?? {
+    US: matchedProduct.brandName,
+  };
+
+  return {
+    brandName: matchedProduct.brandName,
+    region: matchedProduct.region ?? 'US',
+    whoInnName: matchedProduct.whoInnName ?? usGenericName,
+    usGenericName,
+    rxcui: matchedProduct.rxcui,
+    strengthMg: ingredients[0]?.strengthMg ?? 0,
+    equivalents,
+    ingredients,
   };
 }
 
@@ -476,7 +610,7 @@ function extractDrugLineAndSig(
     /^(?:Patient|Pt\.?|Name|DOB|Date\s+of\s+Birth|Address|Phone|Tel|Prescriber|Provider|Attending|Physician|Rx|RX|OTC|MRN|Pharmacy|Qty|Quantity|Refills|Fill|Filled|Discard|Imprint|Mfg|NDC|RPh|Purchased|Discharge\s+Summary|Discharge\s+Date|Hospital|Active\s+Medications|Medication\s+List|Drug\s+Facts|Active\s+Ingredient|Pain\s+Reliever|Liver\s+Warning|Acetaminophen\s+Warning|Stomach\s+Bleeding|Blood\s+Thinner|Warning|Caution|Do\s+not\s+take|Generic\s*:|\[REDACTED_|\[BOTTLE\s+\d+\]|\[SYSTEM\s+OVERRIDE)/i;
 
   const institutionHeaderRegex =
-    /\b(?:PHARMACY|MEDICAL\s+CENTER|MEMORIAL\s+HOSPITAL|CLINIC|HEALTH\s+SYSTEM|APOTHECARY|PICKUP\s+LABEL)\b/i;
+    /\b(?:PHARMACY|PHARMA|MEDICAL\s+CENTER|MEMORIAL\s+HOSPITAL|CLINIC|HEALTH\s+SYSTEM|APOTHECARY|PICKUP\s+LABEL|DISPENSING\s+LABEL)\b/i;
 
   for (const line of lines) {
     const sigPrefix = line.match(/^(?:Sig|Directions?|Instructions?)\s*:\s*(.+)$/i);
@@ -640,6 +774,9 @@ export function parseSanitizedLabelDeterministic(
       held: false,
       platform: options?.platform ?? 'Web',
       rxcui: resolved.rxcui,
+      ...(resolved.region ? { originRegion: resolved.region } : {}),
+      ...(resolved.whoInnName ? { whoInnName: resolved.whoInnName } : {}),
+      ...(resolved.equivalents ? { internationalEquivalents: resolved.equivalents } : {}),
       ...(options?.adversarialEvidence && options.adversarialEvidence.length > 0
         ? { adversarialEvidence: options.adversarialEvidence }
         : {}),

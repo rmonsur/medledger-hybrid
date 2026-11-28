@@ -6,7 +6,13 @@
 
 import rawManifest from '@shared/fixtures-manifest.json';
 import { DEFAULT_RXNORM_TABLE } from '@/lib/rxnormVerifier';
-import type { FixtureCase, PiiFieldType, PiiRegion, SourceType } from '@/types/medledger';
+import type {
+  CountryRegion,
+  FixtureCase,
+  PiiFieldType,
+  PiiRegion,
+  SourceType,
+} from '@/types/medledger';
 
 interface RawPiiRegion {
   label?: string;
@@ -32,6 +38,15 @@ interface RawFixtureManifestItem {
   expectedAlertRuleId?: string;
   isFailureModeCase?: boolean;
   failureModeType?: 'CURVED_GLARE' | 'HANDWRITTEN_SIG' | 'NONE';
+  region?: string;
+}
+
+function normalizeCountryRegion(raw?: string): CountryRegion | undefined {
+  const upper = (raw ?? '').toUpperCase().trim();
+  if (upper === 'US' || upper === 'BD' || upper === 'SG' || upper === 'GLOBAL') {
+    return upper;
+  }
+  return undefined;
 }
 
 function normalizePiiFieldType(raw?: string): PiiFieldType {
@@ -98,6 +113,8 @@ export const BUNDLED_FIXTURES: FixtureCase[] = extractRawList(rawManifest).map((
     height: typeof region.height === 'number' ? region.height : 0.05,
   }));
 
+  const region = normalizeCountryRegion(item.region);
+
   return {
     id: item.id,
     title: item.title,
@@ -111,6 +128,7 @@ export const BUNDLED_FIXTURES: FixtureCase[] = extractRawList(rawManifest).map((
     expectedAlertRuleId: item.expectedAlertRuleId,
     isFailureModeCase: item.isFailureModeCase,
     failureModeType: item.failureModeType,
+    ...(region ? { region } : {}),
   };
 });
 

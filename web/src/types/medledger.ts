@@ -19,6 +19,14 @@ export type AlertSeverity = 'CRITICAL' | 'WARNING' | 'INFO';
 
 export type CaregiverLanguage = 'en-US' | 'es-ES' | 'zh-CN' | 'bn-BD' | 'vi-VN';
 
+export type CountryRegion = 'US' | 'BD' | 'SG' | 'GLOBAL';
+
+export interface InternationalEquivalents {
+  US?: string;
+  BD?: string;
+  SG?: string;
+}
+
 export type ModelEngine =
   | 'APPLE_FOUNDATION'
   | 'CHROME_GEMINI_NANO'
@@ -82,6 +90,12 @@ export interface MedicationItem {
   platform?: 'iOS' | 'Web';
   /** Resolved NLM RxNorm concept identifier (RxCUI) */
   rxcui?: string;
+  /** Originating market region of the matched medication product */
+  originRegion?: CountryRegion;
+  /** WHO International Nonproprietary Name (e.g., "paracetamol", "acetylsalicylic acid") */
+  whoInnName?: string;
+  /** Cross-border regional brand equivalents across US, BD, and SG */
+  internationalEquivalents?: InternationalEquivalents;
 }
 
 export interface ReconciliationAlert {
@@ -187,6 +201,8 @@ export interface FixtureCase {
   failureModeType?: 'CURVED_GLARE' | 'HANDWRITTEN_SIG' | 'NONE';
   /** Optional multi-frame aggregated OCR text for 3-angle specular glare recovery demos */
   multiFrameCleanOcrText?: string;
+  /** Optional originating market region for cross-border pharmacy box fixtures */
+  region?: CountryRegion;
 }
 
 export interface RemoteConfigState {
@@ -274,10 +290,25 @@ export interface RxNormBrandProductEntry {
   brandName: string;
   aliases: string[];
   rxcui: string;
+  region?: CountryRegion;
+  whoInnName?: string;
+  equivalents?: InternationalEquivalents;
   defaultComponents: Array<{
     genericName: string;
     strengthMg: number;
   }>;
+}
+
+export interface ForeignBrandLookupResult {
+  queryBrand: string;
+  region: CountryRegion;
+  whoInnName: string;
+  usGenericName: string;
+  equivalents: InternationalEquivalents;
+  strengthMg: number;
+  source: 'OFFLINE_WHO_INN_TABLE' | 'LIVE_CLOUD_GEMINI' | 'OFFLINE_FALLBACK';
+  summary: string;
+  auditLog: EgressAuditLog;
 }
 
 export interface RxNormInteractionPair {

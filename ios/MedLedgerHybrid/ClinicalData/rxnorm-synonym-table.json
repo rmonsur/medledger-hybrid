@@ -525,6 +525,13 @@
       "brandName": "Norco 5/325",
       "aliases": ["Norco", "Norco 5-325", "Norco 5/325 mg", "Hydrocodone-Acetaminophen 5-325", "Hydrocodone/APAP 5/325", "Hydrocodone Bitartrate / Acetaminophen 5 mg / 325 mg"],
       "rxcui": "857005",
+      "region": "US",
+      "whoInnName": "hydrocodone / paracetamol",
+      "equivalents": {
+        "US": "Norco 5/325",
+        "BD": "Rx Opioid + Napa (Paracetamol)",
+        "SG": "Rx Opioid + Panadol (Paracetamol)"
+      },
       "defaultComponents": [
         { "genericName": "hydrocodone", "strengthMg": 5 },
         { "genericName": "acetaminophen", "strengthMg": 325 }
@@ -577,8 +584,15 @@
     },
     {
       "brandName": "Tylenol Extra Strength 500 mg",
-      "aliases": ["Tylenol Extra Strength", "Tylenol 500", "Tylenol 500 mg", "Extra Strength Tylenol", "Tylenol Extra Strength Caplets 500 mg", "Acetaminophen 500 mg"],
+      "aliases": ["Tylenol", "Tylenol Extra Strength", "Tylenol 500", "Tylenol 500 mg", "Extra Strength Tylenol", "Tylenol Extra Strength Caplets 500 mg", "Acetaminophen 500 mg"],
       "rxcui": "209459",
+      "region": "US",
+      "whoInnName": "paracetamol",
+      "equivalents": {
+        "US": "Tylenol Extra Strength 500 mg",
+        "BD": "Napa 500 mg / Napa Extend 665 mg",
+        "SG": "Panadol 500 mg / Panadol Extra"
+      },
       "defaultComponents": [
         { "genericName": "acetaminophen", "strengthMg": 500 }
       ]
@@ -587,6 +601,13 @@
       "brandName": "Tylenol Regular Strength 325 mg",
       "aliases": ["Tylenol Regular Strength", "Tylenol 325", "Tylenol 325 mg", "Acetaminophen 325 mg"],
       "rxcui": "209387",
+      "region": "US",
+      "whoInnName": "paracetamol",
+      "equivalents": {
+        "US": "Tylenol Regular Strength 325 mg",
+        "BD": "Napa 500 mg",
+        "SG": "Panadol 500 mg"
+      },
       "defaultComponents": [
         { "genericName": "acetaminophen", "strengthMg": 325 }
       ]
@@ -631,6 +652,13 @@
       "brandName": "Advil 200 mg",
       "aliases": ["Advil", "Advil 200", "Advil Liqui-Gels 200 mg", "Advil Tablets 200 mg", "Ibuprofen 200 mg"],
       "rxcui": "206821",
+      "region": "US",
+      "whoInnName": "ibuprofen",
+      "equivalents": {
+        "US": "Advil 200 mg",
+        "BD": "Inflam 400 mg / Brufen",
+        "SG": "Nurofen 200 mg"
+      },
       "defaultComponents": [
         { "genericName": "ibuprofen", "strengthMg": 200 }
       ]
@@ -639,6 +667,13 @@
       "brandName": "Motrin IB 600 mg",
       "aliases": ["Motrin IB", "Motrin 600", "Motrin 600 mg", "Motrin IB 600", "Ibuprofen 600 mg"],
       "rxcui": "197806",
+      "region": "US",
+      "whoInnName": "ibuprofen",
+      "equivalents": {
+        "US": "Motrin IB 600 mg",
+        "BD": "Inflam 400 mg / Reumafen",
+        "SG": "Nurofen 400 mg"
+      },
       "defaultComponents": [
         { "genericName": "ibuprofen", "strengthMg": 600 }
       ]
@@ -696,6 +731,13 @@
       "brandName": "Voltaren 50 mg",
       "aliases": ["Voltaren", "Diclofenac Sodium 50 mg", "Diclofenac 50 mg"],
       "rxcui": "855926",
+      "region": "US",
+      "whoInnName": "diclofenac",
+      "equivalents": {
+        "US": "Voltaren 50 mg",
+        "BD": "Clofenac 50 mg",
+        "SG": "Voltaren 50 mg"
+      },
       "defaultComponents": [
         { "genericName": "diclofenac", "strengthMg": 50 }
       ]
@@ -704,6 +746,13 @@
       "brandName": "Coumadin 5 mg",
       "aliases": ["Coumadin", "Coumadin 5", "Warfarin 5 mg", "Warfarin Sodium 5 mg", "Jantoven 5 mg"],
       "rxcui": "855332",
+      "region": "US",
+      "whoInnName": "warfarin",
+      "equivalents": {
+        "US": "Coumadin 5 mg",
+        "BD": "Warf / Coumadin 5 mg",
+        "SG": "Marevan 5 mg"
+      },
       "defaultComponents": [
         { "genericName": "warfarin", "strengthMg": 5 }
       ]
@@ -720,6 +769,13 @@
       "brandName": "Bayer Aspirin 325 mg",
       "aliases": ["Bayer Aspirin", "Bayer 325", "Aspirin 325 mg", "Genuine Bayer Aspirin 325 mg", "Ecotrin 325 mg"],
       "rxcui": "215499",
+      "region": "US",
+      "whoInnName": "acetylsalicylic acid",
+      "equivalents": {
+        "US": "Bayer Aspirin 325 mg",
+        "BD": "Ecosprin 75 mg / 150 mg",
+        "SG": "Cardiprin 100 mg"
+      },
       "defaultComponents": [
         { "genericName": "aspirin", "strengthMg": 325 }
       ]
@@ -728,6 +784,13 @@
       "brandName": "Bayer Low Dose Aspirin 81 mg",
       "aliases": ["Bayer 81 mg", "Baby Aspirin 81 mg", "Aspirin 81 mg", "Aspirin EC 81 mg"],
       "rxcui": "243670",
+      "region": "US",
+      "whoInnName": "acetylsalicylic acid",
+      "equivalents": {
+        "US": "Bayer Low Dose Aspirin 81 mg",
+        "BD": "Ecosprin 75 mg",
+        "SG": "Cardiprin 100 mg"
+      },
       "defaultComponents": [
         { "genericName": "aspirin", "strengthMg": 81 }
       ]
@@ -760,6 +823,13 @@
       "brandName": "Lipitor 40 mg",
       "aliases": ["Lipitor", "Lipitor 40", "Lipitor 40 mg Tablets"],
       "rxcui": "617311",
+      "region": "US",
+      "whoInnName": "atorvastatin",
+      "equivalents": {
+        "US": "Lipitor 40 mg",
+        "BD": "Atova 40 mg",
+        "SG": "Lipitor / Atorvastatin 40 mg"
+      },
       "defaultComponents": [
         { "genericName": "atorvastatin", "strengthMg": 40 }
       ]
@@ -768,6 +838,13 @@
       "brandName": "Atorvastatin Calcium 40 mg",
       "aliases": ["Atorvastatin 40 mg", "Atorvastatin Calcium", "Atorvastatin 40"],
       "rxcui": "617310",
+      "region": "US",
+      "whoInnName": "atorvastatin",
+      "equivalents": {
+        "US": "Lipitor / Atorvastatin 40 mg",
+        "BD": "Atova 40 mg",
+        "SG": "Lipitor / Atorvastatin 40 mg"
+      },
       "defaultComponents": [
         { "genericName": "atorvastatin", "strengthMg": 40 }
       ]
@@ -856,6 +933,13 @@
       "brandName": "Norvasc 5 mg",
       "aliases": ["Norvasc", "Amlodipine 5 mg", "Amlodipine Besylate 5 mg"],
       "rxcui": "197361",
+      "region": "US",
+      "whoInnName": "amlodipine",
+      "equivalents": {
+        "US": "Norvasc 5 mg",
+        "BD": "Amdocal 5 mg",
+        "SG": "Norvasc / Amlodipine 5 mg"
+      },
       "defaultComponents": [
         { "genericName": "amlodipine", "strengthMg": 5 }
       ]
@@ -864,6 +948,13 @@
       "brandName": "Glucophage 500 mg",
       "aliases": ["Glucophage", "Metformin 500 mg", "Metformin HCl 500 mg", "Metformin ER 500 mg"],
       "rxcui": "861007",
+      "region": "US",
+      "whoInnName": "metformin",
+      "equivalents": {
+        "US": "Glucophage 500 mg",
+        "BD": "Comet 500 mg",
+        "SG": "Glucophage 500 mg"
+      },
       "defaultComponents": [
         { "genericName": "metformin", "strengthMg": 500 }
       ]
@@ -880,6 +971,13 @@
       "brandName": "Prilosec 20 mg",
       "aliases": ["Prilosec", "Prilosec OTC", "Omeprazole 20 mg", "Omeprazole DR 20 mg"],
       "rxcui": "198051",
+      "region": "US",
+      "whoInnName": "omeprazole",
+      "equivalents": {
+        "US": "Prilosec 20 mg",
+        "BD": "Seclo 20 mg",
+        "SG": "Losec 20 mg"
+      },
       "defaultComponents": [
         { "genericName": "omeprazole", "strengthMg": 20 }
       ]
@@ -910,8 +1008,15 @@
     },
     {
       "brandName": "Lasix 40 mg",
-      "aliases": ["Lasix", "Furosemide 40 mg"],
+      "aliases": ["Lasix", "Furosemide 40 mg", "Frusemide 40 mg"],
       "rxcui": "310429",
+      "region": "US",
+      "whoInnName": "frusemide",
+      "equivalents": {
+        "US": "Lasix 40 mg",
+        "BD": "Fusid 40 mg / Lasix 40 mg",
+        "SG": "Lasix / Frusemide 40 mg"
+      },
       "defaultComponents": [
         { "genericName": "furosemide", "strengthMg": 40 }
       ]
@@ -968,6 +1073,13 @@
       "brandName": "Synthroid 50 mcg",
       "aliases": ["Synthroid", "Levothyroxine 50 mcg", "Levothyroxine Sodium 50 mcg"],
       "rxcui": "966222",
+      "region": "US",
+      "whoInnName": "levothyroxine sodium",
+      "equivalents": {
+        "US": "Synthroid 50 mcg",
+        "BD": "Thyrox 50 mcg",
+        "SG": "Euthyrox 50 mcg"
+      },
       "defaultComponents": [
         { "genericName": "levothyroxine", "strengthMg": 0.05 }
       ]
@@ -986,6 +1098,276 @@
       "rxcui": "152503",
       "defaultComponents": [
         { "genericName": "iodinated contrast", "strengthMg": 30000 }
+      ]
+    },
+    {
+      "brandName": "Napa 500 mg",
+      "aliases": ["napa", "napa 500", "napa 500mg", "beximco napa", "ace 500", "ace 500 mg"],
+      "rxcui": "161",
+      "region": "BD",
+      "whoInnName": "paracetamol",
+      "equivalents": {
+        "US": "Tylenol 500 mg",
+        "BD": "Napa 500 mg",
+        "SG": "Panadol 500 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 500 }
+      ]
+    },
+    {
+      "brandName": "Napa Extend 665 mg",
+      "aliases": ["napa extend", "napa extend 665", "napa extend 665 mg", "paracetamol extended release 665"],
+      "rxcui": "161",
+      "region": "BD",
+      "whoInnName": "paracetamol",
+      "equivalents": {
+        "US": "Tylenol 8 HR Arthritis 650 mg",
+        "BD": "Napa Extend 665 mg",
+        "SG": "Panadol Extend 665 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 665 }
+      ]
+    },
+    {
+      "brandName": "Napa Extra 500 mg",
+      "aliases": ["napa extra", "ace plus", "napa extra 500"],
+      "rxcui": "161",
+      "region": "BD",
+      "whoInnName": "paracetamol",
+      "equivalents": {
+        "US": "Tylenol Extra Strength",
+        "BD": "Napa Extra",
+        "SG": "Panadol Extra"
+      },
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 500 }
+      ]
+    },
+    {
+      "brandName": "Seclo 20 mg",
+      "aliases": ["seclo", "seclo 20", "seclo 20mg", "sergel 20", "omez 20"],
+      "rxcui": "7646",
+      "region": "BD",
+      "whoInnName": "omeprazole",
+      "equivalents": {
+        "US": "Prilosec 20 mg",
+        "BD": "Seclo 20 mg",
+        "SG": "Losec 20 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "omeprazole", "strengthMg": 20 }
+      ]
+    },
+    {
+      "brandName": "Atova 40 mg",
+      "aliases": ["atova", "atova 40", "atova 40mg", "atova 20", "lipicon 40", "lipicon"],
+      "rxcui": "83367",
+      "region": "BD",
+      "whoInnName": "atorvastatin",
+      "equivalents": {
+        "US": "Lipitor 40 mg",
+        "BD": "Atova 40 mg",
+        "SG": "Lipitor / Atorvastatin 40 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "atorvastatin", "strengthMg": 40 }
+      ]
+    },
+    {
+      "brandName": "Ecosprin 75 mg",
+      "aliases": ["ecosprin", "ecosprin 75", "ecosprin 75mg", "ecosprin 150", "carva 75"],
+      "rxcui": "1191",
+      "region": "BD",
+      "whoInnName": "acetylsalicylic acid",
+      "equivalents": {
+        "US": "Bayer Low Dose Aspirin 81 mg",
+        "BD": "Ecosprin 75 mg",
+        "SG": "Cardiprin 100 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "aspirin", "strengthMg": 75 }
+      ]
+    },
+    {
+      "brandName": "Amdocal 5 mg",
+      "aliases": ["amdocal", "amdocal 5", "amdocal 5mg", "camlo 5", "camlo"],
+      "rxcui": "17767",
+      "region": "BD",
+      "whoInnName": "amlodipine",
+      "equivalents": {
+        "US": "Norvasc 5 mg",
+        "BD": "Amdocal 5 mg",
+        "SG": "Norvasc / Amlodipine 5 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "amlodipine", "strengthMg": 5 }
+      ]
+    },
+    {
+      "brandName": "Comet 500 mg",
+      "aliases": ["comet", "comet 500", "comet 500mg", "comet xr"],
+      "rxcui": "6809",
+      "region": "BD",
+      "whoInnName": "metformin",
+      "equivalents": {
+        "US": "Glucophage 500 mg",
+        "BD": "Comet 500 mg",
+        "SG": "Glucophage 500 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "metformin", "strengthMg": 500 }
+      ]
+    },
+    {
+      "brandName": "Inflam 400 mg",
+      "aliases": ["inflam", "inflam 400", "inflam 400mg", "reumafen 400", "brufen 400"],
+      "rxcui": "5640",
+      "region": "BD",
+      "whoInnName": "ibuprofen",
+      "equivalents": {
+        "US": "Advil / Motrin 400 mg",
+        "BD": "Inflam 400 mg",
+        "SG": "Nurofen 400 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "ibuprofen", "strengthMg": 400 }
+      ]
+    },
+    {
+      "brandName": "Clofenac 50 mg",
+      "aliases": ["clofenac", "clofenac 50", "clofenac 50mg", "voveran 50"],
+      "rxcui": "3355",
+      "region": "BD",
+      "whoInnName": "diclofenac",
+      "equivalents": {
+        "US": "Voltaren 50 mg",
+        "BD": "Clofenac 50 mg",
+        "SG": "Voltaren 50 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "diclofenac", "strengthMg": 50 }
+      ]
+    },
+    {
+      "brandName": "Panadol 500 mg",
+      "aliases": ["panadol", "panadol 500", "panadol 500mg", "panadol actifast", "panadol optizorb"],
+      "rxcui": "161",
+      "region": "SG",
+      "whoInnName": "paracetamol",
+      "equivalents": {
+        "US": "Tylenol 500 mg",
+        "BD": "Napa 500 mg",
+        "SG": "Panadol 500 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 500 }
+      ]
+    },
+    {
+      "brandName": "Panadol Extra 500 mg",
+      "aliases": ["panadol extra", "panadol extra 500", "panadol extra optizorb"],
+      "rxcui": "161",
+      "region": "SG",
+      "whoInnName": "paracetamol",
+      "equivalents": {
+        "US": "Tylenol Extra Strength 500 mg",
+        "BD": "Napa Extra 500 mg",
+        "SG": "Panadol Extra 500 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 500 }
+      ]
+    },
+    {
+      "brandName": "Panadol Extend 665 mg",
+      "aliases": ["panadol extend", "panadol extend 665", "panadol extend 665 mg"],
+      "rxcui": "161",
+      "region": "SG",
+      "whoInnName": "paracetamol",
+      "equivalents": {
+        "US": "Tylenol 8 HR Arthritis 650 mg",
+        "BD": "Napa Extend 665 mg",
+        "SG": "Panadol Extend 665 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "acetaminophen", "strengthMg": 665 }
+      ]
+    },
+    {
+      "brandName": "Nurofen 200 mg",
+      "aliases": ["nurofen", "nurofen 200", "nurofen 200mg", "nurofen zavance"],
+      "rxcui": "5640",
+      "region": "SG",
+      "whoInnName": "ibuprofen",
+      "equivalents": {
+        "US": "Advil 200 mg",
+        "BD": "Inflam / Brufen",
+        "SG": "Nurofen 200 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "ibuprofen", "strengthMg": 200 }
+      ]
+    },
+    {
+      "brandName": "Nurofen 400 mg",
+      "aliases": ["nurofen 400", "nurofen 400mg", "nurofen zavance 400", "nurofen rapid"],
+      "rxcui": "5640",
+      "region": "SG",
+      "whoInnName": "ibuprofen",
+      "equivalents": {
+        "US": "Motrin / Advil 400 mg",
+        "BD": "Inflam 400 mg",
+        "SG": "Nurofen 400 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "ibuprofen", "strengthMg": 400 }
+      ]
+    },
+    {
+      "brandName": "Cardiprin 100 mg",
+      "aliases": ["cardiprin", "cardiprin 100", "cardiprin 100mg"],
+      "rxcui": "1191",
+      "region": "SG",
+      "whoInnName": "acetylsalicylic acid",
+      "equivalents": {
+        "US": "Bayer Low Dose Aspirin 81 mg",
+        "BD": "Ecosprin 75 mg",
+        "SG": "Cardiprin 100 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "aspirin", "strengthMg": 100 }
+      ]
+    },
+    {
+      "brandName": "Marevan 5 mg",
+      "aliases": ["marevan", "marevan 5", "marevan 5mg"],
+      "rxcui": "11289",
+      "region": "SG",
+      "whoInnName": "warfarin",
+      "equivalents": {
+        "US": "Coumadin 5 mg",
+        "BD": "Warf / Coumadin 5 mg",
+        "SG": "Marevan 5 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "warfarin", "strengthMg": 5 }
+      ]
+    },
+    {
+      "brandName": "Losec 20 mg",
+      "aliases": ["losec", "losec 20", "losec 20mg", "losec mups"],
+      "rxcui": "7646",
+      "region": "SG",
+      "whoInnName": "omeprazole",
+      "equivalents": {
+        "US": "Prilosec 20 mg",
+        "BD": "Seclo 20 mg",
+        "SG": "Losec 20 mg"
+      },
+      "defaultComponents": [
+        { "genericName": "omeprazole", "strengthMg": 20 }
       ]
     }
   ],

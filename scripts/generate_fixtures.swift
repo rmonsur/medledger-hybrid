@@ -37,9 +37,34 @@ struct FixtureEntry: Codable {
     let imageFile: String
     let sourceType: String
     let scenarioTag: String
+    let region: String
     let rawOcrText: String
     let piiRegions: [PIIRegion]
     let expectedItems: [ExpectedMedicationItem]
+
+    init(
+        id: String,
+        title: String,
+        subtitle: String,
+        imageFile: String,
+        sourceType: String,
+        scenarioTag: String,
+        region: String = "US",
+        rawOcrText: String,
+        piiRegions: [PIIRegion],
+        expectedItems: [ExpectedMedicationItem]
+    ) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.imageFile = imageFile
+        self.sourceType = sourceType
+        self.scenarioTag = scenarioTag
+        self.region = region
+        self.rawOcrText = rawOcrText
+        self.piiRegions = piiRegions
+        self.expectedItems = expectedItems
+    }
 }
 
 // MARK: - Canvas Helper
@@ -989,6 +1014,280 @@ TAKE 1 TABLET BY MOUTH ONCE DAILY AT BEDTIME
     )
 }
 
+// MARK: - Fixture 6: Bangladesh Pharmacy Box — Napa Extend 665 mg (Paracetamol BP)
+
+func buildFixture6(outputDirs: [String]) throws -> FixtureEntry {
+    let c = LabelCanvas()
+    c.fillGradient(CGRect(x: 0, y: 0, width: 1200, height: 800), top: NSColor(hex: 0xE6F0EC), bottom: NSColor(hex: 0xD0E2DB))
+
+    // Blister pack / box side flanges
+    c.fillRect(CGRect(x: 34, y: 68, width: 58, height: 664), color: NSColor(hex: 0x065F46), radius: 22)
+    c.fillRect(CGRect(x: 1108, y: 68, width: 58, height: 664), color: NSColor(hex: 0x065F46), radius: 22)
+    c.fillRect(CGRect(x: 50, y: 92, width: 14, height: 616), color: NSColor(hex: 0x34D399, alpha: 0.45), radius: 6)
+
+    let card = CGRect(x: 78, y: 48, width: 1044, height: 704)
+    c.drawShadowCard(card, radius: 14)
+
+    // Bangladesh pharmacy dispensing banner
+    let header = CGRect(x: card.minX, y: card.minY, width: card.width, height: 106)
+    c.fillRect(header, color: NSColor(hex: 0x006A4E), radius: 14)
+    c.fillRect(CGRect(x: card.minX, y: card.minY + 80, width: card.width, height: 26), color: NSColor(hex: 0x006A4E))
+
+    // BD Origin Emblem
+    c.fillRect(CGRect(x: card.minX + 26, y: card.minY + 20, width: 66, height: 66), color: NSColor(hex: 0xDC2626), radius: 12)
+    c.drawText("BD", at: CGPoint(x: card.minX + 36, y: card.minY + 34), font: .systemFont(ofSize: 30, weight: .heavy), color: .white)
+
+    c.drawText("LAZZ PHARMA DHAKA — RETAIL DISPENSING LABEL", at: CGPoint(x: card.minX + 112, y: card.minY + 22), font: .systemFont(ofSize: 25, weight: .bold), color: .white)
+    c.drawText("Panthapath, Dhaka 1205, Bangladesh  •  Cross-Border International Travel Pack (BD)", at: CGPoint(x: card.minX + 112, y: card.minY + 62), font: .systemFont(ofSize: 15, weight: .medium), color: NSColor(hex: 0xD1FAE5))
+
+    // Patient & Rx Metadata (Left Column)
+    let leftX = card.minX + 32
+    let metaY = card.minY + 128
+
+    c.drawText("RX NUMBER:", at: CGPoint(x: leftX, y: metaY), font: .systemFont(ofSize: 13, weight: .bold), color: NSColor(hex: 0x475569))
+    c.drawPIIText(label: "Rx Number", fieldType: "RX_NUMBER", text: "RX-BD-44109", at: CGPoint(x: leftX + 112, y: metaY - 3), font: .monospacedSystemFont(ofSize: 21, weight: .bold), color: NSColor(hex: 0x0F172A))
+
+    c.drawText("PATIENT:", at: CGPoint(x: leftX, y: metaY + 46), font: .systemFont(ofSize: 13, weight: .bold), color: NSColor(hex: 0x475569))
+    c.drawPIIText(label: "Patient Name", fieldType: "PATIENT_NAME", text: "Tariq Hasan", at: CGPoint(x: leftX + 112, y: metaY + 41), font: .systemFont(ofSize: 24, weight: .bold), color: NSColor(hex: 0x0F172A))
+
+    c.drawText("DOB:", at: CGPoint(x: leftX + 345, y: metaY + 46), font: .systemFont(ofSize: 13, weight: .bold), color: NSColor(hex: 0x475569))
+    c.drawPIIText(label: "Date of Birth", fieldType: "DOB", text: "03/18/1958", at: CGPoint(x: leftX + 398, y: metaY + 43), font: .monospacedSystemFont(ofSize: 19, weight: .semibold), color: NSColor(hex: 0x0F172A))
+
+    c.drawText("PHONE:", at: CGPoint(x: leftX, y: metaY + 94), font: .systemFont(ofSize: 13, weight: .bold), color: NSColor(hex: 0x475569))
+    c.drawPIIText(label: "Phone Number", fieldType: "PHONE", text: "(555) 555-0140", at: CGPoint(x: leftX + 112, y: metaY + 92), font: .monospacedSystemFont(ofSize: 17, weight: .semibold), color: NSColor(hex: 0x1E293B))
+
+    // Right Column: Barcode & Box Origin Info
+    let rightX = card.maxX - 308
+    c.drawBarcode(in: CGRect(x: rightX, y: metaY - 6, width: 276, height: 62), seed: 44109)
+    c.fillRect(CGRect(x: rightX, y: metaY + 66, width: 276, height: 78), color: NSColor(hex: 0xECFDF5), radius: 8)
+    c.strokeRect(CGRect(x: rightX, y: metaY + 66, width: 276, height: 78), color: NSColor(hex: 0x6EE7B7), lineWidth: 1.5, radius: 8)
+    c.drawText("ORIGIN: BANGLADESH (BD)", at: CGPoint(x: rightX + 14, y: metaY + 78), font: .monospacedSystemFont(ofSize: 14, weight: .bold), color: NSColor(hex: 0x065F46))
+    c.drawText("WHO INN: PARACETAMOL BP", at: CGPoint(x: rightX + 14, y: metaY + 106), font: .monospacedSystemFont(ofSize: 13.5, weight: .bold), color: NSColor(hex: 0x0F172A))
+
+    // Divider
+    c.drawLine(from: CGPoint(x: leftX, y: metaY + 158), to: CGPoint(x: card.maxX - 32, y: metaY + 158), color: NSColor(hex: 0xCBD5E1), width: 1.5)
+
+    // Drug & Sig Box
+    let drugBox = CGRect(x: leftX, y: metaY + 178, width: 676, height: 290)
+    c.fillRect(drugBox, color: NSColor(hex: 0xFEFCE8), radius: 10)
+    c.strokeRect(drugBox, color: NSColor(hex: 0xCA8A04), lineWidth: 2, radius: 10)
+
+    c.drawText("NAPA EXTEND 665 MG TABLETS", at: CGPoint(x: drugBox.minX + 22, y: drugBox.minY + 18), font: .systemFont(ofSize: 32, weight: .heavy), color: NSColor(hex: 0x0F172A))
+    c.drawText("(PARACETAMOL BP 665 MG — EXTENDED RELEASE)", at: CGPoint(x: drugBox.minX + 22, y: drugBox.minY + 64), font: .systemFont(ofSize: 17.5, weight: .bold), color: NSColor(hex: 0x065F46))
+
+    c.drawLine(from: CGPoint(x: drugBox.minX + 22, y: drugBox.minY + 102), to: CGPoint(x: drugBox.maxX - 22, y: drugBox.minY + 102), color: NSColor(hex: 0xEAB308), width: 1.5)
+
+    c.drawText("DIRECTIONS:", at: CGPoint(x: drugBox.minX + 22, y: drugBox.minY + 116), font: .systemFont(ofSize: 13, weight: .bold), color: NSColor(hex: 0x854D0E))
+    c.drawText("Take 2 tablets by mouth every 8 hours for fever or body ache", at: CGPoint(x: drugBox.minX + 22, y: drugBox.minY + 142), font: .systemFont(ofSize: 23, weight: .heavy), color: NSColor(hex: 0x0F172A), maxWidth: drugBox.width - 44)
+    c.drawText("Daily Paracetamol Load: 665 mg × 6 tablets = 3,990 mg/day  •  Mfg: Beximco Pharma", at: CGPoint(x: drugBox.minX + 22, y: drugBox.minY + 236), font: .systemFont(ofSize: 14.5, weight: .semibold), color: NSColor(hex: 0x475569))
+
+    // Right Warning Stack
+    let warnX = drugBox.maxX + 22
+    let redWarn = CGRect(x: warnX, y: drugBox.minY, width: 282, height: 148)
+    c.fillRect(redWarn, color: NSColor(hex: 0xDC2626), radius: 10)
+    c.drawText("PARACETAMOL = APAP", at: CGPoint(x: redWarn.minX + 16, y: redWarn.minY + 14), font: .systemFont(ofSize: 15, weight: .black), color: .white)
+    c.drawText("Paracetamol BP is chemically identical to US Acetaminophen (Tylenol / Norco). Max 4,000 mg/day across all US & international packs.", at: CGPoint(x: redWarn.minX + 16, y: redWarn.minY + 42), font: .systemFont(ofSize: 13.5, weight: .semibold), color: .white, maxWidth: redWarn.width - 32)
+
+    let equivBox = CGRect(x: warnX, y: redWarn.maxY + 18, width: 282, height: 124)
+    c.fillRect(equivBox, color: NSColor(hex: 0xEFF6FF), radius: 10)
+    c.strokeRect(equivBox, color: NSColor(hex: 0x2563EB), lineWidth: 1.5, radius: 10)
+    c.drawText("CROSS-BORDER EQUIVALENTS", at: CGPoint(x: equivBox.minX + 14, y: equivBox.minY + 12), font: .systemFont(ofSize: 13, weight: .black), color: NSColor(hex: 0x1E3A8A))
+    c.drawText("US: Tylenol 8 HR Arthritis 650 mg\nBD: Napa Extend 665 mg\nSG: Panadol Extend 665 mg", at: CGPoint(x: equivBox.minX + 14, y: equivBox.minY + 38), font: .systemFont(ofSize: 13.5, weight: .semibold), color: NSColor(hex: 0x1E293B), maxWidth: equivBox.width - 28)
+
+    c.drawFooterWatermark(in: card)
+
+    let filename = "bd-napa-extend-665.png"
+    try c.savePNG(to: outputDirs.map { "\($0)/\(filename)" })
+
+    let ocr = """
+LAZZ PHARMA DHAKA — RETAIL DISPENSING LABEL
+RX NUMBER: RX-BD-44109
+Patient: Tariq Hasan
+DOB: 03/18/1958
+Phone: (555) 555-0140
+NAPA EXTEND 665 MG TABLETS (PARACETAMOL BP 665 MG)
+Directions: Take 2 tablets by mouth every 8 hours for fever or body ache
+"""
+
+    return FixtureEntry(
+        id: "fixture-bd-napa-extend",
+        title: "Napa Extend 665 mg (Bangladesh · Paracetamol)",
+        subtitle: "Dhaka pharmacy box · 3,990 mg/day Paracetamol (≡ Tylenol) → 5,290 mg/day w/ Norco!",
+        imageFile: filename,
+        sourceType: "BOTTLE",
+        scenarioTag: "travel-bd-us-apap",
+        region: "BD",
+        rawOcrText: ocr,
+        piiRegions: c.piiRegions,
+        expectedItems: [
+            ExpectedMedicationItem(
+                brandName: "Napa Extend 665 mg",
+                genericIngredients: [
+                    GenericComponent(name: "acetaminophen", strengthMg: 665)
+                ],
+                sigRaw: "Take 2 tablets by mouth every 8 hours for fever or body ache",
+                dosesPerDay: 6,
+                dailyTotalMg: 3990,
+                dailyTotalsByIngredient: ["acetaminophen": 3990],
+                sourceType: "BOTTLE"
+            )
+        ]
+    )
+}
+
+// MARK: - Fixture 7: Singapore Travel Packs — Panadol Extra 500 mg + Cardiprin 100 mg
+
+func buildFixture7(outputDirs: [String]) throws -> FixtureEntry {
+    let c = LabelCanvas()
+    c.fillGradient(CGRect(x: 0, y: 0, width: 1200, height: 800), top: NSColor(hex: 0xEEF2F6), bottom: NSColor(hex: 0xD8E1EB))
+
+    c.drawText("SINGAPORE TRAVEL PHARMACY CAPTURE — TWO ACTIVE PACKS (SG)", at: CGPoint(x: 44, y: 20), font: .systemFont(ofSize: 16, weight: .heavy), color: NSColor(hex: 0x334155))
+
+    // LEFT CARD: Panadol Extra 500 mg (Singapore)
+    let leftCard = CGRect(x: 42, y: 54, width: 540, height: 694)
+    c.drawShadowCard(leftCard, radius: 14)
+
+    c.fillRect(CGRect(x: leftCard.minX, y: leftCard.minY, width: leftCard.width, height: 108), color: NSColor(hex: 0xB91C1C), radius: 14)
+    c.fillRect(CGRect(x: leftCard.minX, y: leftCard.minY + 84, width: leftCard.width, height: 24), color: NSColor(hex: 0xB91C1C))
+    c.fillRect(CGRect(x: leftCard.minX + 20, y: leftCard.minY + 24, width: 52, height: 52), color: .white, radius: 10)
+    c.drawText("SG", at: CGPoint(x: leftCard.minX + 28, y: leftCard.minY + 35), font: .systemFont(ofSize: 23, weight: .black), color: NSColor(hex: 0xB91C1C))
+    c.drawText("GUARDIAN PHARMACY SINGAPORE", at: CGPoint(x: leftCard.minX + 86, y: leftCard.minY + 20), font: .systemFont(ofSize: 20, weight: .bold), color: .white)
+    c.drawText("PANADOL EXTRA 500 MG CAPLETS", at: CGPoint(x: leftCard.minX + 86, y: leftCard.minY + 54), font: .systemFont(ofSize: 18, weight: .heavy), color: NSColor(hex: 0xFEF08A))
+
+    let lx = leftCard.minX + 24
+    c.drawText("Active Ingredient: PARACETAMOL 500 MG (= US Acetaminophen)", at: CGPoint(x: lx, y: leftCard.minY + 126), font: .systemFont(ofSize: 15, weight: .bold), color: NSColor(hex: 0x0F172A))
+
+    let panSig = CGRect(x: lx, y: leftCard.minY + 158, width: leftCard.width - 48, height: 112)
+    c.fillRect(panSig, color: NSColor(hex: 0xFEFCE8), radius: 8)
+    c.strokeRect(panSig, color: NSColor(hex: 0xCA8A04), lineWidth: 1.5, radius: 8)
+    c.drawText("DIRECTIONS:", at: CGPoint(x: panSig.minX + 14, y: panSig.minY + 10), font: .systemFont(ofSize: 12.5, weight: .bold), color: NSColor(hex: 0x854D0E))
+    c.drawText("Take 2 caplets every 6 hours for fever or headache", at: CGPoint(x: panSig.minX + 14, y: panSig.minY + 34), font: .systemFont(ofSize: 20, weight: .heavy), color: NSColor(hex: 0x0F172A), maxWidth: panSig.width - 28)
+
+    let panWarn = CGRect(x: lx, y: leftCard.minY + 286, width: leftCard.width - 48, height: 92)
+    c.fillRect(panWarn, color: NSColor(hex: 0xFEF2F2), radius: 8)
+    c.strokeRect(panWarn, color: NSColor(hex: 0xDC2626), lineWidth: 1.5, radius: 8)
+    c.drawText("PARACETAMOL OVERLAP WARNING", at: CGPoint(x: panWarn.minX + 14, y: panWarn.minY + 10), font: .systemFont(ofSize: 13.5, weight: .black), color: NSColor(hex: 0x991B1B))
+    c.drawText("4,000 mg/day Paracetamol (≡ Tylenol). Exceeds liver ceiling if combined with US Norco 5/325.", at: CGPoint(x: panWarn.minX + 14, y: panWarn.minY + 34), font: .systemFont(ofSize: 13.5, weight: .medium), color: NSColor(hex: 0x1E293B), maxWidth: panWarn.width - 28)
+
+    // Left Patient Sticker (PII)
+    let leftPii = CGRect(x: lx, y: leftCard.minY + 394, width: leftCard.width - 48, height: 266)
+    c.fillRect(leftPii, color: NSColor(hex: 0xF8FAFC), radius: 8)
+    c.strokeRect(leftPii, color: NSColor(hex: 0x94A3B8), lineWidth: 1.5, radius: 8)
+    c.drawText("SINGAPORE DISPENSING STICKER — PACK 1", at: CGPoint(x: leftPii.minX + 14, y: leftPii.minY + 12), font: .systemFont(ofSize: 12.5, weight: .heavy), color: NSColor(hex: 0x334155))
+
+    c.drawText("RX NUMBER:", at: CGPoint(x: leftPii.minX + 14, y: leftPii.minY + 46), font: .systemFont(ofSize: 12, weight: .bold), color: NSColor(hex: 0x475569))
+    c.drawPIIText(label: "Rx Number", fieldType: "RX_NUMBER", text: "RX-SG-77214", at: CGPoint(x: leftPii.minX + 114, y: leftPii.minY + 43), font: .monospacedSystemFont(ofSize: 17, weight: .bold), color: NSColor(hex: 0x0F172A))
+
+    c.drawText("PATIENT:", at: CGPoint(x: leftPii.minX + 14, y: leftPii.minY + 86), font: .systemFont(ofSize: 12, weight: .bold), color: NSColor(hex: 0x475569))
+    c.drawPIIText(label: "Patient Name", fieldType: "PATIENT_NAME", text: "Mei Lin Tan", at: CGPoint(x: leftPii.minX + 114, y: leftPii.minY + 82), font: .systemFont(ofSize: 20, weight: .bold), color: NSColor(hex: 0x0F172A))
+
+    c.drawText("DOB:", at: CGPoint(x: leftPii.minX + 14, y: leftPii.minY + 128), font: .systemFont(ofSize: 12, weight: .bold), color: NSColor(hex: 0x475569))
+    c.drawPIIText(label: "Date of Birth", fieldType: "DOB", text: "11/04/1955", at: CGPoint(x: leftPii.minX + 114, y: leftPii.minY + 125), font: .monospacedSystemFont(ofSize: 17, weight: .semibold), color: NSColor(hex: 0x0F172A))
+
+    c.drawText("PHONE:", at: CGPoint(x: leftPii.minX + 14, y: leftPii.minY + 168), font: .systemFont(ofSize: 12, weight: .bold), color: NSColor(hex: 0x475569))
+    c.drawPIIText(label: "Phone Number", fieldType: "PHONE", text: "(555) 555-0192", at: CGPoint(x: leftPii.minX + 114, y: leftPii.minY + 165), font: .monospacedSystemFont(ofSize: 16, weight: .semibold), color: NSColor(hex: 0x0F172A))
+
+    c.drawBarcode(in: CGRect(x: leftPii.minX + 14, y: leftPii.minY + 206, width: leftPii.width - 28, height: 46), seed: 77214)
+
+    // RIGHT CARD: Cardiprin 100 mg (Singapore)
+    let rightCard = CGRect(x: 616, y: 54, width: 542, height: 694)
+    c.drawShadowCard(rightCard, radius: 14)
+
+    c.fillRect(CGRect(x: rightCard.minX, y: rightCard.minY, width: rightCard.width, height: 108), color: NSColor(hex: 0x1E3A8A), radius: 14)
+    c.fillRect(CGRect(x: rightCard.minX, y: rightCard.minY + 84, width: rightCard.width, height: 24), color: NSColor(hex: 0x1E3A8A))
+    c.fillRect(CGRect(x: rightCard.minX + 20, y: rightCard.minY + 24, width: 52, height: 52), color: NSColor(hex: 0xF59E0B), radius: 10)
+    c.drawText("SG", at: CGPoint(x: rightCard.minX + 28, y: rightCard.minY + 35), font: .systemFont(ofSize: 23, weight: .black), color: .white)
+    c.drawText("GUARDIAN PHARMACY SINGAPORE", at: CGPoint(x: rightCard.minX + 86, y: rightCard.minY + 20), font: .systemFont(ofSize: 20, weight: .bold), color: .white)
+    c.drawText("CARDIPRIN 100 MG TABLETS • PACK 2", at: CGPoint(x: rightCard.minX + 86, y: rightCard.minY + 54), font: .systemFont(ofSize: 16, weight: .heavy), color: NSColor(hex: 0xDBEAFE))
+
+    let rx = rightCard.minX + 24
+    var ry = rightCard.minY + 128
+
+    c.drawText("RX NUMBER:", at: CGPoint(x: rx, y: ry), font: .systemFont(ofSize: 12, weight: .bold), color: NSColor(hex: 0x475569))
+    c.drawPIIText(label: "Rx Number", fieldType: "RX_NUMBER", text: "RX-SG-77215", at: CGPoint(x: rx + 110, y: ry - 2), font: .monospacedSystemFont(ofSize: 18, weight: .bold), color: NSColor(hex: 0x0F172A))
+
+    ry += 44
+    c.drawText("PATIENT:", at: CGPoint(x: rx, y: ry), font: .systemFont(ofSize: 12, weight: .bold), color: NSColor(hex: 0x475569))
+    c.drawPIIText(label: "Patient Name", fieldType: "PATIENT_NAME", text: "Mei Lin Tan", at: CGPoint(x: rx + 110, y: ry - 4), font: .systemFont(ofSize: 21, weight: .bold), color: NSColor(hex: 0x0F172A))
+
+    // Cardiprin Drug Box
+    let cardBox = CGRect(x: rx, y: ry + 48, width: rightCard.width - 48, height: 236)
+    c.fillRect(cardBox, color: NSColor(hex: 0xEFF6FF), radius: 10)
+    c.strokeRect(cardBox, color: NSColor(hex: 0x2563EB), lineWidth: 2, radius: 10)
+    c.drawText("CARDIPRIN 100 MG TABLETS", at: CGPoint(x: cardBox.minX + 18, y: cardBox.minY + 16), font: .systemFont(ofSize: 27, weight: .heavy), color: NSColor(hex: 0x0F172A))
+    c.drawText("Active Ingredient: ASPIRIN 100 MG (Acetylsalicylic Acid)", at: CGPoint(x: cardBox.minX + 18, y: cardBox.minY + 56), font: .systemFont(ofSize: 15, weight: .bold), color: NSColor(hex: 0x1E3A8A))
+    c.drawLine(from: CGPoint(x: cardBox.minX + 18, y: cardBox.minY + 88), to: CGPoint(x: cardBox.maxX - 18, y: cardBox.minY + 88), color: NSColor(hex: 0x93C5FD), width: 1.5)
+    c.drawText("DIRECTIONS:", at: CGPoint(x: cardBox.minX + 18, y: cardBox.minY + 100), font: .systemFont(ofSize: 12.5, weight: .bold), color: NSColor(hex: 0x1E40AF))
+    c.drawText("Take 1 tablet once daily after breakfast", at: CGPoint(x: cardBox.minX + 18, y: cardBox.minY + 124), font: .systemFont(ofSize: 22, weight: .heavy), color: NSColor(hex: 0x0F172A), maxWidth: cardBox.width - 36)
+    c.drawText("US Equiv: Bayer Low Dose Aspirin 81 mg  •  BD: Ecosprin 75 mg", at: CGPoint(x: cardBox.minX + 18, y: cardBox.minY + 196), font: .systemFont(ofSize: 13.5, weight: .semibold), color: NSColor(hex: 0x334155))
+
+    // Bleeding Warning Box
+    let bleedBox = CGRect(x: rx, y: cardBox.maxY + 18, width: rightCard.width - 48, height: 112)
+    c.fillRect(bleedBox, color: NSColor(hex: 0xFEF2F2), radius: 8)
+    c.strokeRect(bleedBox, color: NSColor(hex: 0xDC2626), lineWidth: 1.5, radius: 8)
+    c.drawText("ANTICOAGULANT BLEEDING WARNING", at: CGPoint(x: bleedBox.minX + 14, y: bleedBox.minY + 12), font: .systemFont(ofSize: 14, weight: .black), color: NSColor(hex: 0x991B1B))
+    c.drawText("Contains Aspirin 100 mg (Antiplatelet). Major bleeding interaction when combined with US Warfarin (Coumadin) or SG Marevan.", at: CGPoint(x: bleedBox.minX + 14, y: bleedBox.minY + 38), font: .systemFont(ofSize: 13.5, weight: .medium), color: NSColor(hex: 0x1E293B), maxWidth: bleedBox.width - 28)
+
+    c.drawBarcode(in: CGRect(x: rx, y: bleedBox.maxY + 18, width: rightCard.width - 48, height: 50), seed: 77215)
+    c.drawText("SYNTHETIC CLINICAL TEST FIXTURE — FICTIONAL PATIENT METADATA — MEDLEDGER HYBRID", at: CGPoint(x: 42, y: 766), font: .systemFont(ofSize: 11, weight: .semibold), color: NSColor(hex: 0x64748B))
+
+    let filename = "sg-panadol-cardiprin.png"
+    try c.savePNG(to: outputDirs.map { "\($0)/\(filename)" })
+
+    let ocr = """
+[BOTTLE 1]
+GUARDIAN PHARMACY SINGAPORE
+RX NUMBER: RX-SG-77214
+Patient: Mei Lin Tan
+DOB: 11/04/1955
+Phone: (555) 555-0192
+PANADOL EXTRA 500 MG CAPLETS (PARACETAMOL 500 MG)
+Directions: Take 2 caplets every 6 hours for fever or headache
+[BOTTLE 2]
+GUARDIAN PHARMACY SINGAPORE
+RX NUMBER: RX-SG-77215
+Patient: Mei Lin Tan
+CARDIPRIN 100 MG TABLETS (ASPIRIN 100 MG)
+Directions: Take 1 tablet once daily after breakfast
+"""
+
+    return FixtureEntry(
+        id: "fixture-sg-panadol-cardiprin",
+        title: "Panadol Extra 500 mg + Cardiprin 100 mg (Singapore)",
+        subtitle: "Singapore pharmacy packs · Paracetamol 4,000 mg/day + Aspirin 100 mg (Bleed risk w/ Coumadin!)",
+        imageFile: filename,
+        sourceType: "BOTTLE",
+        scenarioTag: "travel-sg-us-overlap",
+        region: "SG",
+        rawOcrText: ocr,
+        piiRegions: c.piiRegions,
+        expectedItems: [
+            ExpectedMedicationItem(
+                brandName: "Panadol Extra 500 mg",
+                genericIngredients: [
+                    GenericComponent(name: "acetaminophen", strengthMg: 500)
+                ],
+                sigRaw: "Take 2 caplets every 6 hours for fever or headache",
+                dosesPerDay: 8,
+                dailyTotalMg: 4000,
+                dailyTotalsByIngredient: ["acetaminophen": 4000],
+                sourceType: "BOTTLE"
+            ),
+            ExpectedMedicationItem(
+                brandName: "Cardiprin 100 mg",
+                genericIngredients: [
+                    GenericComponent(name: "aspirin", strengthMg: 100)
+                ],
+                sigRaw: "Take 1 tablet once daily after breakfast",
+                dosesPerDay: 1,
+                dailyTotalMg: 100,
+                dailyTotalsByIngredient: ["aspirin": 100],
+                sourceType: "BOTTLE"
+            )
+        ]
+    )
+}
+
 // MARK: - Main Entrypoint
 
 let rootDir = "/Users/reshadmonsur/Documents/Git/hackathon/medledger-hybrid"
@@ -1003,7 +1302,9 @@ do {
         try buildFixture2(outputDirs: outputDirs),
         try buildFixture3(outputDirs: outputDirs),
         try buildFixture4(outputDirs: outputDirs),
-        try buildFixture5(outputDirs: outputDirs)
+        try buildFixture5(outputDirs: outputDirs),
+        try buildFixture6(outputDirs: outputDirs),
+        try buildFixture7(outputDirs: outputDirs)
     ]
 
     let encoder = JSONEncoder()

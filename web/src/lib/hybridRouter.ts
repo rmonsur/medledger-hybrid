@@ -32,6 +32,7 @@ import {
 } from '@/lib/piiFirewall';
 import {
   DEFAULT_RXNORM_TABLE,
+  lookupOfflineInternationalBrand,
   parseSanitizedLabelDeterministic,
   parseSigToDosesPerDay,
   resolveProductIngredients,
@@ -39,10 +40,13 @@ import {
 import type {
   AuditChainVerification,
   CaregiverLanguage,
+  CountryRegion,
   DeviceCapabilityStatus,
   EgressAuditLog,
   FixtureCase,
+  ForeignBrandLookupResult,
   InferenceSource,
+  InternationalEquivalents,
   MedicationItem,
   ModelEngine,
   OnDeviceAvailabilityState,
@@ -739,6 +743,9 @@ function parseJsonModelOutput(
         held: false,
         platform,
         rxcui: resolved.rxcui,
+        ...(resolved.region ? { originRegion: resolved.region } : {}),
+        ...(resolved.whoInnName ? { whoInnName: resolved.whoInnName } : {}),
+        ...(resolved.equivalents ? { internationalEquivalents: resolved.equivalents } : {}),
         ...(adversarialEvidence.length > 0 ? { adversarialEvidence } : {}),
       };
     });
@@ -1407,6 +1414,266 @@ export async function generateCaregiverAudioTTS(
     spokenScript,
     language,
     latencyMs: Math.max(1, Math.round(elapsed)),
+    auditLog,
+  };
+}
+
+interface CloudForeignBrandJson {
+  whoInnName?: string;
+  usGenericName?: string;
+  equivalents?: {
+    US?: string;
+    BD?: string;
+    SG?: string;
+  };
+  strengthMg?: number;
+  summary?: string;
+}
+
+function canonicalizeUsGenericName(rawGeneric: string, rawWhoInn?: string): string {
+  const candidates = [rawGeneric, rawWhoInn ?? '']
+    .map((v) => v.toLowerCase().trim())
+    .filter((v) => v.length > 0);
+
+  for (const candidate of candidates) {
+    const match = DEFAULT_RXNORM_TABLE.ingredients.find(
+      (entry) =>
+        entry.genericName.toLowerCase() === candidate ||
+        entry.synonyms.some((syn) => syn.toLowerCase() === candidate),
+    );
+    if (match) {
+      return match.genericName.toLowerCase();
+    }
+  }
+
+  return candidates[0] ?? 'unknown';
+}
+
+function sanitizeCloudEquivalents(
+  raw?: CloudForeignBrandJson['equivalents'],
+): InternationalEquivalents {
+  const clean: InternationalEquivalents = {};
+  if (typeof raw?.US === 'string' && raw.US.trim()) {
+    clean.US = redactTextPii(raw.US.trim()).sanitizedText;
+  }
+  if (typeof raw?.BD === 'string' && raw.BD.trim()) {
+    clean.BD = redactTextPii(raw.BD.trim()).sanitizedText;
+  }
+  if (typeof raw?.SG === 'string' && raw.SG.trim()) {
+    clean.SG = redactTextPii(raw.SG.trim()).sanitizedText;
+  }
+  return clean;
+}
+
+function parseLooseStrengthMg(text: string): number {
+  const mg = text.match(/\b(\d+(?:\.\d+)?)\s*mg\b/i);
+  if (mg) {
+    const val = Number.parseFloat(mg[1]);
+    if (Number.isFinite(val) && val > 0) return val;
+  }
+  const mcg = text.match(/\b(\d+(?:\.\d+)?)\s*mcg\b/i);
+  if (mcg) {
+    const val = Number.parseFloat(mcg[1]);
+    if (Number.isFinite(val) && val > 0) return Math.round((val / 1000) * 10000) / 10000;
+  }
+  return 0;
+}
+
+/**
+ * Cross-Border International Medicine Equivalence Resolver (US / BD / SG).
+ *
+ * 1. Scrubs input through Layer 1 `redactTextPii()` + `assertZeroPii()` (strict 0 B PHI).
+ * 2. Resolves common US, Bangladesh (BD), and Singapore (SG) brands in < 1 ms offline via
+ *    `lookupOfflineInternationalBrand()` with 0 bytes network egress and hash-chained receipt.
+ * 3. For long-tail foreign brands not in the bundled offline table (when online), calls
+ *    `InferenceMode.ONLY_IN_CLOUD` (`gemini-3.5-flash-lite`, zero tools attached — pure
+ *    Spark-compatible free-tier JSON call) with strictly `{ foreignBrand, region }`.
+ * 4. When offline and not in the offline table, returns an honest `OFFLINE_FALLBACK` notice.
+ */
+export async function resolveInternationalBrandHybrid(
+  brandQuery: string,
+  region: CountryRegion,
+  options: { airplaneMode: boolean; remoteConfig?: RemoteConfigState },
+): Promise<ForeignBrandLookupResult> {
+  const remoteConfig = options.remoteConfig ?? DEFAULT_REMOTE_CONFIG_STATE;
+
+  // Step 1: Layer 1 PII firewall scrub + strict zero-PII verification
+  const redaction = redactTextPii(brandQuery);
+  assertZeroPii(redaction.sanitizedText);
+
+  const strippedQuery = redaction.sanitizedText
+    .replace(/\b(?:Patient(?:\s+Name)?|Pt\.?\s*Name|Name|Member\s+Name)\s*:\s*/gi, '')
+    .replace(/\[REDACTED_[A-Z_]+\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Step 2: Instant offline WHO INN / US-BD-SG brand table lookup (< 1 ms, 0 B egress)
+  let offlineMatch = strippedQuery
+    ? lookupOfflineInternationalBrand(strippedQuery, DEFAULT_RXNORM_TABLE, region)
+    : null;
+  let safeQueryBrand = strippedQuery;
+
+  // If a single-line PII label (e.g., "Patient: Jane Doe Napa 500") caused greedy name scrubbing,
+  // probe strictly against the static local RxNorm dictionary and substitute ONLY the canonical
+  // dictionary brand name (never echoing raw user PII into output or audit logs).
+  if (!offlineMatch) {
+    const dictionaryProbe = lookupOfflineInternationalBrand(brandQuery, DEFAULT_RXNORM_TABLE, region);
+    if (dictionaryProbe) {
+      offlineMatch = dictionaryProbe;
+      safeQueryBrand = dictionaryProbe.brandName;
+    }
+  }
+
+  if (!safeQueryBrand) {
+    safeQueryBrand = redaction.sanitizedText.trim() || 'Unknown Brand';
+  }
+  assertZeroPii(safeQueryBrand);
+
+  if (offlineMatch) {
+    const equivParts = [
+      offlineMatch.equivalents.US ? `US: ${offlineMatch.equivalents.US}` : null,
+      offlineMatch.equivalents.BD ? `BD: ${offlineMatch.equivalents.BD}` : null,
+      offlineMatch.equivalents.SG ? `SG: ${offlineMatch.equivalents.SG}` : null,
+    ].filter((part): part is string => Boolean(part));
+
+    const summary = `${offlineMatch.brandName} (${offlineMatch.region}) contains WHO INN ${offlineMatch.whoInnName} (US canonical generic: ${offlineMatch.usGenericName}, ${offlineMatch.strengthMg} mg). Cross-border equivalents — ${equivParts.join(' · ')}. Verify with a licensed pharmacist before combining international packs.`;
+    assertZeroPii(summary);
+
+    const auditLog = await createChainedAuditLog({
+      operation: 'OFFLINE_INTL_BRAND_EQUIVALENCE',
+      mode: 'ON_DEVICE',
+      modelEngine: 'DETERMINISTIC_LOCAL',
+      outboundPayload: {
+        foreignBrand: safeQueryBrand,
+        region,
+        matchedBrand: offlineMatch.brandName,
+        whoInnName: offlineMatch.whoInnName,
+        usGenericName: offlineMatch.usGenericName,
+        rxcui: offlineMatch.rxcui,
+        redactedPiiFields: redaction.redactedFields,
+      },
+    });
+
+    return {
+      queryBrand: safeQueryBrand,
+      region: offlineMatch.region,
+      whoInnName: offlineMatch.whoInnName,
+      usGenericName: offlineMatch.usGenericName,
+      equivalents: offlineMatch.equivalents,
+      strengthMg: offlineMatch.strengthMg,
+      source: 'OFFLINE_WHO_INN_TABLE',
+      summary,
+      auditLog,
+    };
+  }
+
+  // Step 3: Long-tail foreign brand cloud resolution via ONLY_IN_CLOUD (zero tools, Spark-tier safe)
+  const browserOffline =
+    options.airplaneMode || (typeof navigator !== 'undefined' && navigator.onLine === false);
+  const ai = getFirebaseAIInstance();
+
+  const wirePayloadObj = {
+    foreignBrand: safeQueryBrand,
+    region,
+  };
+  const wirePayload = JSON.stringify(wirePayloadObj);
+  assertZeroPii(wirePayload);
+
+  if (!browserOffline && ai !== null && !/^Patient:\s*\[REDACTED_/i.test(safeQueryBrand)) {
+    const prompt = [
+      'You are an informational international pharmacy reference assistant (non-diagnostic).',
+      'Map the given foreign medication brand name and country region to its WHO INN active ingredient, canonical lowercase US generic name, typical single-unit strength in mg, and well-known equivalent brand names across US, BD (Bangladesh), and SG (Singapore).',
+      `Input: ${wirePayload}`,
+      'Return ONLY valid JSON with shape: {"whoInnName":"...","usGenericName":"...","equivalents":{"US":"...","BD":"...","SG":"..."},"strengthMg":500,"summary":"1-2 sentence non-diagnostic equivalence summary reminding the caregiver to confirm with a licensed pharmacist."}',
+    ].join('\n');
+
+    assertZeroPii(prompt);
+
+    try {
+      const cloudModel = getGenerativeModel(ai, {
+        mode: InferenceMode.ONLY_IN_CLOUD,
+        inCloudParams: {
+          model: remoteConfig.cloudModelName,
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: 'application/json',
+          },
+        },
+      });
+
+      const result = await cloudModel.generateContent(prompt);
+      const response = result.response as unknown as ResponseWithHybridMetadata;
+      const rawText = response.text().trim();
+      const fenced = rawText.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      const parsed = JSON.parse(fenced ? fenced[1].trim() : rawText) as CloudForeignBrandJson;
+
+      const whoInnName = redactTextPii(
+        (parsed.whoInnName || parsed.usGenericName || 'unknown').trim(),
+      ).sanitizedText.toLowerCase();
+      const usGenericName = canonicalizeUsGenericName(
+        redactTextPii((parsed.usGenericName || parsed.whoInnName || 'unknown').trim()).sanitizedText,
+        whoInnName,
+      );
+      const equivalents = sanitizeCloudEquivalents(parsed.equivalents);
+      const strengthMg =
+        typeof parsed.strengthMg === 'number' && Number.isFinite(parsed.strengthMg) && parsed.strengthMg > 0
+          ? parsed.strengthMg
+          : parseLooseStrengthMg(safeQueryBrand);
+      const summary = redactTextPii(
+        parsed.summary?.trim() ||
+          `${safeQueryBrand} (${region}) maps to WHO INN ${whoInnName} (US generic: ${usGenericName}). Verify active ingredients and strengths with a licensed pharmacist.`,
+      ).sanitizedText;
+
+      assertZeroPii(summary);
+
+      const auditLog = await createChainedAuditLog({
+        operation: 'CLOUD_INTL_BRAND_EQUIVALENCE',
+        mode: 'IN_CLOUD',
+        modelEngine: 'GEMINI_FLASH_LITE_CLOUD',
+        outboundPayload: wirePayloadObj,
+      });
+
+      return {
+        queryBrand: safeQueryBrand,
+        region,
+        whoInnName,
+        usGenericName,
+        equivalents,
+        strengthMg,
+        source: 'LIVE_CLOUD_GEMINI',
+        summary,
+        auditLog,
+      };
+    } catch {
+      // Fall through cleanly to honest offline fallback
+    }
+  }
+
+  // Step 4: Honest Offline Fallback (0 B egress)
+  const fallbackSummary = `"${safeQueryBrand}" (${region}) was not found in the bundled offline US/BD/SG WHO INN table while offline. Reconnect for cloud brand resolution or verify the printed generic ingredient on the box with a licensed pharmacist before combining medications.`;
+  assertZeroPii(fallbackSummary);
+
+  const auditLog = await createChainedAuditLog({
+    operation: 'OFFLINE_INTL_BRAND_FALLBACK',
+    mode: 'ON_DEVICE',
+    modelEngine: 'DETERMINISTIC_LOCAL',
+    outboundPayload: {
+      foreignBrand: safeQueryBrand,
+      region,
+      redactedPiiFields: redaction.redactedFields,
+      resolved: false,
+    },
+  });
+
+  return {
+    queryBrand: safeQueryBrand,
+    region,
+    whoInnName: 'unverified (offline)',
+    usGenericName: 'unknown',
+    equivalents: {},
+    strengthMg: parseLooseStrengthMg(safeQueryBrand),
+    source: 'OFFLINE_FALLBACK',
+    summary: fallbackSummary,
     auditLog,
   };
 }

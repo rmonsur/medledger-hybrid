@@ -82,6 +82,7 @@
       }
     ],
     "rawOcrText" : "CASCADE VALLEY PHARMACY #418\n1420 NW Burnside St, Portland, OR 97209 (503) 555-0199\nRX NUMBER: RX-8842109\nPATIENT: Eleanor Vance\nDOB: 04/12/1949\nADDRESS: 742 Evergreen Terrace, Apt 4B, Portland, OR 97205\nPHONE: (503) 555-0148\nPRESCRIBER: Dr. Hannah Patel, MD\nFILLED: 11/25/2026 QTY: 28 REFILLS: 0 SCHEDULE C-II\nNORCO 5/325 MG TABLETS\nGeneric: Hydrocodone Bitartrate 5 mg / Acetaminophen 325 mg\nTAKE 1 TABLET BY MOUTH EVERY 6 HOURS AS NEEDED FOR PAIN\nACETAMINOPHEN WARNING: Contains 325 mg Acetaminophen per tablet. Max 4,000 mg/day from all sources.",
+    "region" : "US",
     "scenarioTag" : "flagship-apap-overdose",
     "sourceType" : "BOTTLE",
     "subtitle" : "Post-Op Opioid/APAP • 1,300 mg/day Acetaminophen",
@@ -147,6 +148,7 @@
       }
     ],
     "rawOcrText" : "TYLENOL EXTRA STRENGTH 500 MG CAPLETS\nPain Reliever / Fever Reducer - 100 Caplets\nDrug Facts\nActive ingredient (in each caplet): Acetaminophen 500 mg\nDirections: TAKE 2 CAPLETS BY MOUTH EVERY 6 HOURS WHILE SYMPTOMS LAST\nDo not take more than 8 caplets (4,000 mg) in 24 hours.\nLIVER WARNING: This product contains acetaminophen. Severe liver damage may occur if taken with other drugs containing acetaminophen.\nPHARMACY OTC PICKUP LABEL\nOTC REF#: OTC-441092\nPATIENT: Eleanor Vance\nDOB: 04/12/1949\nPHONE: (503) 555-0148",
+    "region" : "US",
     "scenarioTag" : "flagship-apap-overdose",
     "sourceType" : "BOTTLE",
     "subtitle" : "Home OTC APAP • 4,000 mg/day → 5,300 mg/day w/ Norco!",
@@ -283,6 +285,7 @@
       }
     ],
     "rawOcrText" : "ST. JUDE MEMORIAL MEDICAL CENTER\nPOST-OPERATIVE HOSPITAL DISCHARGE MEDICATION SUMMARY\nDISCHARGE DATE: 11/25/2026\nPATIENT NAME: Eleanor Vance\nDOB: 04/12/1949\nMRN: MRN-490281\nHOME ADDRESS: 742 Evergreen Terrace, Apt 4B, Portland, OR 97205\nPHONE: (503) 555-0148\nDISCHARGE PHYSICIAN: Dr. Hannah Patel, MD\n1. Norco 5/325 mg | Hydrocodone 5 mg / Acetaminophen 325 mg | Take 1 tablet by mouth every 6 hours as needed for pain (max 4/day) | NEW RX\n2. Coumadin 5 mg | Warfarin Sodium 5 mg | Take 1 tablet by mouth once daily in the evening | CONTINUE\n3. Atorvastatin Calcium 40 mg | Atorvastatin 40 mg (Generic for Lipitor) | Take 1 tablet by mouth once daily at bedtime | GENERIC SUB\n4. Motrin IB 600 mg | Ibuprofen 600 mg | Take 1 tablet by mouth every 6 hours with food for post-op swelling | NEW RX",
+    "region" : "US",
     "scenarioTag" : "discharge-master-list",
     "sourceType" : "DISCHARGE",
     "subtitle" : "4 Active Discharge Orders: Norco, Coumadin, Atorvastatin, Motrin IB",
@@ -357,6 +360,7 @@
       }
     ],
     "rawOcrText" : "ADVIL LIQUI-GELS 200 MG\nIbuprofen Solubilized Capsules 200 mg (NSAID)\nDrug Facts\nActive ingredient (in each capsule): Ibuprofen 200 mg (NSAID)\nDirections: TAKE 2 CAPSULES BY MOUTH EVERY 6 HOURS AS NEEDED FOR ACHES\nSTOMACH BLEEDING & NSAID DUPLICATION WARNING: Do not combine with Motrin IB or warfarin.\nHOME CABINET OTC DELIVERY TAG\nOTC REF#: OTC-772315\nPATIENT: Eleanor Vance\nDOB: 04/12/1949\nADDRESS: 742 Evergreen Terrace, Apt 4B, Portland, OR 97205\nPHONE: (503) 555-0148",
+    "region" : "US",
     "scenarioTag" : "nsaid-ibuprofen-overdose",
     "sourceType" : "BOTTLE",
     "subtitle" : "1,600 mg/day Ibuprofen → 4,000 mg/day w/ Discharge Motrin IB 600 mg!",
@@ -474,9 +478,176 @@
       }
     ],
     "rawOcrText" : "HOME MEDICINE CABINET CAPTURE — TWO ACTIVE BOTTLES\n[BOTTLE 1]\nGENUINE BAYER ASPIRIN 325 MG\nActive Ingredient: Aspirin 325 mg (NSAID / Antiplatelet)\nTAKE 1 TABLET BY MOUTH ONCE DAILY WITH BREAKFAST\nBLOOD THINNER WARNING: Ask doctor before use with warfarin (Coumadin).\nOTC REF#: OTC-319804\nPATIENT: Eleanor Vance\nPHONE: (503) 555-0148\n[BOTTLE 2]\nCASCADE VALLEY PHARMACY\nRX NUMBER: RX-6120488\nPATIENT: Eleanor Vance\nDOB: 04/12/1949\nADDRESS: 742 Evergreen Terrace, Apt 4B, Portland, OR 97205\nPRESCRIBER: Dr. Arthur Lin, MD\nLIPITOR 40 MG TABLETS\nActive Ingredient: Atorvastatin Calcium 40 mg (Brand Name)\nTAKE 1 TABLET BY MOUTH ONCE DAILY AT BEDTIME",
+    "region" : "US",
     "scenarioTag" : "anticoagulant-statin-conflict",
     "sourceType" : "BOTTLE",
     "subtitle" : "Conflicts w/ Discharge Coumadin (Bleeding) & Atorvastatin (Duplicate Statin)",
     "title" : "Home Cabinet Bottles: Bayer Aspirin 325 mg & Lipitor 40 mg"
+  },
+  {
+    "expectedItems" : [
+      {
+        "brandName" : "Napa Extend 665 mg",
+        "dailyTotalMg" : 3990,
+        "dailyTotalsByIngredient" : {
+          "acetaminophen" : 3990
+        },
+        "dosesPerDay" : 6,
+        "genericIngredients" : [
+          {
+            "name" : "acetaminophen",
+            "strengthMg" : 665
+          }
+        ],
+        "sigRaw" : "Take 2 tablets by mouth every 8 hours for fever or body ache",
+        "sourceType" : "BOTTLE"
+      }
+    ],
+    "id" : "fixture-bd-napa-extend",
+    "imageFile" : "bd-napa-extend-665.png",
+    "piiRegions" : [
+      {
+        "fieldType" : "RX_NUMBER",
+        "height" : 0.0438,
+        "label" : "Rx Number",
+        "text" : "RX-BD-44109",
+        "width" : 0.1308,
+        "x" : 0.18,
+        "y" : 0.2113
+      },
+      {
+        "fieldType" : "PATIENT_NAME",
+        "height" : 0.0475,
+        "label" : "Patient Name",
+        "text" : "Tariq Hasan",
+        "width" : 0.1217,
+        "x" : 0.18,
+        "y" : 0.2663
+      },
+      {
+        "fieldType" : "DOB",
+        "height" : 0.0413,
+        "label" : "Date of Birth",
+        "text" : "03/18/1958",
+        "width" : 0.11,
+        "x" : 0.4183,
+        "y" : 0.2688
+      },
+      {
+        "fieldType" : "PHONE",
+        "height" : 0.0375,
+        "label" : "Phone Number",
+        "text" : "(555) 555-0140",
+        "width" : 0.135,
+        "x" : 0.18,
+        "y" : 0.33
+      }
+    ],
+    "rawOcrText" : "LAZZ PHARMA DHAKA — RETAIL DISPENSING LABEL\nRX NUMBER: RX-BD-44109\nPatient: Tariq Hasan\nDOB: 03/18/1958\nPhone: (555) 555-0140\nNAPA EXTEND 665 MG TABLETS (PARACETAMOL BP 665 MG)\nDirections: Take 2 tablets by mouth every 8 hours for fever or body ache",
+    "region" : "BD",
+    "scenarioTag" : "travel-bd-us-apap",
+    "sourceType" : "BOTTLE",
+    "subtitle" : "Dhaka pharmacy box · 3,990 mg/day Paracetamol (≡ Tylenol) → 5,290 mg/day w/ Norco!",
+    "title" : "Napa Extend 665 mg (Bangladesh · Paracetamol)"
+  },
+  {
+    "expectedItems" : [
+      {
+        "brandName" : "Panadol Extra 500 mg",
+        "dailyTotalMg" : 4000,
+        "dailyTotalsByIngredient" : {
+          "acetaminophen" : 4000
+        },
+        "dosesPerDay" : 8,
+        "genericIngredients" : [
+          {
+            "name" : "acetaminophen",
+            "strengthMg" : 500
+          }
+        ],
+        "sigRaw" : "Take 2 caplets every 6 hours for fever or headache",
+        "sourceType" : "BOTTLE"
+      },
+      {
+        "brandName" : "Cardiprin 100 mg",
+        "dailyTotalMg" : 100,
+        "dailyTotalsByIngredient" : {
+          "aspirin" : 100
+        },
+        "dosesPerDay" : 1,
+        "genericIngredients" : [
+          {
+            "name" : "aspirin",
+            "strengthMg" : 100
+          }
+        ],
+        "sigRaw" : "Take 1 tablet once daily after breakfast",
+        "sourceType" : "BOTTLE"
+      }
+    ],
+    "id" : "fixture-sg-panadol-cardiprin",
+    "imageFile" : "sg-panadol-cardiprin.png",
+    "piiRegions" : [
+      {
+        "fieldType" : "RX_NUMBER",
+        "height" : 0.0375,
+        "label" : "Rx Number",
+        "text" : "RX-SG-77214",
+        "width" : 0.1083,
+        "x" : 0.145,
+        "y" : 0.6088
+      },
+      {
+        "fieldType" : "PATIENT_NAME",
+        "height" : 0.0425,
+        "label" : "Patient Name",
+        "text" : "Mei Lin Tan",
+        "width" : 0.0992,
+        "x" : 0.145,
+        "y" : 0.6575
+      },
+      {
+        "fieldType" : "DOB",
+        "height" : 0.0375,
+        "label" : "Date of Birth",
+        "text" : "11/04/1955",
+        "width" : 0.1,
+        "x" : 0.145,
+        "y" : 0.7113
+      },
+      {
+        "fieldType" : "PHONE",
+        "height" : 0.0363,
+        "label" : "Phone Number",
+        "text" : "(555) 555-0192",
+        "width" : 0.1275,
+        "x" : 0.145,
+        "y" : 0.7613
+      },
+      {
+        "fieldType" : "RX_NUMBER",
+        "height" : 0.0388,
+        "label" : "Rx Number",
+        "text" : "RX-SG-77215",
+        "width" : 0.1142,
+        "x" : 0.62,
+        "y" : 0.22
+      },
+      {
+        "fieldType" : "PATIENT_NAME",
+        "height" : 0.0438,
+        "label" : "Patient Name",
+        "text" : "Mei Lin Tan",
+        "width" : 0.1033,
+        "x" : 0.62,
+        "y" : 0.2725
+      }
+    ],
+    "rawOcrText" : "[BOTTLE 1]\nGUARDIAN PHARMACY SINGAPORE\nRX NUMBER: RX-SG-77214\nPatient: Mei Lin Tan\nDOB: 11/04/1955\nPhone: (555) 555-0192\nPANADOL EXTRA 500 MG CAPLETS (PARACETAMOL 500 MG)\nDirections: Take 2 caplets every 6 hours for fever or headache\n[BOTTLE 2]\nGUARDIAN PHARMACY SINGAPORE\nRX NUMBER: RX-SG-77215\nPatient: Mei Lin Tan\nCARDIPRIN 100 MG TABLETS (ASPIRIN 100 MG)\nDirections: Take 1 tablet once daily after breakfast",
+    "region" : "SG",
+    "scenarioTag" : "travel-sg-us-overlap",
+    "sourceType" : "BOTTLE",
+    "subtitle" : "Singapore pharmacy packs · Paracetamol 4,000 mg/day + Aspirin 100 mg (Bleed risk w/ Coumadin!)",
+    "title" : "Panadol Extra 500 mg + Cardiprin 100 mg (Singapore)"
   }
 ]

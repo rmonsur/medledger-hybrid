@@ -8,6 +8,7 @@ import {
   extractMedicationHybrid,
   generateCaregiverAudioTTS,
   resetAuditChain,
+  resolveInternationalBrandHybrid,
   verifyAuditChain,
 } from '@/lib/hybridRouter';
 import { reconcileMedications } from '@/lib/rxnormVerifier';
@@ -233,5 +234,43 @@ describe('Firebase AI Logic Hybrid Router, 3-Layer Guard, Audit Chain & Multilin
     );
     expect(handwrittenExtract.items[0].confidence).toBeLessThanOrEqual(0.48);
     expect(handwrittenExtract.items[0].needsHumanReview).toBe(true);
+  });
+
+  it('resolves Napa Extend 665 (BD) instantly offline with 0 B egress, paracetamol WHO INN, and Tylenol US equivalent', async () => {
+    const result = await resolveInternationalBrandHybrid('Napa Extend 665', 'BD', {
+      airplaneMode: true,
+    });
+
+    expect(result.source).toBe('OFFLINE_WHO_INN_TABLE');
+    expect(result.region).toBe('BD');
+    expect(result.whoInnName).toBe('paracetamol');
+    expect(result.usGenericName).toBe('acetaminophen');
+    expect(result.strengthMg).toBe(665);
+    expect(result.equivalents.US).toContain('Tylenol');
+    expect(result.equivalents.SG).toContain('Panadol');
+    expect(result.auditLog.mode).toBe('ON_DEVICE');
+    expect(result.auditLog.piiBytesSent).toBe(0);
+    expect(result.auditLog.totalBytesSent).toBe(0);
+    expect(() => JSON.parse(result.auditLog.sanitizedPayloadJson)).not.toThrow();
+  });
+
+  it('strips PII cleanly on resolveInternationalBrandHybrid("Patient: Jane Doe Napa 500") with 0 B PHI leaked in audit log', async () => {
+    const result = await resolveInternationalBrandHybrid('Patient: Jane Doe Napa 500', 'BD', {
+      airplaneMode: true,
+    });
+
+    expect(result.source).toBe('OFFLINE_WHO_INN_TABLE');
+    expect(result.whoInnName).toBe('paracetamol');
+    expect(result.usGenericName).toBe('acetaminophen');
+    expect(result.equivalents.US).toContain('Tylenol');
+    expect(result.queryBrand).not.toContain('Jane Doe');
+    expect(result.summary).not.toContain('Jane Doe');
+    expect(result.auditLog.piiBytesSent).toBe(0);
+    expect(result.auditLog.totalBytesSent).toBe(0);
+    expect(result.auditLog.sanitizedPayloadJson).not.toContain('Jane Doe');
+    expect(result.auditLog.sanitizedPayloadPreview).not.toContain('Jane Doe');
+
+    const chainCheck = await verifyAuditChain([result.auditLog]);
+    expect(chainCheck.valid).toBe(true);
   });
 });
