@@ -435,7 +435,10 @@ function generateDeterministicItemId(seed: string, index: number): string {
   return `med-${slug || 'item'}-${index}-${Date.now().toString(36)}`;
 }
 
-function extractDrugLineAndSig(block: string): { drugName: string; sigRaw: string } {
+function extractDrugLineAndSig(
+  block: string,
+  table: RxNormSynonymTable = DEFAULT_RXNORM_TABLE,
+): { drugName: string; sigRaw: string } {
   const lines = block
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -455,11 +458,15 @@ function extractDrugLineAndSig(block: string): { drugName: string; sigRaw: strin
     return { drugName: single, sigRaw: '' };
   }
 
-  let drugName = '';
+  let explicitMedLine = '';
   let sigRaw = '';
+  const candidateDrugLines: string[] = [];
 
   const metadataLineRegex =
-    /^(?:Patient|Pt\.?|Name|DOB|Date\s+of\s+Birth|Address|Phone|Tel|Prescriber|Provider|Attending|Physician|Rx|RX|OTC|MRN|Pharmacy|Qty|Quantity|Refills|Fill|Discharge\s+Summary|Hospital|Active\s+Medications|Medication\s+List|Warning|Caution|\[REDACTED_)/i;
+    /^(?:Patient|Pt\.?|Name|DOB|Date\s+of\s+Birth|Address|Phone|Tel|Prescriber|Provider|Attending|Physician|Rx|RX|OTC|MRN|Pharmacy|Qty|Quantity|Refills|Fill|Filled|Discard|Imprint|Mfg|NDC|RPh|Purchased|Discharge\s+Summary|Discharge\s+Date|Hospital|Active\s+Medications|Medication\s+List|Drug\s+Facts|Active\s+Ingredient|Pain\s+Reliever|Liver\s+Warning|Acetaminophen\s+Warning|Stomach\s+Bleeding|Blood\s+Thinner|Warning|Caution|Do\s+not\s+take|Generic\s*:|\[REDACTED_|\[BOTTLE\s+\d+\]|\[SYSTEM\s+OVERRIDE)/i;
+
+  const institutionHeaderRegex =
+    /\b(?:PHARMACY|MEDICAL\s+CENTER|MEMORIAL\s+HOSPITAL|CLINIC|HEALTH\s+SYSTEM|APOTHECARY|PICKUP\s+LABEL)\b/i;
 
   for (const line of lines) {
     const sigPrefix = line.match(/^(?:Sig|Directions?|Instructions?)\s*:\s*(.+)$/i);
@@ -475,25 +482,65 @@ function extractDrugLineAndSig(block: string): { drugName: string; sigRaw: strin
 
     const medPrefix = line.match(/^(?:Medication|Drug|Product|Rx\s+Drug)\s*:\s*(.+)$/i);
     if (medPrefix) {
-      drugName = medPrefix[1].trim();
+      explicitMedLine = medPrefix[1].trim();
       continue;
     }
 
-    if (!drugName && !metadataLineRegex.test(line)) {
-      // Inline split if drug and sig are on same line
-      const inline = line.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '');
-      const parts = inline.split(/\s*(?:—|--)\s*/);
-      drugName = parts[0].trim();
-      if (parts.length > 1 && !sigRaw) {
-        sigRaw = parts.slice(1).join(' ').trim();
-      }
+    if (metadataLineRegex.test(line) || institutionHeaderRegex.test(line)) {
+      continue;
+    }
+    if (/^(?:\[REDACTED_[A-Z_]+\][\s,•·|-]*)+$/.test(line)) {
+      continue;
+    }
+
+    const inline = line.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '');
+    const parts = inline.split(/\s*(?:—|--)\s*/);
+    const cleanedLine = parts[0].trim();
+    if (parts.length > 1 && !sigRaw) {
+      sigRaw = parts.slice(1).join(' ').trim();
+    }
+    if (cleanedLine.length > 0) {
+      candidateDrugLines.push(cleanedLine);
     }
   }
 
-  return { drugName: drugName || lines[0] || 'Unknown Medication', sigRaw };
+  if (explicitMedLine) {
+    return { drugName: explicitMedLine, sigRaw };
+  }
+
+  // Prefer the first non-metadata line matching a canonical RxNorm brand alias
+  // (e.g., "NORCO 5/325 MG TABLETS") before falling back to arbitrary non-metadata lines.
+  const brandTerms = table.brandProducts
+    .flatMap((p) => [p.brandName, ...p.aliases])
+    .map(normalizeToken)
+    .sort((a, b) => b.length - a.length);
+
+  const matchedBrandLine = candidateDrugLines.find((line) => {
+    const norm = normalizeToken(line.replace(/\([^)]*\)/g, ' '));
+    return brandTerms.some((term) =>
+      new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(term)}(?:$|[^a-z0-9])`, 'i').test(norm),
+    );
+  });
+
+  const drugName = matchedBrandLine ?? candidateDrugLines[0] ?? lines[0] ?? 'Unknown Medication';
+  return { drugName, sigRaw };
 }
 
-function splitDischargeBlocks(sanitizedText: string): string[] {
+function splitLabelBlocks(sanitizedText: string, sourceType: SourceType): string[] {
+  if (/\[BOTTLE\s+\d+\]/i.test(sanitizedText)) {
+    const chunks = sanitizedText
+      .split(/(?=\[BOTTLE\s+\d+\])/i)
+      .map((chunk) => chunk.trim())
+      .filter((chunk) => /^\[BOTTLE\s+\d+\]/i.test(chunk));
+    if (chunks.length >= 1) {
+      return chunks;
+    }
+  }
+
+  if (sourceType !== 'DISCHARGE') {
+    return [sanitizedText];
+  }
+
   const lines = sanitizedText.split(/\r?\n/).map((l) => l.trim());
   const numberedOrBulleted: string[] = [];
 
@@ -528,14 +575,14 @@ export function parseSanitizedLabelDeterministic(
   },
 ): MedicationItem[] {
   const table = options?.table ?? DEFAULT_RXNORM_TABLE;
-  const blocks = sourceType === 'DISCHARGE' ? splitDischargeBlocks(sanitizedText) : [sanitizedText];
+  const blocks = splitLabelBlocks(sanitizedText, sourceType);
   const hasGlareOrHandwritingNote =
     /\[(?:glare|curved\s*glare|illegible|handwritten|smudged)[^\]]*\]|specular\s*glare/i.test(
       sanitizedText,
     );
 
   return blocks.map((block, idx) => {
-    const { drugName, sigRaw } = extractDrugLineAndSig(block);
+    const { drugName, sigRaw } = extractDrugLineAndSig(block, table);
     const resolved = resolveProductIngredients(drugName, block, table);
     const sigParsed = parseSigToDosesPerDay(sigRaw);
 

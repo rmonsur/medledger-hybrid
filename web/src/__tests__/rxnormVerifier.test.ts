@@ -243,4 +243,27 @@ describe('Layer 3 — Deterministic Non-LLM RxNorm Verifier', () => {
     expect(apapBreach?.severity).toBe('CRITICAL');
     expect(apapBreach?.cumulativeDailyMg).toBe(5300);
   });
+
+  it('resolves Norco 5/325 (not Tylenol 325 mg) when full pharmacy header precedes drug line', () => {
+    const fullNorcoBottle = [
+      'CASCADE VALLEY PHARMACY #418',
+      '[REDACTED_ADDRESS] [REDACTED_PHONE]',
+      'RX NUMBER: [REDACTED_RX_NUMBER]',
+      'PATIENT: [REDACTED_NAME]',
+      'DOB: [REDACTED_DOB]',
+      'FILLED: 11/25/2026 QTY: 28 REFILLS: 0 SCHEDULE C-II',
+      'NORCO 5/325 MG TABLETS',
+      'Generic: Hydrocodone Bitartrate 5 mg / Acetaminophen 325 mg',
+      'TAKE 1 TABLET BY MOUTH EVERY 6 HOURS AS NEEDED FOR PAIN',
+      'ACETAMINOPHEN WARNING: Contains 325 mg Acetaminophen per tablet. Max 4,000 mg/day from all sources.',
+    ].join('\n');
+
+    const [norco] = parseSanitizedLabelDeterministic(fullNorcoBottle, 'DISCHARGE');
+    expect(norco.brandName).toBe('Norco 5/325');
+    expect(norco.genericIngredients).toEqual([
+      { name: 'hydrocodone', strengthMg: 5 },
+      { name: 'acetaminophen', strengthMg: 325 },
+    ]);
+    expect(norco.dosesPerDay).toBe(4);
+  });
 });

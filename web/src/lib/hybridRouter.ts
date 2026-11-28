@@ -643,7 +643,10 @@ function getFirebaseAIInstance() {
   if (!configured || !app) {
     return null;
   }
-  return getAI(app, { backend: new GoogleAIBackend() });
+  return getAI(app, {
+    backend: new GoogleAIBackend(),
+    useLimitedUseAppCheckTokens: true,
+  });
 }
 
 function buildExtractionPrompt(sanitizedText: string, sourceType: SourceType): string {
