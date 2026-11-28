@@ -16,6 +16,7 @@ import { getApp, getApps, initializeApp, type FirebaseApp, type FirebaseOptions 
 import {
   initializeAppCheck,
   ReCaptchaEnterpriseProvider,
+  ReCaptchaV3Provider,
   type AppCheck,
 } from 'firebase/app-check';
 import { getAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
@@ -61,7 +62,7 @@ export const isFirebaseConfigured: boolean =
 
 export const DEFAULT_REMOTE_CONFIG_STATE: RemoteConfigState = {
   cloudModelName: 'gemini-3.5-flash-lite',
-  ttsModelName: 'gemini-3.1-flash-tts-preview',
+  ttsModelName: 'gemini-3.8-flash-tts',
   acetaminophenCeilingMg: 4000,
   ibuprofenCeilingMg: 3200,
   strictPiiRedaction: true,
@@ -108,21 +109,36 @@ function initAppCheckSafe(app: FirebaseApp): AppCheck | null {
       localDebugToken === 'true' ? true : localDebugToken;
   }
 
-  const siteKey =
+  const enterpriseKey =
     readEnv('VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY') ||
     readEnv('VITE_RECAPTCHA_ENTERPRISE_SITE_KEY' as keyof ImportMetaEnv);
-  if (!isRealConfigValue(siteKey)) {
-    return null;
+  const v3Key =
+    readEnv('VITE_FIREBASE_RECAPTCHA_V3_SITE_KEY' as keyof ImportMetaEnv) ||
+    readEnv('VITE_RECAPTCHA_V3_SITE_KEY' as keyof ImportMetaEnv);
+
+  if (isRealConfigValue(enterpriseKey)) {
+    try {
+      return initializeAppCheck(app, {
+        provider: new ReCaptchaEnterpriseProvider(enterpriseKey),
+        isTokenAutoRefreshEnabled: true,
+      });
+    } catch {
+      return null;
+    }
   }
 
-  try {
-    return initializeAppCheck(app, {
-      provider: new ReCaptchaEnterpriseProvider(siteKey),
-      isTokenAutoRefreshEnabled: true,
-    });
-  } catch {
-    return null;
+  if (isRealConfigValue(v3Key)) {
+    try {
+      return initializeAppCheck(app, {
+        provider: new ReCaptchaV3Provider(v3Key),
+        isTokenAutoRefreshEnabled: true,
+      });
+    } catch {
+      return null;
+    }
   }
+
+  return null;
 }
 
 function initRemoteConfigSafe(app: FirebaseApp): RemoteConfig | null {

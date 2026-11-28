@@ -32,7 +32,7 @@ public struct CaregiverAudioOutcome: Sendable {
 /// - Strict On-Device Apple Foundation Models (`FirebaseAI.SystemLanguageModel.default`) with NO tools for raw labels.
 /// - Hybrid fallback (`HybridModel(primary:secondary:)`) automatically routing to `IN_CLOUD` on A15 / iPhone SE 3rd Gen.
 /// - Explicit Cloud-Only FDA Grounding (`tools: [.googleSearch()]`) on anonymized generic pairs ONLY.
-/// - Explicit Cloud-Only Multilingual Gemini TTS (`gemini-3.1-flash-tts-preview`, 5 caregiver languages) + offline `AVSpeechSynthesizer` fallback.
+/// - Explicit Cloud-Only Multilingual Gemini TTS (`gemini-3.8-flash-tts`, 5 caregiver languages) + offline `AVSpeechSynthesizer` fallback.
 /// - Tamper-evident SHA-256 hash-chained `EgressAuditLog` wire ledger.
 @MainActor
 public final class HybridAIRouter: NSObject {
@@ -615,7 +615,7 @@ public final class HybridAIRouter: NSObject {
         return (text, urls)
     }
 
-    /// Explicit cloud-only Gemini TTS model (`gemini-3.1-flash-tts-preview`) returning WAV/PCM audio.
+    /// Explicit cloud-only Gemini TTS model (`gemini-3.8-flash-tts`) returning WAV/PCM audio.
     private func runCloudGeminiTTS(
         ai: FirebaseAI,
         prompt: String,

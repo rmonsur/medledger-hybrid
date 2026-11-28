@@ -653,7 +653,7 @@ public struct RemoteClinicalConfig: Codable, Hashable, Sendable {
 
     public static let defaults = RemoteClinicalConfig(
         cloudModelName: "gemini-3.5-flash-lite",
-        ttsModelName: "gemini-3.1-flash-tts-preview",
+        ttsModelName: "gemini-3.8-flash-tts",
         acetaminophenCeilingMg: 4000.0,
         ibuprofenCeilingMg: 3200.0,
         strictPiiRedaction: true,

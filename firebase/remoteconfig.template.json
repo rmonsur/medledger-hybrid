@@ -10,7 +10,7 @@
     },
     "tts_model_name": {
       "defaultValue": {
-        "value": "gemini-3.1-flash-tts-preview"
+        "value": "gemini-3.8-flash-tts"
       },
       "description": "Cloud Gemini TTS model used for plain-language caregiver audio alert summaries.",
       "valueType": "STRING"
