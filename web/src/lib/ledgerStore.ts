@@ -20,7 +20,7 @@ import {
   disableNetwork,
   doc,
   enableNetwork,
-  getDocs,
+  getDocsFromServer,
   onSnapshot,
   orderBy,
   query,
@@ -306,11 +306,11 @@ export class MedLedgerStore {
       query(itemsCol, orderBy('createdAt', 'desc')),
       (snapshot) => {
         const rawRemoteItems = snapshot.docs.map((d) => d.data() as MedicationItem);
-        // Deduplicate by (sourceType + canonical brandName + fixtureId) keeping newest entry
+        // Deduplicate by (sourceType + canonical brandName) keeping newest entry
         const seenKeys = new Set<string>();
         const remoteItems: MedicationItem[] = [];
         for (const item of rawRemoteItems) {
-          const dedupKey = `${item.sourceType}::${item.brandName.toLowerCase()}::${item.fixtureId ?? item.id}`;
+          const dedupKey = `${item.sourceType}::${item.brandName.toLowerCase()}`;
           if (!seenKeys.has(dedupKey)) {
             seenKeys.add(dedupKey);
             remoteItems.push(item);
@@ -795,7 +795,7 @@ export class MedLedgerStore {
       const batch = writeBatch(db);
       let deleteCount = 0;
       for (const colRef of collectionsToClear) {
-        const snap = await getDocs(colRef);
+        const snap = await getDocsFromServer(colRef);
         for (const docSnap of snap.docs) {
           batch.delete(docSnap.ref);
           deleteCount += 1;
