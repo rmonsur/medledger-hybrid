@@ -2,6 +2,7 @@
 
 **Zero-Egress On-Device Post-Discharge Medication Reconciliation with Selective Cloud FDA Grounding**
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-medledger--hybrid--bbef6.web.app-10B981.svg)](https://medledger-hybrid-bbef6.web.app)
 [![#BuildHybridAI 2026](https://img.shields.io/badge/%23BuildHybridAI-2026-1D4ED8.svg)](https://github.com/rmonsur/medledger-hybrid)
 [![Firebase AI Logic](https://img.shields.io/badge/Firebase_AI_Logic-4--Engine_Orchestra-F59E0B.svg)](#what-each-firebase-ai-logic-engine-decides--and-what-is-not-a-model-call)
 [![0 B PII Egress](https://img.shields.io/badge/PII_Egress-0_Bytes_Verified-059669.svg)](BENCHMARK.md)
@@ -31,7 +32,7 @@
 
 ## 3-Minute Path for Judges (Zero Login, Zero API Keys)
 
-Start the Web portal locally (`npm --prefix web install && npm --prefix web run dev`) or open the deployed preview—**no sign-in, no Firebase keys, and no Gemini Nano download are required** to test every deterministic and hybrid pathway:
+Start the Web portal locally (`npm --prefix web install && npm --prefix web run dev`) or open the **live Firebase Hosting deployment at [https://medledger-hybrid-bbef6.web.app](https://medledger-hybrid-bbef6.web.app)**—**no sign-in, no API keys, and no Gemini Nano download are required** to test every deterministic and hybrid pathway:
 
 1. **`Run 30s Flagship Demo` (0:00–0:30):** Click the emerald **Run 30s Flagship Demo** button in the top telemetry bar. Watch the choreographed 2-Beat sequence scan **Norco 5/325 mg** (`1,300 mg/day` — SAFE green) followed by **Tylenol Extra Strength 500 mg** (`+4,000 mg/day` → **`5,300 / 4,000 mg/day` CRITICAL HEPATOTOXICITY BREACH** at `18:00` on the 24h Pharmacokinetic Curve).
 2. **`Hold Tylenol` Live Curve Resolution (0:30–0:55):** Click **Hold Home Tylenol** directly on the 24h Toxicity Timeline (or card). Watch the exposure curve drop live from `5,300 mg CRITICAL` down to `1,300 mg SAFE` and clear the alert—then toggle Remote Config's **Clinical Ceiling Profile** (`4,000` / `3,000` / `2,000 mg/d`) to watch deterministic re-evaluation in real time.
