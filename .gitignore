@@ -22,6 +22,7 @@ GoogleService-Info.plist
 **/GoogleService-Info.plist
 google-services.json
 **/google-services.json
+.firebaserc
 .firebaserc.local
 .firebase/
 firebase-debug.log*

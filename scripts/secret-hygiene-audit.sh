@@ -47,8 +47,22 @@ fail_gate() {
   printf "[FAIL] Gate %s — %s\n       %s\n" "$gate_num" "$title" "$detail" >&2
 }
 
-# Helper: list auditable text/source files in repo (excluding VCS, build artifacts, binaries, & self)
+# Helper: list auditable text/source files (git-tracked files so local gitignored .env.local / GoogleService-Info.plist stay allowed on developer machines)
 list_auditable_files() {
+  if git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git -C "$REPO_ROOT" ls-files -z | while IFS= read -r -d '' rel; do
+      case "$rel" in
+        scripts/secret-hygiene-audit.sh|*.png|*.jpg|*.jpeg|*.webp|*.gif|*.ico|*.pdf|*.mp4|*.mov|*.wav|*.zip|*package-lock.json)
+          continue
+          ;;
+      esac
+      if [[ -f "${REPO_ROOT}/${rel}" ]]; then
+        printf "%s\n" "${REPO_ROOT}/${rel}"
+      fi
+    done
+    return
+  fi
+
   find "$REPO_ROOT" \
     \( -path "$REPO_ROOT/.git" \
        -o -path "*/node_modules" \
@@ -96,27 +110,33 @@ fi
 # ------------------------------------------------------------------------------
 # Gate 2: Zero committed plists, .env files, service accounts, private keys, or debug token UUIDs
 # ------------------------------------------------------------------------------
-FORBIDDEN_FILES="$(
-  find "$REPO_ROOT" \
-    \( -path "$REPO_ROOT/.git" \
-       -o -path "*/node_modules" \
-       -o -path "*/dist" \
-       -o -path "*/.spm-cache" \
-       -o -path "*/DerivedData" \
-       -o -path "*/.swiftpm" \
-       -o -path "*/build" \) -prune -o \
-    -type f \( \
-      -name "GoogleService-Info.plist" \
-      -o -name "google-services.json" \
-      -o -name ".env" \
-      -o -name ".env.local" \
-      -o -name ".env.production" \
-      -o -name ".env.*.local" \
-      -o -name "*firebase-adminsdk*.json" \
-      -o -name "*serviceAccount*.json" \
-      -o -name "*service-account*.json" \
-    \) -print 2>/dev/null || true
-)"
+if git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  FORBIDDEN_FILES="$(
+    git -C "$REPO_ROOT" ls-files | grep -E '(^|/)(GoogleService-Info\.plist|google-services\.json|\.env(\.local|\.production|\..*\.local)?|.*firebase-adminsdk.*\.json|.*serviceAccount.*\.json|.*service-account.*\.json)$' || true
+  )"
+else
+  FORBIDDEN_FILES="$(
+    find "$REPO_ROOT" \
+      \( -path "$REPO_ROOT/.git" \
+         -o -path "*/node_modules" \
+         -o -path "*/dist" \
+         -o -path "*/.spm-cache" \
+         -o -path "*/DerivedData" \
+         -o -path "*/.swiftpm" \
+         -o -path "*/build" \) -prune -o \
+      -type f \( \
+        -name "GoogleService-Info.plist" \
+        -o -name "google-services.json" \
+        -o -name ".env" \
+        -o -name ".env.local" \
+        -o -name ".env.production" \
+        -o -name ".env.*.local" \
+        -o -name "*firebase-adminsdk*.json" \
+        -o -name "*serviceAccount*.json" \
+        -o -name "*service-account*.json" \
+      \) -print 2>/dev/null || true
+  )"
+fi
 
 PRIVATE_KEY_HITS=""
 DEBUG_UUID_HITS=""
