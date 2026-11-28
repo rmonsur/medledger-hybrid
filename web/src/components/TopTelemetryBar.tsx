@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
+  ChevronDown,
   Cloud,
   CloudOff,
   Layers,
+  Lock,
   Plane,
   RefreshCw,
   SlidersHorizontal,
@@ -27,19 +29,19 @@ export const CEILING_PROFILES: ReadonlyArray<{
 }> = [
   {
     id: 'ADULT_4000',
-    label: 'Adult 4,000 mg',
+    label: 'Adult (4,000 mg)',
     acetaminophenCeilingMg: 4000,
     ibuprofenCeilingMg: 3200,
   },
   {
     id: 'GERIATRIC_3000',
-    label: 'Geriatric / Liver-Risk 3,000 mg',
+    label: 'Senior / Liver-risk (3,000 mg)',
     acetaminophenCeilingMg: 3000,
     ibuprofenCeilingMg: 2400,
   },
   {
     id: 'POST_OP_2000',
-    label: 'Strict Post-Op 2,000 mg',
+    label: 'Strict post-op (2,000 mg)',
     acetaminophenCeilingMg: 2000,
     ibuprofenCeilingMg: 1600,
   },
@@ -80,21 +82,39 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   onOpenBenchmark,
   onOpenArchitecture,
 }) => {
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!toolsOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setToolsOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setToolsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [toolsOpen]);
+
   const nanoReady = deviceCapability?.availability === 'available';
 
   return (
-    <header
-      className={`sticky top-0 z-30 w-full border-b transition-colors ${
-        airplaneMode
-          ? 'border-amber-300 bg-[#FFFDF7]'
-          : 'border-[#DDE4EC] bg-white'
-      }`}
-    >
-      {/* Razor-Clean Single-Row 56px Clinical Instrument Header */}
-      <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-2 px-4">
-        {/* Brand Instrument Mark + Compact Nano Status Dot */}
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#0F172A]/15 bg-[#0F172A] shadow-xs">
+    <header className="sticky top-0 z-30 w-full border-b border-[var(--color-rule)] bg-[var(--color-paper)]/92 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-4 px-5">
+        {/* Left: Brand Wordmark + Quiet Privacy Pill */}
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[var(--color-accent)] shadow-xs">
             <svg
               viewBox="0 0 36 36"
               className="h-5 w-5"
@@ -104,41 +124,58 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             >
               <path
                 d="M18 3L6 8v9.5c0 7.6 5.1 14.3 12 16 6.9-1.7 12-8.4 12-16V8L18 3Z"
-                fill="#1E293B"
-                stroke="#34D399"
+                fill="#0A5F49"
+                stroke="#FAF8F4"
                 strokeWidth="2"
                 strokeLinejoin="round"
               />
-              <rect x="15.5" y="10.5" width="5" height="14" rx="1" fill="#34D399" />
-              <rect x="11" y="15" width="14" height="5" rx="1" fill="#34D399" />
+              <rect x="15.5" y="10.5" width="5" height="14" rx="1.2" fill="#FAF8F4" />
+              <rect x="11" y="15" width="14" height="5" rx="1.2" fill="#FAF8F4" />
             </svg>
           </div>
-          <div className="leading-none">
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-[14px] font-bold tracking-tight text-[#0F172A]">
-                MedLedger
-              </h1>
-              <span className="rounded border border-emerald-200 bg-[#ECFDF5] px-1 py-0.5 tabular-mono text-[9px] font-bold tracking-wider text-[#047857]">
-                HYBRID
-              </span>
-            </div>
-            <div
-              title={deviceCapability?.reason ?? 'Probing local Gemini Nano availability'}
-              className="mt-0.5 hidden items-center gap-1 tabular-mono text-[9px] text-[#64748B] sm:flex"
+
+          <div className="flex min-w-0 items-center gap-3">
+            <h1 className="font-display text-[19px] font-bold tracking-tight text-[var(--color-ink)]">
+              MedLedger
+            </h1>
+            <span
+              className={`hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium sm:inline-flex ${
+                airplaneMode
+                  ? 'bg-[var(--color-warn-soft)] text-[var(--color-warn)]'
+                  : 'bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
+              }`}
             >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  nanoReady ? 'bg-emerald-600' : 'bg-emerald-500'
-                }`}
-              />
-              <span>{nanoReady ? 'Gemini Nano Ready' : 'Local Guard Active'}</span>
-            </div>
+              {airplaneMode ? (
+                <>
+                  <Plane className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Offline mode</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="tabular-nums-strict">0 B personal data sent</span>
+                </>
+              )}
+            </span>
           </div>
         </div>
 
-        {/* Center Surgical Telemetry Switches + Live Remote Config Ceiling Dropdown */}
-        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto py-1">
-          {/* Airplane Mode Switch */}
+        {/* Right: Primary Demo CTA, Calm Offline Toggle, and Clean Tools Popover */}
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={onRunFlagshipDemo}
+            disabled={isRunningFlagship}
+            className="pressable inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] bg-[var(--color-accent)] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[var(--color-accent-deep)] active:scale-[0.96] disabled:cursor-wait disabled:opacity-70"
+          >
+            {isRunningFlagship ? (
+              <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <Zap className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            )}
+            <span>{isRunningFlagship ? 'Running...' : 'Run demo'}</span>
+          </button>
+
           <button
             type="button"
             role="switch"
@@ -146,135 +183,198 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             onClick={onToggleAirplaneMode}
             title={
               airplaneMode
-                ? 'Airplane Mode ON: network egress locked, records queued locally. Click to reconnect and flush.'
-                : 'Simulate Airplane Mode to prove 0 B zero-egress offline reconciliation.'
+                ? 'Offline mode is on. Turn off to reconnect and sync queued items.'
+                : 'Turn on offline mode to prove scanning works with zero network.'
             }
-            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors ${
+            className={`pressable inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[12px] border px-3.5 text-sm font-medium active:scale-[0.96] ${
               airplaneMode
-                ? 'border-amber-500 bg-amber-100 text-amber-950 shadow-2xs'
-                : 'border-[#DDE4EC] bg-white text-[#334155] hover:border-slate-300 hover:bg-slate-50'
+                ? 'border-[var(--color-warn)]/40 bg-[var(--color-warn-soft)] text-[var(--color-warn)]'
+                : 'border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-surface-tint)]'
             }`}
           >
             {airplaneMode ? (
-              <Plane className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+              <Plane className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             ) : (
-              <Wifi className="h-3.5 w-3.5 text-[#047857]" aria-hidden="true" />
+              <Wifi
+                className="h-4 w-4 shrink-0 text-[var(--color-accent)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             )}
-            <span className="hidden md:inline">
-              {airplaneMode ? 'Airplane ON' : 'Online'}
-            </span>
+            <span className="hidden sm:inline">Offline</span>
             {syncState.queuedCount > 0 && (
-              <span className="rounded bg-amber-600 px-1 py-[1px] tabular-mono text-[9px] font-bold text-white">
+              <span className="rounded-full bg-[var(--color-warn)] px-1.5 py-0.5 tabular-mono text-[11px] font-medium text-white">
                 {syncState.queuedCount}
               </span>
             )}
           </button>
 
-          {/* Judge Cloud Fallback Switch */}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={judgeCloudFallback && !airplaneMode}
-            disabled={airplaneMode}
-            onClick={onToggleJudgeCloudFallback}
-            title={
-              airplaneMode
-                ? 'Judge Cloud Fallback locked OFF during Airplane Mode.'
-                : 'Optional evaluator fallback: routes pre-redacted (0 B PHI) text to ONLY_IN_CLOUD Gemini when Nano weights are not installed.'
-            }
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
-              airplaneMode
-                ? 'cursor-not-allowed border-[#DDE4EC] bg-slate-100 text-slate-400'
-                : judgeCloudFallback
-                  ? 'cursor-pointer border-amber-300 bg-amber-50 text-amber-900'
-                  : 'cursor-pointer border-[#DDE4EC] bg-white text-[#475569] hover:border-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            {judgeCloudFallback && !airplaneMode ? (
-              <Cloud className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
-            ) : (
-              <CloudOff className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-            )}
-            <span className="hidden xl:inline">Judge Cloud</span>
-            <span className="tabular-mono text-[9px] font-bold">
-              {judgeCloudFallback && !airplaneMode ? 'ON' : 'OFF'}
-            </span>
-          </button>
-
-          {/* Interactive Remote Config Ceiling Profile Selector */}
-          <div
-            title={`Live Remote Config (${remoteConfig.source}): APAP max ${remoteConfig.acetaminophenCeilingMg.toLocaleString()} mg/d · Ibuprofen max ${remoteConfig.ibuprofenCeilingMg.toLocaleString()} mg/d`}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-1"
-          >
-            <SlidersHorizontal className="h-3 w-3 shrink-0 text-[#0F766E]" aria-hidden="true" />
-            <label htmlFor="rc-ceiling-profile" className="sr-only">
-              Remote Config Acetaminophen Ceiling Profile
-            </label>
-            <select
-              id="rc-ceiling-profile"
-              value={ceilingProfileId}
-              onChange={(e) => onChangeCeilingProfile(e.target.value as CeilingProfileId)}
-              className="cursor-pointer bg-transparent tabular-mono text-[11px] font-bold text-[#0F172A] focus:outline-none"
+          {/* Clean Tools Popover Menu */}
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setToolsOpen((prev) => !prev)}
+              aria-expanded={toolsOpen}
+              aria-haspopup="menu"
+              className={`pressable inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[12px] border px-3.5 text-sm font-medium active:scale-[0.96] ${
+                toolsOpen
+                  ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
+                  : 'border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-surface-tint)]'
+              }`}
             >
-              {CEILING_PROFILES.map((profile) => (
-                <option key={profile.id} value={profile.id}>
-                  {profile.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+              <SlidersHorizontal className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>Tools</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                  toolsOpen ? 'rotate-180' : ''
+                }`}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </button>
 
-        {/* Right Primary Actions: Flagship Demo CTA + Sync + Bench + Arch */}
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onRunFlagshipDemo}
-            disabled={isRunningFlagship}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#0F172A] bg-[#0F172A] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs transition-colors hover:bg-[#1E293B] disabled:cursor-wait disabled:opacity-70"
-          >
-            {isRunningFlagship ? (
-              <RefreshCw className="h-3.5 w-3.5 animate-spin text-emerald-400" aria-hidden="true" />
-            ) : (
-              <Zap className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+            {toolsOpen && (
+              <div
+                role="menu"
+                className="dose-lift absolute right-0 mt-2 w-80 border border-[var(--color-rule)] p-4 text-left"
+              >
+                {/* Daily Limit Profile Selector */}
+                <div className="pb-3">
+                  <label
+                    htmlFor="rc-ceiling-profile"
+                    className="block text-xs font-medium text-[var(--color-ink-muted)]"
+                  >
+                    Daily acetaminophen limit
+                  </label>
+                  <select
+                    id="rc-ceiling-profile"
+                    value={ceilingProfileId}
+                    onChange={(e) => onChangeCeilingProfile(e.target.value as CeilingProfileId)}
+                    className="mt-1.5 min-h-[40px] w-full cursor-pointer rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-3 text-sm font-medium text-[var(--color-ink)]"
+                  >
+                    {CEILING_PROFILES.map((profile) => (
+                      <option key={profile.id} value={profile.id}>
+                        {profile.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 tabular-mono text-[11px] text-[var(--color-ink-muted)]">
+                    Ibuprofen max {remoteConfig.ibuprofenCeilingMg.toLocaleString()} mg/day
+                  </p>
+                </div>
+
+                {/* Quick Navigation Tools */}
+                <div className="space-y-1 border-t border-[var(--color-rule)] py-2.5">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setToolsOpen(false);
+                      onOpenSyncModal();
+                    }}
+                    className="flex min-h-[40px] w-full cursor-pointer items-center justify-between rounded-[12px] px-2.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)]"
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <Smartphone
+                        className="h-4 w-4 text-[var(--color-accent)]"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>Phone sync</span>
+                    </span>
+                    <span className="rounded-full bg-[var(--color-surface-tint)] px-2.5 py-0.5 tabular-mono text-xs text-[var(--color-ink-muted)]">
+                      {syncRoomCode}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setToolsOpen(false);
+                      onOpenBenchmark();
+                    }}
+                    className="flex min-h-[40px] w-full cursor-pointer items-center justify-between rounded-[12px] px-2.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)]"
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <BarChart3
+                        className="h-4 w-4 text-[var(--color-accent)]"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>50-bottle benchmark</span>
+                    </span>
+                    <span className="rounded-full bg-[var(--color-accent-soft)] px-2.5 py-0.5 tabular-mono text-xs font-medium text-[var(--color-accent-deep)]">
+                      96%
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setToolsOpen(false);
+                      onOpenArchitecture();
+                    }}
+                    className="flex min-h-[40px] w-full cursor-pointer items-center justify-between rounded-[12px] px-2.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)]"
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <Layers
+                        className="h-4 w-4 text-[var(--color-accent)]"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>How it works</span>
+                    </span>
+                    <span className="text-xs text-[var(--color-ink-muted)]">5 layers</span>
+                  </button>
+                </div>
+
+                {/* Cloud Fallback Evaluator Toggle */}
+                <div className="border-t border-[var(--color-rule)] pt-2.5">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={judgeCloudFallback && !airplaneMode}
+                    disabled={airplaneMode}
+                    onClick={onToggleJudgeCloudFallback}
+                    className="flex min-h-[40px] w-full cursor-pointer items-center justify-between rounded-[12px] px-2.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      {judgeCloudFallback && !airplaneMode ? (
+                        <Cloud
+                          className="h-4 w-4 text-[var(--color-warn)]"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <CloudOff
+                          className="h-4 w-4 text-[var(--color-ink-muted)]"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>Cloud extraction fallback</span>
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 tabular-mono text-xs font-medium ${
+                        judgeCloudFallback && !airplaneMode
+                          ? 'bg-[var(--color-warn-soft)] text-[var(--color-warn)]'
+                          : 'bg-[var(--color-surface-tint)] text-[var(--color-ink-muted)]'
+                      }`}
+                    >
+                      {judgeCloudFallback && !airplaneMode ? 'On' : 'Off'}
+                    </span>
+                  </button>
+                  <p className="mt-1 px-2.5 text-xs text-[var(--color-ink-muted)]">
+                    {nanoReady
+                      ? 'Chrome Gemini Nano is ready on this device.'
+                      : 'On-device guard active. Only redacted text ever leaves.'}
+                  </p>
+                </div>
+              </div>
             )}
-            <span>{isRunningFlagship ? 'Running 2-Beat Demo...' : 'Run 30s Flagship Demo'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenSyncModal}
-            title={`Caregiver Sync Room ${syncRoomCode} — Pair iPhone 17 or simulate Apple Foundation bedside scan`}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#DDE4EC] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#0F172A] transition-colors hover:border-emerald-300 hover:bg-[#ECFDF5]"
-          >
-            <Smartphone className="h-3.5 w-3.5 text-[#047857]" aria-hidden="true" />
-            <span className="hidden lg:inline">Sync</span>
-            <span className="rounded bg-slate-100 px-1 py-[1px] tabular-mono text-[9px] font-bold text-[#0F172A]">
-              {syncRoomCode}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenBenchmark}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#DDE4EC] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#0F172A] transition-colors hover:border-slate-300 hover:bg-slate-50"
-          >
-            <BarChart3 className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
-            <span className="hidden md:inline">50-Bottle Bench</span>
-            <span className="rounded bg-slate-100 px-1 py-[1px] tabular-mono text-[9px] font-bold text-[#334155]">
-              96%
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenArchitecture}
-            title="Inspect 5-layer hybrid architecture & What Is NOT a Model Call"
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#DDE4EC] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#0F172A] transition-colors hover:border-slate-300 hover:bg-slate-50"
-          >
-            <Layers className="h-3.5 w-3.5 text-[#1D4ED8]" aria-hidden="true" />
-            <span className="hidden sm:inline">Arch</span>
-          </button>
+          </div>
         </div>
       </div>
     </header>

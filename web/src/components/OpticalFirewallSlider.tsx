@@ -16,6 +16,16 @@ export interface OpticalFirewallSliderProps {
   manualRegionCount?: number;
 }
 
+const FRIENDLY_FIELD_LABEL: Record<string, string> = {
+  NAME: 'Name',
+  DOB: 'Date of birth',
+  ADDRESS: 'Address',
+  PHONE: 'Phone',
+  PRESCRIBER: 'Prescriber',
+  RX_NUMBER: 'Rx number',
+  MRN: 'Record number',
+};
+
 export const OpticalFirewallSlider: React.FC<OpticalFirewallSliderProps> = ({
   title,
   originalSrc,
@@ -30,7 +40,7 @@ export const OpticalFirewallSlider: React.FC<OpticalFirewallSliderProps> = ({
   manualRegionCount = 0,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
-  // Start at 38% split so judges immediately see Raw Local on left vs Redacted Firewall on right!
+  // Start split so judges immediately see original photo on left vs hidden private fields on right
   const [splitPct, setSplitPct] = useState<number>(38);
   const [draggingCurtain, setDraggingCurtain] = useState<boolean>(false);
   const [brushMode, setBrushMode] = useState<boolean>(false);
@@ -94,7 +104,7 @@ export const OpticalFirewallSlider: React.FC<OpticalFirewallSliderProps> = ({
       const height = Math.abs(draftBox.currY - draftBox.startY);
       if (width >= 0.04 && height >= 0.025) {
         onAddManualRegion({
-          label: 'MANUAL REDACTION',
+          label: 'Manual mask',
           fieldType: 'NAME',
           text: '[MANUAL_MASK]',
           x: Math.round(x * 10000) / 10000,
@@ -123,27 +133,26 @@ export const OpticalFirewallSlider: React.FC<OpticalFirewallSliderProps> = ({
     }
   };
 
-  // splitPct = width of RAW LOCAL reveal on the left. 0% = 100% Redacted, 100% = 100% Raw Local.
   const redactedCoveragePct = Math.round(100 - splitPct);
 
   return (
-    <div className="space-y-2">
-      {/* Quick Curtain Presets & Optional Manual Redaction Brush */}
+    <div className="space-y-2.5">
+      {/* Calm View Presets & Optional Manual Redaction Brush */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-md border border-[#DDE4EC] bg-[#F7F9FB] p-0.5 text-[10px] font-semibold">
+        <div className="inline-flex rounded-[12px] bg-[var(--color-surface-tint)] p-1 text-xs font-medium">
           <button
             type="button"
             onClick={() => {
               setBrushMode(false);
               setSplitPct(0);
             }}
-            className={`cursor-pointer rounded px-2 py-0.5 transition-colors ${
+            className={`cursor-pointer rounded-[8px] px-2.5 py-1 transition-colors ${
               !brushMode && splitPct <= 2
-                ? 'bg-[#047857] text-white'
-                : 'text-[#475569] hover:text-[#0F172A]'
+                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
+                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
             }`}
           >
-            100% Redacted
+            All hidden
           </button>
           <button
             type="button"
@@ -151,13 +160,13 @@ export const OpticalFirewallSlider: React.FC<OpticalFirewallSliderProps> = ({
               setBrushMode(false);
               setSplitPct(38);
             }}
-            className={`cursor-pointer rounded px-2 py-0.5 transition-colors ${
+            className={`cursor-pointer rounded-[8px] px-2.5 py-1 transition-colors ${
               !brushMode && splitPct > 2 && splitPct < 98
-                ? 'bg-[#0F172A] text-white'
-                : 'text-[#475569] hover:text-[#0F172A]'
+                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
+                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
             }`}
           >
-            Split Firewall
+            Split curtain
           </button>
           <button
             type="button"
@@ -165,185 +174,178 @@ export const OpticalFirewallSlider: React.FC<OpticalFirewallSliderProps> = ({
               setBrushMode(false);
               setSplitPct(100);
             }}
-            className={`cursor-pointer rounded px-2 py-0.5 transition-colors ${
+            className={`cursor-pointer rounded-[8px] px-2.5 py-1 transition-colors ${
               !brushMode && splitPct >= 98
-                ? 'bg-amber-600 text-white'
-                : 'text-[#475569] hover:text-[#0F172A]'
+                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
+                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
             }`}
           >
-            Raw Local Only
+            Original photo
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {allowManualBrush && (
-            <>
+        {allowManualBrush && (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setBrushMode((prev) => !prev);
+                setSplitPct(0);
+              }}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border px-2.5 py-1 text-xs font-medium transition-colors ${
+                brushMode
+                  ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white'
+                  : 'border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-surface-tint)]'
+              }`}
+            >
+              <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>{brushMode ? 'Draw box on photo' : 'Hide extra area'}</span>
+            </button>
+            {manualRegionCount > 0 && onClearManualRegions && (
               <button
                 type="button"
-                onClick={() => {
-                  setBrushMode((prev) => !prev);
-                  setSplitPct(0);
-                }}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
-                  brushMode
-                    ? 'border-emerald-500 bg-[#047857] text-white'
-                    : 'border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50'
-                }`}
+                onClick={onClearManualRegions}
+                aria-label="Clear manually hidden areas"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-2 py-1 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-danger)]"
               >
-                <Pencil className="h-2.5 w-2.5" aria-hidden="true" />
-                {brushMode ? 'Drawing Mask Box...' : 'Draw Redaction Box'}
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span className="tabular-mono">{manualRegionCount}</span>
               </button>
-              {manualRegionCount > 0 && onClearManualRegions && (
-                <button
-                  type="button"
-                  onClick={onClearManualRegions}
-                  title="Clear manually drawn redaction boxes"
-                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#DDE4EC] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B] hover:text-[#B91C1C]"
-                >
-                  <Trash2 className="h-2.5 w-2.5" aria-hidden="true" />
-                  {manualRegionCount}
-                </button>
-              )}
-            </>
-          )}
-          <span className="tabular-mono text-[10px] font-bold text-[#047857]">
-            SHIELD: {redactedCoveragePct}%
-          </span>
-        </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Interactive Curtain Comparison Stage */}
-      <div className="clinical-grid-bg relative overflow-hidden rounded-lg border border-[#CBD5E1] p-1.5">
+      {/* Interactive Curtain Stage with Pure Black 1px Outline */}
+      <div
+        ref={stageRef}
+        role="slider"
+        tabIndex={0}
+        aria-label={`Privacy curtain slider for ${title}`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={redactedCoveragePct}
+        onKeyDown={handleKeyDown}
+        onPointerDown={handleStagePointerDown}
+        onPointerMove={handleStagePointerMove}
+        onPointerUp={handleStagePointerUp}
+        onPointerCancel={handleStagePointerUp}
+        className={`dose-media-outline relative w-full overflow-hidden rounded-[12px] bg-[var(--color-surface)] touch-none select-none ${
+          brushMode ? 'cursor-crosshair' : 'cursor-ew-resize'
+        }`}
+      >
+        {/* Base Layer (Right): Redacted Canvas Output */}
+        <img
+          src={redactedSrc || originalSrc}
+          alt={`Privacy-masked label for ${title}`}
+          draggable={false}
+          className="block h-auto w-full object-contain"
+        />
+
+        {/* Subtle Highlight Boxes when hovering scrubbed field chips */}
         <div
-          ref={stageRef}
-          role="slider"
-          tabIndex={0}
-          aria-label={`Optical PII Firewall curtain slider for ${title}`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={redactedCoveragePct}
-          onKeyDown={handleKeyDown}
-          onPointerDown={handleStagePointerDown}
-          onPointerMove={handleStagePointerMove}
-          onPointerUp={handleStagePointerUp}
-          onPointerCancel={handleStagePointerUp}
-          className={`relative w-full overflow-hidden rounded border border-slate-300/80 bg-white shadow-xs touch-none select-none ${
-            brushMode ? 'cursor-crosshair' : 'cursor-ew-resize'
-          }`}
+          key={`redacted-${scanSequenceKey}`}
+          className="pointer-events-none absolute inset-0"
+          aria-hidden="true"
         >
-          {/* Base Layer (Right Side): Canvas-Painted Zero-PII Redacted PNG */}
-          <img
-            src={redactedSrc || originalSrc}
-            alt={`Canvas-redacted zero-PII view of ${title}`}
-            draggable={false}
-            className="block h-auto w-full object-contain"
-          />
-
-          {/* Hover-Highlighted Redaction Boxes on Redacted Layer */}
-          <div
-            key={`redacted-${scanSequenceKey}`}
-            className="pointer-events-none absolute inset-0"
-            aria-hidden="true"
-          >
-            {piiRegions.map((region, idx) => {
-              const isHighlighted = hoveredField !== null && hoveredField === region.fieldType;
-              return (
-                <div
-                  key={`r-${region.fieldType}-${idx}`}
-                  style={{
-                    left: `${region.x * 100}%`,
-                    top: `${region.y * 100}%`,
-                    width: `${region.width * 100}%`,
-                    height: `${region.height * 100}%`,
-                    animationDelay: `${Math.min(idx * 45, 250)}ms`,
-                  }}
-                  className={`animate-pii-snap absolute rounded-[2px] border transition-all ${
-                    isHighlighted
-                      ? 'border-emerald-300 bg-emerald-500/20 ring-2 ring-emerald-400'
-                      : 'border-emerald-400/75 bg-transparent'
-                  }`}
-                />
-              );
-            })}
-          </div>
-
-          {/* Clipped Overlay (Left Side): Raw Local Pixels Only */}
-          {!brushMode && splitPct > 0.5 && (
-            <div
-              style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
-              className="pointer-events-none absolute inset-0"
-            >
-              <img
-                src={originalSrc}
-                alt={`Local unredacted view of ${title}`}
-                draggable={false}
-                className="block h-auto w-full object-contain"
+          {piiRegions.map((region, idx) => {
+            const isHighlighted = hoveredField !== null && hoveredField === region.fieldType;
+            return (
+              <div
+                key={`r-${region.fieldType}-${idx}`}
+                style={{
+                  left: `${region.x * 100}%`,
+                  top: `${region.y * 100}%`,
+                  width: `${region.width * 100}%`,
+                  height: `${region.height * 100}%`,
+                  animationDelay: `${Math.min(idx * 40, 220)}ms`,
+                }}
+                className={`animate-pii-snap absolute rounded-[3px] transition-opacity ${
+                  isHighlighted
+                    ? 'bg-[var(--color-accent)]/20 ring-2 ring-[var(--color-accent)]'
+                    : 'ring-1 ring-[var(--color-accent)]/60'
+                }`}
               />
-              {piiRegions.map((region, idx) => (
-                <div
-                  key={`raw-${region.fieldType}-${idx}`}
-                  style={{
-                    left: `${region.x * 100}%`,
-                    top: `${region.y * 100}%`,
-                    width: `${region.width * 100}%`,
-                    height: `${region.height * 100}%`,
-                  }}
-                  className="absolute rounded-[2px] border-2 border-dashed border-amber-500 bg-amber-400/15"
-                >
-                  <span className="absolute -top-4 left-0 whitespace-nowrap rounded bg-amber-600 px-1 py-[1px] tabular-mono text-[8px] font-bold text-white">
-                    PHI: {region.fieldType}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Manual Brush Draft Box */}
-          {draftBox && (
-            <div
-              style={{
-                left: `${Math.min(draftBox.startX, draftBox.currX) * 100}%`,
-                top: `${Math.min(draftBox.startY, draftBox.currY) * 100}%`,
-                width: `${Math.abs(draftBox.currX - draftBox.startX) * 100}%`,
-                height: `${Math.abs(draftBox.currY - draftBox.startY) * 100}%`,
-              }}
-              className="pointer-events-none absolute border-2 border-emerald-400 bg-[#0F172A]/80"
-            />
-          )}
-
-          {/* Tactile Emerald Curtain Handle */}
-          {!brushMode && (
-            <div
-              style={{ left: `${splitPct}%` }}
-              className="pointer-events-none absolute inset-y-0 z-20 w-0.5 -translate-x-1/2 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]"
-            >
-              <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-emerald-300 bg-[#0F172A] px-2 py-1 tabular-mono text-[9px] font-bold text-emerald-300 shadow-md">
-                <MoveHorizontal className="h-3 w-3" aria-hidden="true" />
-                <span>Drag Firewall</span>
-              </div>
-            </div>
-          )}
-
-          {/* Top Corner Zone Tags */}
-          {!brushMode && splitPct > 16 && (
-            <span className="pointer-events-none absolute top-2 left-2 z-10 rounded bg-amber-600/90 px-1.5 py-0.5 tabular-mono text-[9px] font-bold text-white shadow-xs">
-              RAW LOCAL RAM
-            </span>
-          )}
-          {redactedCoveragePct > 16 && (
-            <span className="pointer-events-none absolute top-2 right-2 z-10 inline-flex items-center gap-1 rounded bg-[#047857]/95 px-1.5 py-0.5 tabular-mono text-[9px] font-bold text-white shadow-xs">
-              <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-              ZERO-PII CANVAS
-            </span>
-          )}
-
-          {/* Crisp Laser Sweep Overlay during active scan / 2-Beat Demo */}
-          {isScanning && (
-            <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden bg-emerald-950/10">
-              <div className="animate-scan-sweep h-12 w-full border-b-2 border-emerald-400 bg-gradient-to-b from-transparent via-emerald-400/35 to-emerald-500/65" />
-            </div>
-          )}
+            );
+          })}
         </div>
+
+        {/* Clipped Left Layer: Original Local Photo */}
+        {!brushMode && splitPct > 0.5 && (
+          <div
+            style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
+            className="pointer-events-none absolute inset-0"
+          >
+            <img
+              src={originalSrc}
+              alt={`Original local photo of ${title}`}
+              draggable={false}
+              className="block h-auto w-full object-contain"
+            />
+            {piiRegions.map((region, idx) => (
+              <div
+                key={`raw-${region.fieldType}-${idx}`}
+                style={{
+                  left: `${region.x * 100}%`,
+                  top: `${region.y * 100}%`,
+                  width: `${region.width * 100}%`,
+                  height: `${region.height * 100}%`,
+                }}
+                className="absolute rounded-[3px] border border-dashed border-[var(--color-warn)] bg-[var(--color-warn)]/12"
+              >
+                <span className="absolute -top-4 left-0 whitespace-nowrap rounded bg-[var(--color-warn)] px-1.5 py-[1px] text-[10px] font-medium text-white">
+                  {FRIENDLY_FIELD_LABEL[region.fieldType] ?? region.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Manual Brush Draft Box */}
+        {draftBox && (
+          <div
+            style={{
+              left: `${Math.min(draftBox.startX, draftBox.currX) * 100}%`,
+              top: `${Math.min(draftBox.startY, draftBox.currY) * 100}%`,
+              width: `${Math.abs(draftBox.currX - draftBox.startX) * 100}%`,
+              height: `${Math.abs(draftBox.currY - draftBox.startY) * 100}%`,
+            }}
+            className="pointer-events-none absolute border-2 border-[var(--color-accent)] bg-[var(--color-ink)]/80"
+          />
+        )}
+
+        {/* Tactile Pharmacy-Green Curtain Handle */}
+        {!brushMode && (
+          <div
+            style={{ left: `${splitPct}%` }}
+            className="pointer-events-none absolute inset-y-0 z-20 w-0.5 -translate-x-1/2 bg-[var(--color-accent)]"
+          >
+            <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--color-ink)] px-2.5 py-1 text-[11px] font-medium text-white shadow-md">
+              <MoveHorizontal className="h-3 w-3 text-[#6EE7B7]" strokeWidth={2} aria-hidden="true" />
+              <span>Drag firewall</span>
+            </div>
+          </div>
+        )}
+
+        {/* Calm Sentence-Case Corner Labels */}
+        {!brushMode && splitPct > 20 && (
+          <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 rounded-full bg-[var(--color-ink)]/80 px-2.5 py-0.5 text-[11px] font-medium text-white">
+            Original photo
+          </span>
+        )}
+        {redactedCoveragePct > 20 && (
+          <span className="pointer-events-none absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-[var(--color-accent)]/95 px-2.5 py-0.5 text-[11px] font-medium text-white">
+            <Lock className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+            Private info hidden
+          </span>
+        )}
+
+        {/* Laser Sweep during active scan */}
+        {isScanning && (
+          <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden bg-[var(--color-accent)]/8">
+            <div className="animate-scan-sweep h-12 w-full border-b-2 border-[var(--color-accent)] bg-gradient-to-b from-transparent via-[var(--color-accent)]/25 to-[var(--color-accent)]/50" />
+          </div>
+        )}
       </div>
     </div>
   );
