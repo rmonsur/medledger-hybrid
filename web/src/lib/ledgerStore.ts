@@ -766,7 +766,17 @@ export class MedLedgerStore {
     const { db, configured } = getFirebaseServices();
     const isOffline =
       this.airplaneMode || (typeof navigator !== 'undefined' && navigator.onLine === false);
-    if (isOffline || !configured || !db || !this.uid) {
+    if (isOffline || !configured || !db) {
+      return;
+    }
+
+    if (!this.uid) {
+      const user = await ensureAnonymousAuth(false);
+      if (user) {
+        this.uid = user.uid;
+      }
+    }
+    if (!this.uid) {
       return;
     }
 
