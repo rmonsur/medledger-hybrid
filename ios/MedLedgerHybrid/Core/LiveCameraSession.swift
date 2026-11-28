@@ -176,6 +176,14 @@ public final class LiveCameraSession {
         (phiMaskedCaptured ? 1 : 0) + (drugStrengthCaptured ? 1 : 0) + (sigWarningsCaptured ? 1 : 0)
     }
 
+    public var readableCharacterCount: Int {
+        PIIFirewall.readableCharacterCount(in: liveSanitizedLines.joined(separator: " "))
+    }
+
+    public var isLowLegibilityFrame: Bool {
+        framesAnalyzed >= 2 && readableCharacterCount < 12
+    }
+
     public init() {}
 
     public func start(defaultFixture: BundledFixture?) {

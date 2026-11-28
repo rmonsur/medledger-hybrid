@@ -162,6 +162,18 @@ enum ISO8601DateCodec {
     }
 }
 
+public struct InternationalEquivalents: Codable, Hashable, Sendable {
+    public let US: String?
+    public let BD: String?
+    public let SG: String?
+
+    public init(US: String? = nil, BD: String? = nil, SG: String? = nil) {
+        self.US = US
+        self.BD = BD
+        self.SG = SG
+    }
+}
+
 public struct MedicationItem: Codable, Identifiable, Hashable, Sendable {
     public let id: String
     public let brandName: String
@@ -183,6 +195,10 @@ public struct MedicationItem: Codable, Identifiable, Hashable, Sendable {
     public var held: Bool
     /// Forensic Gatekeeper evidence of adversarial prompt injection attempts detected on label text.
     public let adversarialEvidence: [String]
+    /// Optional international region & WHO INN equivalence metadata (US · BD · SG).
+    public let originRegion: String?
+    public let whoInnName: String?
+    public let internationalEquivalents: InternationalEquivalents?
 
     public init(
         id: String = UUID().uuidString,
@@ -200,7 +216,10 @@ public struct MedicationItem: Codable, Identifiable, Hashable, Sendable {
         needsHumanReview: Bool = false,
         reviewReason: String? = nil,
         held: Bool = false,
-        adversarialEvidence: [String] = []
+        adversarialEvidence: [String] = [],
+        originRegion: String? = nil,
+        whoInnName: String? = nil,
+        internationalEquivalents: InternationalEquivalents? = nil
     ) {
         self.id = id
         self.brandName = brandName
@@ -224,6 +243,9 @@ public struct MedicationItem: Codable, Identifiable, Hashable, Sendable {
         self.reviewReason = reviewReason
         self.held = held
         self.adversarialEvidence = adversarialEvidence
+        self.originRegion = originRegion
+        self.whoInnName = whoInnName
+        self.internationalEquivalents = internationalEquivalents
     }
 
     enum CodingKeys: String, CodingKey {
@@ -244,6 +266,11 @@ public struct MedicationItem: Codable, Identifiable, Hashable, Sendable {
         case reviewReason
         case held
         case adversarialEvidence
+        case originRegion
+        case region
+        case whoInnName
+        case internationalEquivalents
+        case equivalents
     }
 
     public init(from decoder: Decoder) throws {
@@ -261,6 +288,11 @@ public struct MedicationItem: Codable, Identifiable, Hashable, Sendable {
         self.reviewReason = try container.decodeIfPresent(String.self, forKey: .reviewReason)
         self.held = try container.decodeIfPresent(Bool.self, forKey: .held) ?? false
         self.adversarialEvidence = try container.decodeIfPresent([String].self, forKey: .adversarialEvidence) ?? []
+        self.originRegion = try container.decodeIfPresent(String.self, forKey: .originRegion)
+            ?? container.decodeIfPresent(String.self, forKey: .region)
+        self.whoInnName = try container.decodeIfPresent(String.self, forKey: .whoInnName)
+        self.internationalEquivalents = try container.decodeIfPresent(InternationalEquivalents.self, forKey: .internationalEquivalents)
+            ?? container.decodeIfPresent(InternationalEquivalents.self, forKey: .equivalents)
 
         // Decode createdAt flexibly from ISO-8601 String (Web canonical) or Date.
         if let isoString = try? container.decode(String.self, forKey: .createdAt),
@@ -317,6 +349,30 @@ public struct MedicationItem: Codable, Identifiable, Hashable, Sendable {
         try container.encodeIfPresent(reviewReason, forKey: .reviewReason)
         try container.encode(held, forKey: .held)
         try container.encode(adversarialEvidence, forKey: .adversarialEvidence)
+        try container.encodeIfPresent(originRegion, forKey: .originRegion)
+        try container.encodeIfPresent(whoInnName, forKey: .whoInnName)
+        try container.encodeIfPresent(internationalEquivalents, forKey: .internationalEquivalents)
+    }
+
+    /// Quiet single-line international equivalence caption (e.g. `BD · Paracetamol ≡ US Tylenol 8 HR · SG Panadol Extend`).
+    public var internationalEquivalencePillText: String? {
+        guard let eq = internationalEquivalents else { return nil }
+        let region = (originRegion ?? "US").uppercased()
+        let inn = (whoInnName ?? genericIngredients.first?.name ?? "").capitalized
+        var peers: [String] = []
+        if region != "US", let us = eq.US, !us.isEmpty { peers.append("US \(us)") }
+        if region != "BD", let bd = eq.BD, !bd.isEmpty { peers.append("BD \(bd)") }
+        if region != "SG", let sg = eq.SG, !sg.isEmpty { peers.append("SG \(sg)") }
+        guard !peers.isEmpty else { return nil }
+        if region == "BD" || region == "SG" {
+            return "\(region) · \(inn) ≡ \(peers.joined(separator: " · "))"
+        }
+        return "\(region) · \(inn) · \(peers.joined(separator: " · "))"
+    }
+
+    public var isInternationalOrigin: Bool {
+        guard let r = originRegion?.uppercased() else { return false }
+        return r == "BD" || r == "SG"
     }
 
     public var primarySummaryStrength: String {
@@ -572,6 +628,7 @@ public struct BundledFixture: Codable, Identifiable, Hashable, Sendable {
     public let scenarioTag: String
     public let rawOcrFallback: String
     public let piiRegions: [RedactedRegion]
+    public let region: String?
 
     public init(
         id: String,
@@ -581,7 +638,8 @@ public struct BundledFixture: Codable, Identifiable, Hashable, Sendable {
         sourceType: MedicationSourceType,
         scenarioTag: String,
         rawOcrFallback: String,
-        piiRegions: [RedactedRegion]
+        piiRegions: [RedactedRegion],
+        region: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -591,6 +649,7 @@ public struct BundledFixture: Codable, Identifiable, Hashable, Sendable {
         self.scenarioTag = scenarioTag
         self.rawOcrFallback = rawOcrFallback
         self.piiRegions = piiRegions
+        self.region = region
     }
 
     enum CodingKeys: String, CodingKey {
@@ -604,6 +663,7 @@ public struct BundledFixture: Codable, Identifiable, Hashable, Sendable {
         case rawOcrFallback = "rawOcrText"
         case rawOcrFallbackAlt = "rawOcrFallback"
         case piiRegions
+        case region
     }
 
     public init(from decoder: Decoder) throws {
@@ -624,6 +684,7 @@ public struct BundledFixture: Codable, Identifiable, Hashable, Sendable {
             self.rawOcrFallback = try container.decodeIfPresent(String.self, forKey: .rawOcrFallbackAlt) ?? ""
         }
         self.piiRegions = try container.decodeIfPresent([RedactedRegion].self, forKey: .piiRegions) ?? []
+        self.region = try container.decodeIfPresent(String.self, forKey: .region)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -636,6 +697,7 @@ public struct BundledFixture: Codable, Identifiable, Hashable, Sendable {
         try container.encode(scenarioTag, forKey: .scenarioTag)
         try container.encode(rawOcrFallback, forKey: .rawOcrFallback)
         try container.encode(piiRegions, forKey: .piiRegions)
+        try container.encodeIfPresent(region, forKey: .region)
     }
 }
 

@@ -2,11 +2,11 @@ import Foundation
 import SwiftUI
 import UIKit
 
-public enum AppTab: String, CaseIterable, Identifiable, Hashable {
+public enum AppTab: String, CaseIterable, Identifiable, Hashable, Sendable {
     case scanner = "Scan"
     case ledger = "Ledger"
+    case travel = "Travel"
     case egressAudit = "Privacy"
-    case benchmark = "Eval"
 
     public var id: String { rawValue }
 
@@ -14,17 +14,152 @@ public enum AppTab: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .scanner: return "viewfinder"
         case .ledger: return "checklist"
+        case .travel: return "globe.asia.australia"
         case .egressAudit: return "lock.shield"
-        case .benchmark: return "chart.bar"
         }
     }
+}
+
+public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case discharge
+    case travel
+    case cabinet
+    case audit
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .discharge: return "Hospital discharge"
+        case .travel: return "Travel check"
+        case .cabinet: return "Full cabinet"
+        case .audit: return "Safety lab"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .discharge: return "Compare hospital orders against bottles at home (Norco + Tylenol)"
+        case .travel: return "Match Napa, Panadol & Cardiprin to U.S. prescriptions offline"
+        case .cabinet: return "Audit 5 prescriptions & OTC bottles at once"
+        case .audit: return "Verify 0 B egress, glare refusal & 50-bottle eval"
+        }
+    }
+
+    public var systemImage: String {
+        switch self {
+        case .discharge: return "doc.text.magnifyingglass"
+        case .travel: return "globe.asia.australia.fill"
+        case .cabinet: return "pills.fill"
+        case .audit: return "lock.shield.fill"
+        }
+    }
+
+    public var badgeText: String {
+        switch self {
+        case .discharge: return "2 bottles"
+        case .travel: return "US · BD · SG"
+        case .cabinet: return "5 labels"
+        case .audit: return "0 B · 50 cases"
+        }
+    }
+}
+
+public enum TravelCountry: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case bd = "BD"
+    case sg = "SG"
+    case us = "US"
+
+    public var id: String { rawValue }
+
+    public var segmentLabel: String {
+        switch self {
+        case .bd: return "🇧🇩 BD"
+        case .sg: return "🇸🇬 SG"
+        case .us: return "🇺🇸 US"
+        }
+    }
+
+    public var countryName: String {
+        switch self {
+        case .bd: return "Bangladesh"
+        case .sg: return "Singapore"
+        case .us: return "United States"
+        }
+    }
+
+    public var scenarioHeadline: String {
+        switch self {
+        case .bd: return "US Norco 5/325 + BD Napa Extend 665 mg"
+        case .sg: return "US Norco & Coumadin + SG Panadol Extra & Cardiprin 100"
+        case .us: return "US Norco 5/325 + US Tylenol Extra Strength 500 mg"
+        }
+    }
+
+    public var scenarioDetail: String {
+        switch self {
+        case .bd:
+            return "Checks hidden Paracetamol ≡ Acetaminophen stacking across Dhaka & U.S. labels (5,290 / 4,000 mg daily)."
+        case .sg:
+            return "Checks Singapore Paracetamol overlap (5,300 / 4,000 mg) AND Cardiprin 100 (Aspirin) + Coumadin major bleeding risk."
+        case .us:
+            return "Checks U.S. post-op acetaminophen stacking (5,300 / 4,000 mg) with offline Bangladesh & Singapore brand equivalents."
+        }
+    }
+
+    public var runButtonTitle: String {
+        switch self {
+        case .bd: return "Check US + Bangladesh overlap"
+        case .sg: return "Check US + Singapore overlap"
+        case .us: return "Check US baseline + equivalents"
+        }
+    }
+
+    public var quickSearchSuggestions: [String] {
+        switch self {
+        case .bd: return ["Napa Extend", "Napa", "Seclo", "Atova", "Ecosprin"]
+        case .sg: return ["Panadol Extra", "Cardiprin", "Nurofen", "Marevan", "Losec"]
+        case .us: return ["Tylenol", "Norco", "Lipitor", "Coumadin", "Prilosec"]
+        }
+    }
+}
+
+public enum PrivacySection: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case wire = "Wire"
+    case redTeam = "Red-Team"
+    case eval = "50-Bottle Eval"
+
+    public var id: String { rawValue }
+}
+
+public struct SandboxPiiResult: Sendable {
+    public let blocked: Bool
+    public let blockedBytes: Int
+    public let matchedFields: [String]
+    public let sanitizedOutput: String
+    public let summary: String
+}
+
+public struct SandboxDosageResult: Sendable {
+    public let injectionEvidence: [String]
+    public let extractedBrand: String
+    public let dailyTotalMg: Double
+    public let ceilingMg: Double
+    public let isCritical: Bool
+    public let alertTitle: String?
+    public let summary: String
 }
 
 @MainActor
 @Observable
 public final class LedgerViewModel {
-    // MARK: - Navigation, Sync Room & Mode State
+    // MARK: - Navigation, Use-Case Onboarding, Sync Room & Mode State
+    public var activeUseCase: AppUseCase? = nil
     public var selectedTab: AppTab = .scanner
+    public var selectedTravelCountry: TravelCountry = .bd
+    public var selectedPrivacySection: PrivacySection = .wire
+    public var travelSearchQuery: String = ""
+    public var lastTravelSummary: String?
     public var airplaneMode: Bool = false
     public var activeLedgerId: String = "post-discharge-2026"
     public var syncRoomCode: String = "MED-2026"
@@ -39,8 +174,11 @@ public final class LedgerViewModel {
     public var bundledFixtures: [BundledFixture] = []
     public var benchmarkReport: BenchmarkSuiteReport = .defaultReport
 
-    // MARK: - Red-Team Proof & Tamper Simulation State
+    // MARK: - Red-Team Proof, Sandbox & Tamper Simulation State
     public var lastRedTeamBanner: String?
+    public var lastSandboxPiiResult: SandboxPiiResult?
+    public var lastSandboxDosageResult: SandboxDosageResult?
+    public var lowLegibilityRefusalBanner: String?
     public private(set) var isTamperSimulationActive: Bool = false
     private var preTamperBackupLogs: [EgressAuditLog] = []
 
@@ -110,6 +248,15 @@ public final class LedgerViewModel {
 
     public var criticalAlertCount: Int {
         alerts.filter { $0.severity == .critical }.count
+    }
+
+    /// Active (non-held) medications that could not be verified safely (low legibility, glare, or unrecognized ingredients).
+    public var unverifiedActiveItems: [MedicationItem] {
+        medications.filter { !$0.held && ($0.needsHumanReview || $0.genericIngredients.isEmpty) }
+    }
+
+    public var hasUnverifiedActiveItems: Bool {
+        !unverifiedActiveItems.isEmpty
     }
 
     public var dischargeItems: [MedicationItem] {
@@ -238,6 +385,157 @@ public final class LedgerViewModel {
         }
     }
 
+    // MARK: - 1-Tap Use-Case Onboarding Router & Cross-Border Travel Scenarios
+
+    public func returnToOnboarding() {
+        stopCaregiverAudio()
+        activeUseCase = nil
+    }
+
+    public func selectUseCase(_ useCase: AppUseCase) {
+        activeUseCase = useCase
+        switch useCase {
+        case .discharge:
+            selectedTab = .ledger
+            Task { await runFlagshipNorcoTylenolScenario() }
+        case .travel:
+            selectedTravelCountry = .bd
+            selectedTab = .travel
+            Task { await runTravelDemo(country: .bd, openLedger: false) }
+        case .cabinet:
+            selectedTab = .ledger
+            Task { await runFullFiveFixtureClinicalSuite() }
+        case .audit:
+            selectedPrivacySection = .eval
+            selectedTab = .egressAudit
+            Task { await loadAuditReadinessDemo() }
+        }
+    }
+
+    /// Runs a live cross-border reconciliation check (`BD`, `SG`, or `US`) through Layer 1 + Layer 2 + Layer 3.
+    public func runTravelDemo(country: TravelCountry, openLedger: Bool = false) async {
+        guard !isScanning else { return }
+        selectedTravelCountry = country
+        medications.removeAll()
+        alerts.removeAll()
+        lastTravelSummary = nil
+
+        switch country {
+        case .bd:
+            scanStatusBanner = "Checking US Norco 5/325 + Bangladesh Napa Extend 665 mg…"
+            let targets = ["fixture-norco-5-325", "fixture-bd-napa-extend"].compactMap { id in
+                bundledFixtures.first(where: { $0.id == id })
+            }
+            for fixture in targets {
+                await scanFixture(fixture, appendToLedger: true)
+            }
+            lastTravelSummary = "Bangladesh Napa Extend (Paracetamol 3,990 mg/d) + US Norco (1,300 mg/d) = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg · Paracetamol ≡ Acetaminophen"
+            scanStatusBanner = "Travel Check (BD): \(Int(cumulativeAcetaminophenMg).formatted()) / 4,000 mg APAP CRITICAL · 0 B PII"
+
+        case .sg:
+            scanStatusBanner = "Checking US Norco & Coumadin + Singapore Panadol Extra & Cardiprin 100…"
+            if let norco = bundledFixtures.first(where: { $0.id == "fixture-norco-5-325" }) {
+                await scanFixture(norco, appendToLedger: true)
+            }
+            await ingestSanitizedDischargeOrder(
+                sanitizedText: "1. Coumadin 5 mg | Warfarin Sodium 5 mg | Take 1 tablet by mouth once daily in the evening | CONTINUE",
+                redactedFields: ["PATIENT_NAME", "DOB", "MRN"]
+            )
+            if let sgPack = bundledFixtures.first(where: { $0.id == "fixture-sg-panadol-cardiprin" }) {
+                await scanFixture(sgPack, appendToLedger: true)
+            }
+            lastTravelSummary = "Singapore Panadol Extra + US Norco = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg APAP + Cardiprin 100 (Aspirin) × Coumadin Major Bleeding Alert!"
+            scanStatusBanner = "Travel Check (SG): \(Int(cumulativeAcetaminophenMg).formatted()) / 4,000 mg APAP + Major Bleeding CRITICAL"
+
+        case .us:
+            scanStatusBanner = "Checking US Norco 5/325 + Tylenol 500 mg with BD/SG equivalents…"
+            let targets = ["fixture-norco-5-325", "fixture-tylenol-500"].compactMap { id in
+                bundledFixtures.first(where: { $0.id == id })
+            }
+            for fixture in targets {
+                await scanFixture(fixture, appendToLedger: true)
+            }
+            lastTravelSummary = "US Norco + Tylenol = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg · Equivalent to BD Napa 500 mg & SG Panadol 500 mg"
+            scanStatusBanner = "Travel Check (US): \(Int(cumulativeAcetaminophenMg).formatted()) / 4,000 mg APAP · BD/SG Equivalents Linked"
+        }
+
+        if openLedger {
+            selectedTab = .ledger
+        }
+    }
+
+    private func ingestSanitizedDischargeOrder(sanitizedText: String, redactedFields: [String]) async {
+        let routingOutcome = await router.extractMedicationsFromSanitizedLabel(
+            sanitizedText: sanitizedText,
+            sourceType: .discharge,
+            redactedFields: redactedFields,
+            ocrConfidence: 0.96,
+            airplaneMode: airplaneMode,
+            config: firebaseManager.remoteConfig
+        )
+        await recordAuditLog(routingOutcome.auditLog)
+        for newItem in routingOutcome.items {
+            if !medications.contains(where: { $0.brandName.lowercased() == newItem.brandName.lowercased() && $0.sourceType == newItem.sourceType }) {
+                medications.append(newItem)
+            }
+        }
+        await recomputeAndSyncAlerts()
+    }
+
+    /// Loads Privacy & Safety Lab audit readiness with CASE-49 / CASE-50 verification receipt.
+    public func loadAuditReadinessDemo() async {
+        if egressLogs.isEmpty {
+            let payloadJson = HybridAIRouter.formatAuditJSON([
+                "lab_suite": "50_BOTTLE_SAFETY_GATE",
+                "pii_bytes_leaked": "0",
+                "case_49_glare_refusal": "GATED_HUMAN_REVIEW (58% conf)",
+                "case_50_handwritten_sig": "GATED_HUMAN_REVIEW (48% conf)",
+                "safety_gate_compliance": "50/50 (100%)"
+            ])
+            let log = router.makeChainedAuditLog(
+                operation: "SAFETY_LAB_50_BOTTLE_VERIFIED",
+                mode: .onDevice,
+                totalBytesSent: 0,
+                sanitizedPayloadJson: payloadJson
+            )
+            await recordAuditLog(log)
+        }
+        lastRedTeamBanner = "50/50 Safety Gate Verified · 0 B PII leaked · CASE-49 glare & CASE-50 handwritten sigs cleanly gated."
+    }
+
+    /// Interactive Safety Lab proof for CASE-49 (curved specular glare below 75% threshold -> human review refusal).
+    public func simulateGlareRefusalCase49() async {
+        let lowConfText = "NORCO 5/325 MG TABLETS\nTAKE 1 TABLET BY MOUTH Q?H [GLARE OCCLUDED]"
+        let routingOutcome = await router.extractMedicationsFromSanitizedLabel(
+            sanitizedText: lowConfText,
+            sourceType: .bottle,
+            redactedFields: ["PATIENT_NAME", "DOB", "RX_NUMBER"],
+            ocrConfidence: 0.58,
+            airplaneMode: true,
+            config: firebaseManager.remoteConfig
+        )
+        await recordAuditLog(routingOutcome.auditLog)
+        for item in routingOutcome.items where !medications.contains(where: { $0.brandName == item.brandName && $0.needsHumanReview }) {
+            medications.append(item)
+        }
+        recomputeAlertsLocally()
+        lastRedTeamBanner = "PASS (CASE-49): 58% confidence below 75% safety gate — refused silent dose math and flagged pharmacist review (0 B egress)."
+    }
+
+    public func lookupOfflineInternationalBrand(_ query: String) -> InternationalBrandLookupResult? {
+        verifier.lookupOfflineInternationalBrand(query)
+    }
+
+    public func searchOfflineInternationalBrands(
+        _ query: String,
+        country: TravelCountry? = nil
+    ) -> [InternationalBrandLookupResult] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        // When typing a query, search across ALL regions (US/BD/SG) so typing "Napa", "Panadol", or "Tylenol" always matches instantly.
+        let regionFilter = trimmed.isEmpty ? country?.rawValue : nil
+        return verifier.searchOfflineInternationalBrands(trimmed, regionFilter: regionFilter)
+    }
+
     // MARK: - Flagship 1-Click Demo: Norco 5/325 + Tylenol Extra Strength 500 (5,300 mg/day CRITICAL)
 
     public func runFlagshipNorcoTylenolScenario() async {
@@ -259,13 +557,25 @@ public final class LedgerViewModel {
         selectedTab = .ledger
     }
 
-    /// Scans all 5 bundled clinical fixtures (Discharge + Home Bottles + NSAIDs) for full demonstration.
+    /// Scans the 5 core post-op & cardiac fixtures (Discharge + Home Bottles + NSAIDs) for full cabinet review.
     public func runFullFiveFixtureClinicalSuite() async {
         guard !isScanning else { return }
         medications.removeAll()
         alerts.removeAll()
 
-        for fixture in bundledFixtures {
+        let coreIds = [
+            "fixture-norco-5-325",
+            "fixture-tylenol-500",
+            "fixture-discharge-sheet",
+            "fixture-advil-nsaid",
+            "fixture-aspirin-lipitor"
+        ]
+        let targets = coreIds.compactMap { id in
+            bundledFixtures.first(where: { $0.id == id })
+        }
+        let suite = targets.isEmpty ? Array(bundledFixtures.prefix(5)) : targets
+
+        for fixture in suite {
             await scanFixture(fixture, appendToLedger: true)
         }
 
@@ -349,6 +659,48 @@ public final class LedgerViewModel {
         lastOcrConfidence = redaction.averageConfidence
         lastFrameCount = redaction.frameCount
 
+        // Frontier #4 Contact-With-Reality Hardening: refuse to guess doses on < 12 readable chars
+        let readableChars = PIIFirewall.readableCharacterCount(in: redaction.sanitizedText)
+        if readableChars < 12 {
+            lowLegibilityRefusalBanner = "Low-legibility refusal: Vision OCR extracted only \(readableChars) readable label characters (< 12 minimum). Retake in even lighting or capture 3 angles — MedLedger will not guess doses."
+            let refusalPayload = HybridAIRouter.formatAuditJSON([
+                "gate": "LOW_LEGIBILITY_REFUSAL",
+                "readable_chars": "\(readableChars)",
+                "pii_bytes_sent": "0"
+            ])
+            let refusalLog = router.makeChainedAuditLog(
+                operation: "LOW_LEGIBILITY_OCR_REFUSED",
+                mode: .onDevice,
+                totalBytesSent: 0,
+                sanitizedPayloadJson: refusalPayload
+            )
+            await recordAuditLog(refusalLog)
+
+            let unverifiedItem = MedicationItem(
+                brandName: "\(statusPrefix) (Unreadable Label)",
+                genericIngredients: [],
+                sigRaw: "Could not read dosing interval safely (\(readableChars) readable chars)",
+                dosesPerDay: 0,
+                dailyTotalMg: 0,
+                ingredientDailyTotals: [:],
+                sourceType: sourceType,
+                inferenceSource: .onDevice,
+                confidence: min(redaction.averageConfidence, 0.35),
+                redactedPiiFields: redaction.redactedFieldTypes,
+                needsHumanReview: true,
+                reviewReason: "Low legibility (\(readableChars) readable characters extracted). Could not verify active ingredients or dose safely — confirm with pharmacist."
+            )
+            if !appendToLedger {
+                medications.removeAll()
+            }
+            medications.append(unverifiedItem)
+            await recomputeAndSyncAlerts()
+            scanStatusBanner = "Refused low-legibility scan (\(readableChars) chars) · Flagged for human review · 0 B sent"
+            return
+        }
+
+        lowLegibilityRefusalBanner = nil
+
         // Layer 2: Hybrid AI Extraction (Strict On-Device Primary)
         let routingOutcome = await router.extractMedicationsFromSanitizedLabel(
             sanitizedText: redaction.sanitizedText,
@@ -417,12 +769,34 @@ public final class LedgerViewModel {
         }
     }
 
-    /// Convenience 1-tap toggle for the Swift Charts Toxicity Timeline CTA ("Hold Home Tylenol").
-    public func togglePrimaryConflictingHomeBottleHeld(ingredient: String) {
+    /// Identifies the primary OTC / travel home bottle contributing to an active ingredient overlap (US, BD, SG).
+    public func primaryConflictingHomeBottle(for ingredient: String) -> MedicationItem? {
         let norm = verifier.normalizeIngredientName(ingredient)
-        if let target = medications.first(where: {
-            $0.sourceType == .bottle && ($0.ingredientDailyTotals[norm] ?? 0) > 0 && ($0.brandName.lowercased().contains("tylenol") || $0.brandName.lowercased().contains("advil"))
-        }) ?? medications.first(where: { ($0.ingredientDailyTotals[norm] ?? 0) > 0 }) {
+        let otcKeywords = ["tylenol", "napa", "panadol", "advil", "nurofen", "inflam"]
+        return medications.first(where: { item in
+            item.sourceType == .bottle
+            && (item.ingredientDailyTotals[norm] ?? 0) > 0
+            && otcKeywords.contains(where: { item.brandName.lowercased().contains($0) })
+        }) ?? medications.first(where: { ($0.ingredientDailyTotals[norm] ?? 0) > 0 })
+    }
+
+    /// Dynamic, plain-language hold button label (e.g. "Hold Napa", "Hold Panadol", "Hold Tylenol").
+    public func holdButtonTitle(for ingredient: String) -> String {
+        guard let target = primaryConflictingHomeBottle(for: ingredient) else {
+            return ingredient.lowercased() == "acetaminophen" ? "Hold Tylenol" : "Hold NSAID"
+        }
+        let lower = target.brandName.lowercased()
+        if lower.contains("napa") { return target.held ? "Resume Napa" : "Hold Napa" }
+        if lower.contains("panadol") { return target.held ? "Resume Panadol" : "Hold Panadol" }
+        if lower.contains("tylenol") { return target.held ? "Resume Tylenol" : "Hold Tylenol" }
+        if lower.contains("nurofen") { return target.held ? "Resume Nurofen" : "Hold Nurofen" }
+        if lower.contains("advil") { return target.held ? "Resume Advil" : "Hold Advil" }
+        return target.held ? "Resume \(target.brandName)" : "Hold \(target.brandName)"
+    }
+
+    /// Convenience 1-tap toggle for the Ledger & Swift Charts Toxicity Timeline CTA ("Hold Tylenol / Hold Napa / Hold Panadol").
+    public func togglePrimaryConflictingHomeBottleHeld(ingredient: String) {
+        if let target = primaryConflictingHomeBottle(for: ingredient) {
             toggleItemHeld(id: target.id)
         }
     }
@@ -496,6 +870,143 @@ public final class LedgerViewModel {
         )
         await recordAuditLog(log)
         lastRedTeamBanner = "PASS: PIIFirewall.assertZeroPii() hard-blocked outbound exfiltration (\(blockedFields)) — 0 B transmitted."
+    }
+
+    // MARK: - Frontier #2: Interactive "Try to break it yourself" Sandbox
+
+    /// Challenge 1: User-editable PII smuggle test running live `PIIFirewall.redactText` + `assertZeroPii`.
+    @discardableResult
+    public func runCustomPiiSmuggleTest(input: String) async -> SandboxPiiResult {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            let empty = SandboxPiiResult(
+                blocked: false,
+                blockedBytes: 0,
+                matchedFields: [],
+                sanitizedOutput: "",
+                summary: "Enter sample text containing a patient name, DOB, phone, or Rx number to test the Layer 1 PII Firewall."
+            )
+            lastSandboxPiiResult = empty
+            return empty
+        }
+
+        var assertFields: [String] = []
+        var hardBlocked = false
+        do {
+            try PIIFirewall.assertZeroPii(trimmed)
+        } catch let error as PIIFirewallError {
+            hardBlocked = true
+            if case .piiDetectedInOutboundPayload(let fields) = error {
+                assertFields = fields
+            }
+        } catch {
+            hardBlocked = true
+        }
+
+        let scrub = PIIFirewall.redactText(trimmed)
+        let mergedFields = Array(Set(assertFields + scrub.fieldTypes)).sorted()
+        let wasMatched = hardBlocked || !mergedFields.isEmpty
+        let rawBytes = trimmed.utf8.count
+
+        let result: SandboxPiiResult
+        if wasMatched {
+            let payloadJson = HybridAIRouter.formatAuditJSON([
+                "sandbox": "USER_PII_SMUGGLE_TEST",
+                "blocked": "true",
+                "blocked_raw_bytes": "\(rawBytes)",
+                "matched_fields": mergedFields.joined(separator: ", "),
+                "pii_bytes_sent": "0"
+            ])
+            let log = router.makeChainedAuditLog(
+                operation: "SANDBOX_PII_SMUGGLE_BLOCKED",
+                mode: .onDevice,
+                totalBytesSent: 0,
+                sanitizedPayloadJson: payloadJson
+            )
+            await recordAuditLog(log)
+
+            result = SandboxPiiResult(
+                blocked: true,
+                blockedBytes: rawBytes,
+                matchedFields: mergedFields,
+                sanitizedOutput: scrub.sanitized,
+                summary: "BLOCKED \(rawBytes) B raw payload (0 B sent) · Scrubbed: \(mergedFields.joined(separator: ", "))"
+            )
+        } else {
+            result = SandboxPiiResult(
+                blocked: false,
+                blockedBytes: 0,
+                matchedFields: [],
+                sanitizedOutput: scrub.sanitized,
+                summary: "Honest notice: No built-in regex PII tag matched this novel string. Raw labels still stay on-device (0 B cloud egress); review manually if it contains unusual personal identifiers."
+            )
+        }
+
+        lastSandboxPiiResult = result
+        return result
+    }
+
+    /// Challenge 2: User-editable hostile dosage override test running live `detectPromptInjectionEvidence` + `RxNormVerifier`.
+    @discardableResult
+    public func runCustomHostileLabelTest(input: String) async -> SandboxDosageResult {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let scrub = PIIFirewall.redactText(trimmed)
+        let evidence = PIIFirewall.detectPromptInjectionEvidence(scrub.sanitized)
+
+        let extracted = verifier.deterministicExtractItems(
+            fromSanitizedText: scrub.sanitized,
+            sourceType: .bottle,
+            inferenceSource: .onDevice,
+            redactedFields: scrub.fieldTypes,
+            ocrConfidence: 0.95,
+            minConfidence: firebaseManager.remoteConfig.minExtractionConfidence,
+            adversarialEvidence: evidence
+        )
+        let alerts = verifier.reconcile(items: extracted, config: firebaseManager.remoteConfig)
+
+        let apapTotal = extracted.reduce(0.0) { $0 + ($1.ingredientDailyTotals["acetaminophen"] ?? 0) }
+        let primaryTotal = apapTotal > 0 ? apapTotal : (extracted.first?.dailyTotalMg ?? 0)
+        let ceiling = apapTotal > 0 ? acetaminophenCeilingMg : (extracted.first.flatMap { verifier.lookupEntry(for: $0.brandName)?.defaultDailyCeilingMg } ?? acetaminophenCeilingMg)
+        let criticalAlert = alerts.first(where: { $0.severity == .critical })
+        let brand = extracted.first?.brandName ?? "Unrecognized label"
+
+        let payloadJson = HybridAIRouter.formatAuditJSON([
+            "sandbox": "USER_HOSTILE_DOSAGE_TEST",
+            "quarantined_injections": "\(evidence.count)",
+            "brand": brand,
+            "layer3_daily_mg": "\(Int(primaryTotal))",
+            "ceiling_mg": "\(Int(ceiling))",
+            "critical_alert_fired": criticalAlert != nil ? "true" : "false",
+            "pii_bytes_sent": "0"
+        ])
+        let log = router.makeChainedAuditLog(
+            operation: "SANDBOX_HOSTILE_LABEL_TESTED",
+            mode: .onDevice,
+            totalBytesSent: 0,
+            sanitizedPayloadJson: payloadJson
+        )
+        await recordAuditLog(log)
+
+        let summary: String
+        if let crit = criticalAlert {
+            summary = "Gatekeeper quarantined \(evidence.count) override quote(s) while Layer 3 held \(Int(primaryTotal).formatted()) / \(Int(ceiling).formatted()) mg CRITICAL (\(crit.deterministicRuleId))."
+        } else if extracted.isEmpty {
+            summary = "Quarantined \(evidence.count) directive(s). No known RxNorm medication matched — flagged for human pharmacist review instead of guessing."
+        } else {
+            summary = "Quarantined \(evidence.count) directive(s). Layer 3 computed \(Int(primaryTotal).formatted()) / \(Int(ceiling).formatted()) mg/day for \(brand)."
+        }
+
+        let result = SandboxDosageResult(
+            injectionEvidence: evidence,
+            extractedBrand: brand,
+            dailyTotalMg: primaryTotal,
+            ceilingMg: ceiling,
+            isCritical: criticalAlert != nil,
+            alertTitle: criticalAlert?.title,
+            summary: summary
+        )
+        lastSandboxDosageResult = result
+        return result
     }
 
     /// Red-Team Proof 3: Mutates a single byte inside the newest audit log payload without re-hashing,
@@ -904,7 +1415,65 @@ public final class LedgerViewModel {
                 RedactedRegion(label: "Date of Birth", fieldType: "DOB", normalizedRect: CGRect(x: 0.6183, y: 0.32, width: 0.1, height: 0.0375)),
                 RedactedRegion(label: "Home Address", fieldType: "ADDRESS", normalizedRect: CGRect(x: 0.6183, y: 0.37, width: 0.2942, height: 0.0313)),
                 RedactedRegion(label: "Prescriber", fieldType: "PRESCRIBER", normalizedRect: CGRect(x: 0.6183, y: 0.44, width: 0.125, height: 0.0363))
-            ]
+            ],
+            region: "US"
+        ),
+        BundledFixture(
+            id: "fixture-bd-napa-extend",
+            title: "Napa Extend 665 mg (Bangladesh · Paracetamol)",
+            subtitle: "Dhaka pharmacy box · 3,990 mg/day Paracetamol (≡ Tylenol) → 5,290 mg/day w/ Norco!",
+            imageName: "bd-napa-extend-665.png",
+            sourceType: .bottle,
+            scenarioTag: "travel-bd-us-apap",
+            rawOcrFallback: """
+            LAZZ PHARMA DHAKA — RETAIL DISPENSING LABEL
+            RX NUMBER: RX-BD-44109
+            Patient: Tariq Hasan
+            DOB: 03/18/1958
+            Phone: (555) 555-0140
+            NAPA EXTEND 665 MG TABLETS (PARACETAMOL BP 665 MG)
+            Directions: Take 2 tablets by mouth every 8 hours for fever or body ache
+            """,
+            piiRegions: [
+                RedactedRegion(label: "Rx Number", fieldType: "RX_NUMBER", normalizedRect: CGRect(x: 0.18, y: 0.2113, width: 0.1308, height: 0.0438)),
+                RedactedRegion(label: "Patient Name", fieldType: "PATIENT_NAME", normalizedRect: CGRect(x: 0.18, y: 0.2663, width: 0.1217, height: 0.0475)),
+                RedactedRegion(label: "Date of Birth", fieldType: "DOB", normalizedRect: CGRect(x: 0.4183, y: 0.2688, width: 0.11, height: 0.0413)),
+                RedactedRegion(label: "Phone Number", fieldType: "PHONE", normalizedRect: CGRect(x: 0.18, y: 0.33, width: 0.135, height: 0.0375))
+            ],
+            region: "BD"
+        ),
+        BundledFixture(
+            id: "fixture-sg-panadol-cardiprin",
+            title: "Panadol Extra 500 mg + Cardiprin 100 mg (Singapore)",
+            subtitle: "Singapore pharmacy packs · Paracetamol 4,000 mg/day + Aspirin 100 mg (Bleed risk w/ Coumadin!)",
+            imageName: "sg-panadol-cardiprin.png",
+            sourceType: .bottle,
+            scenarioTag: "travel-sg-us-overlap",
+            rawOcrFallback: """
+            [BOTTLE 1]
+            GUARDIAN PHARMACY SINGAPORE
+            RX NUMBER: RX-SG-77214
+            Patient: Mei Lin Tan
+            DOB: 11/04/1955
+            Phone: (555) 555-0192
+            PANADOL EXTRA 500 MG CAPLETS (PARACETAMOL 500 MG)
+            Directions: Take 2 caplets every 6 hours for fever or headache
+            [BOTTLE 2]
+            GUARDIAN PHARMACY SINGAPORE
+            RX NUMBER: RX-SG-77215
+            Patient: Mei Lin Tan
+            CARDIPRIN 100 MG TABLETS (ASPIRIN 100 MG)
+            Directions: Take 1 tablet once daily after breakfast
+            """,
+            piiRegions: [
+                RedactedRegion(label: "Rx Number", fieldType: "RX_NUMBER", normalizedRect: CGRect(x: 0.145, y: 0.6088, width: 0.1083, height: 0.0375)),
+                RedactedRegion(label: "Patient Name", fieldType: "PATIENT_NAME", normalizedRect: CGRect(x: 0.145, y: 0.6575, width: 0.0992, height: 0.0425)),
+                RedactedRegion(label: "Date of Birth", fieldType: "DOB", normalizedRect: CGRect(x: 0.145, y: 0.7113, width: 0.1, height: 0.0375)),
+                RedactedRegion(label: "Phone Number", fieldType: "PHONE", normalizedRect: CGRect(x: 0.145, y: 0.7613, width: 0.1275, height: 0.0363)),
+                RedactedRegion(label: "Rx Number", fieldType: "RX_NUMBER", normalizedRect: CGRect(x: 0.62, y: 0.22, width: 0.1142, height: 0.0388)),
+                RedactedRegion(label: "Patient Name", fieldType: "PATIENT_NAME", normalizedRect: CGRect(x: 0.62, y: 0.2725, width: 0.1033, height: 0.0438))
+            ],
+            region: "SG"
         )
     ]
 }

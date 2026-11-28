@@ -1,26 +1,89 @@
 import Foundation
 
-/// Canonical RxNorm synonym entry for Layer 3 Deterministic Verification.
+/// Canonical RxNorm synonym entry for Layer 3 Deterministic Verification (US · BD · SG).
 public struct RxNormEntry: Codable, Hashable, Sendable {
     public let rxcui: String
+    public let brandName: String
     public let brandAliases: [String]
     public let canonicalIngredients: [MedicationIngredient]
     public let therapeuticClass: String
     public let defaultDailyCeilingMg: Double?
+    public let region: String?
+    public let whoInnName: String?
+    public let equivalents: InternationalEquivalents?
 
     public init(
         rxcui: String,
+        brandName: String? = nil,
         brandAliases: [String],
         canonicalIngredients: [MedicationIngredient],
         therapeuticClass: String,
-        defaultDailyCeilingMg: Double? = nil
+        defaultDailyCeilingMg: Double? = nil,
+        region: String? = nil,
+        whoInnName: String? = nil,
+        equivalents: InternationalEquivalents? = nil
     ) {
         self.rxcui = rxcui
+        self.brandName = brandName ?? brandAliases.first?.capitalized ?? rxcui
         self.brandAliases = brandAliases
         self.canonicalIngredients = canonicalIngredients
         self.therapeuticClass = therapeuticClass
         self.defaultDailyCeilingMg = defaultDailyCeilingMg
+        self.region = region
+        self.whoInnName = whoInnName
+        self.equivalents = equivalents
     }
+}
+
+/// Offline sub-millisecond cross-border brand lookup result (`US · BD · SG`).
+public struct InternationalBrandLookupResult: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let matchedBrand: String
+    public let rxcui: String
+    public let region: String
+    public let whoInnName: String
+    public let canonicalIngredients: [MedicationIngredient]
+    public let therapeuticClass: String
+    public let equivalents: InternationalEquivalents
+    public let lookupTimeMicros: Int
+
+    public init(
+        id: String,
+        matchedBrand: String,
+        rxcui: String,
+        region: String,
+        whoInnName: String,
+        canonicalIngredients: [MedicationIngredient],
+        therapeuticClass: String,
+        equivalents: InternationalEquivalents,
+        lookupTimeMicros: Int
+    ) {
+        self.id = id
+        self.matchedBrand = matchedBrand
+        self.rxcui = rxcui
+        self.region = region
+        self.whoInnName = whoInnName
+        self.canonicalIngredients = canonicalIngredients
+        self.therapeuticClass = therapeuticClass
+        self.equivalents = equivalents
+        self.lookupTimeMicros = lookupTimeMicros
+    }
+}
+
+/// Raw brand product row decoded directly from `ClinicalData/rxnorm-synonym-table.json`.
+public struct RxNormBrandProduct: Codable, Hashable, Sendable {
+    public struct Component: Codable, Hashable, Sendable {
+        public let genericName: String
+        public let strengthMg: Double
+    }
+
+    public let brandName: String
+    public let aliases: [String]?
+    public let rxcui: String?
+    public let region: String?
+    public let whoInnName: String?
+    public let equivalents: InternationalEquivalents?
+    public let defaultComponents: [Component]?
 }
 
 /// Raw draft extracted by Layer 2 (On-Device Apple Foundation Model or Hybrid Cloud Gemini)
@@ -64,7 +127,22 @@ public final class RxNormVerifier: Sendable {
 
     // MARK: - Resource Loader (Bundle.main first + Embedded Clinical Fallback)
 
+    private struct RawIngredientRecord: Codable {
+        let rxcui: String?
+        let genericName: String
+        let dailyCeilingMg: Double?
+        let synonyms: [String]?
+    }
+
+    private struct RawClassDuplicateRecord: Codable {
+        let className: String
+        let ingredients: [String]
+    }
+
     private struct RawBundleTableWrapper: Codable {
+        let ingredients: [RawIngredientRecord]?
+        let brandProducts: [RxNormBrandProduct]?
+        let therapeuticClassDuplicates: [RawClassDuplicateRecord]?
         let medications: [RawBundleEntry]?
         let entries: [RawBundleEntry]?
     }
@@ -82,6 +160,46 @@ public final class RxNormVerifier: Sendable {
         let therapeutic_class: String?
         let maxDailyMg: Double?
         let defaultDailyCeilingMg: Double?
+        let region: String?
+        let whoInnName: String?
+        let equivalents: InternationalEquivalents?
+    }
+
+    private static func canonicalClassName(forIngredient ingredient: String, classMap: [String: String]) -> String {
+        let lower = ingredient.lowercased()
+        if let mapped = classMap[lower] { return mapped }
+        switch lower {
+        case "acetaminophen", "paracetamol": return "Analgesic"
+        case "ibuprofen", "naproxen", "meloxicam", "celecoxib", "diclofenac": return "NSAID"
+        case "hydrocodone", "oxycodone", "tramadol", "codeine", "morphine": return "Opioid"
+        case "atorvastatin", "simvastatin", "rosuvastatin", "pravastatin": return "Statin"
+        case "warfarin", "apixaban", "rivaroxaban": return "Anticoagulant"
+        case "aspirin", "clopidogrel": return "Antiplatelet"
+        case "alprazolam", "lorazepam", "clonazepam", "diazepam": return "Benzodiazepine"
+        case "omeprazole", "pantoprazole", "esomeprazole": return "PPI"
+        case "lisinopril", "enalapril": return "ACE Inhibitor"
+        case "metoprolol", "carvedilol", "atenolol": return "Beta Blocker"
+        case "amlodipine": return "Calcium Channel Blocker"
+        case "metformin": return "Biguanide"
+        case "furosemide": return "Loop Diuretic"
+        case "levothyroxine": return "Thyroid"
+        case "sertraline": return "SSRI"
+        case "diphenhydramine": return "Antihistamine"
+        default: return "General"
+        }
+    }
+
+    private static func normalizeDuplicateClassLabel(_ rawClass: String) -> String {
+        let lower = rawClass.lowercased()
+        if lower.contains("nsaid") { return "NSAID" }
+        if lower.contains("statin") { return "Statin" }
+        if lower.contains("opioid") { return "Opioid" }
+        if lower.contains("benzodiazepine") { return "Benzodiazepine" }
+        if lower.contains("proton pump") || lower.contains("ppi") { return "PPI" }
+        if lower.contains("anticoagulant") { return "Anticoagulant" }
+        if lower.contains("ace inhibitor") { return "ACE Inhibitor" }
+        if lower.contains("beta") { return "Beta Blocker" }
+        return rawClass
     }
 
     private static func loadBundledOrFallbackTable() -> [RxNormEntry] {
@@ -96,6 +214,56 @@ public final class RxNormVerifier: Sendable {
                     return mergeWithEmbedded(direct)
                 }
                 if let wrapped = try? JSONDecoder().decode(RawBundleTableWrapper.self, from: data) {
+                    // Primary schema: ClinicalData/rxnorm-synonym-table.json (`brandProducts` + `ingredients`)
+                    if let products = wrapped.brandProducts, !products.isEmpty {
+                        var ceilingByIngredient: [String: Double] = [:]
+                        for ing in wrapped.ingredients ?? [] {
+                            if let ceiling = ing.dailyCeilingMg {
+                                ceilingByIngredient[ing.genericName.lowercased()] = ceiling
+                            }
+                        }
+
+                        var classByIngredient: [String: String] = [:]
+                        for dup in wrapped.therapeuticClassDuplicates ?? [] {
+                            let canonical = normalizeDuplicateClassLabel(dup.className)
+                            for ing in dup.ingredients {
+                                classByIngredient[ing.lowercased()] = canonical
+                            }
+                        }
+
+                        let mappedProducts: [RxNormEntry] = products.compactMap { product in
+                            let components = (product.defaultComponents ?? []).map {
+                                MedicationIngredient(name: $0.genericName.lowercased(), strengthMg: $0.strengthMg)
+                            }
+                            guard !components.isEmpty else { return nil }
+
+                            var aliases: [String] = [product.brandName]
+                            for alias in product.aliases ?? [] where !aliases.contains(where: { $0.caseInsensitiveCompare(alias) == .orderedSame }) {
+                                aliases.append(alias)
+                            }
+
+                            let primaryIng = components.first?.name.lowercased() ?? ""
+                            let resolvedClass = canonicalClassName(forIngredient: primaryIng, classMap: classByIngredient)
+                            let resolvedCeiling = components.compactMap { ceilingByIngredient[$0.name.lowercased()] }.max()
+
+                            return RxNormEntry(
+                                rxcui: product.rxcui ?? "RX-BUNDLE",
+                                brandName: product.brandName,
+                                brandAliases: aliases,
+                                canonicalIngredients: components,
+                                therapeuticClass: resolvedClass,
+                                defaultDailyCeilingMg: resolvedCeiling,
+                                region: product.region,
+                                whoInnName: product.whoInnName,
+                                equivalents: product.equivalents
+                            )
+                        }
+                        if !mappedProducts.isEmpty {
+                            return mergeWithEmbedded(mappedProducts)
+                        }
+                    }
+
+                    // Legacy fallback schema (`medications` / `entries`)
                     let rawList = wrapped.medications ?? wrapped.entries ?? []
                     let mapped: [RxNormEntry] = rawList.compactMap { raw in
                         let ings = raw.canonicalIngredients ?? raw.genericIngredients ?? raw.ingredients ?? []
@@ -107,10 +275,14 @@ public final class RxNormVerifier: Sendable {
                         guard !aliases.isEmpty else { return nil }
                         return RxNormEntry(
                             rxcui: raw.rxcui ?? "RX-BUNDLE",
+                            brandName: raw.brandName ?? raw.brand_name ?? aliases.first,
                             brandAliases: aliases,
                             canonicalIngredients: ings,
                             therapeuticClass: raw.therapeuticClass ?? raw.therapeutic_class ?? "General",
-                            defaultDailyCeilingMg: raw.defaultDailyCeilingMg ?? raw.maxDailyMg
+                            defaultDailyCeilingMg: raw.defaultDailyCeilingMg ?? raw.maxDailyMg,
+                            region: raw.region,
+                            whoInnName: raw.whoInnName,
+                            equivalents: raw.equivalents
                         )
                     }
                     if !mapped.isEmpty {
@@ -125,25 +297,28 @@ public final class RxNormVerifier: Sendable {
 
     private static func mergeWithEmbedded(_ loaded: [RxNormEntry]) -> [RxNormEntry] {
         var result = loaded
-        let existingKeys = Set(loaded.flatMap { $0.brandAliases.map { $0.lowercased() } })
+        let existingKeys = Set(loaded.flatMap { [$0.brandName.lowercased()] + $0.brandAliases.map { $0.lowercased() } })
         for item in embeddedFallbackTable {
-            let primaryAlias = item.brandAliases.first?.lowercased() ?? ""
-            if !existingKeys.contains(primaryAlias) {
+            let primaryKey = item.brandName.lowercased()
+            let firstAlias = item.brandAliases.first?.lowercased() ?? ""
+            if !existingKeys.contains(primaryKey) && !existingKeys.contains(firstAlias) {
                 result.append(item)
             }
         }
         return result
     }
 
-    // MARK: - Canonical Synonym & Ingredient Resolution
+    // MARK: - Canonical Synonym, Ingredient & Offline International Brand Resolution
 
     public func lookupEntry(for text: String) -> RxNormEntry? {
         let normalized = text.lowercased()
-        // Prefer longest matching alias first (e.g. "norco 5/325" before "norco").
+        // Prefer longest matching alias first (e.g. "napa extend 665 mg" before "napa" or "paracetamol").
         var bestMatch: (entry: RxNormEntry, length: Int)?
         for entry in entries {
-            for alias in entry.brandAliases {
+            let candidates = [entry.brandName] + entry.brandAliases
+            for alias in candidates {
                 let key = alias.lowercased()
+                guard key.count >= 3 else { continue }
                 if normalized.contains(key) {
                     if bestMatch == nil || key.count > bestMatch!.length {
                         bestMatch = (entry, key.count)
@@ -152,6 +327,73 @@ public final class RxNormVerifier: Sendable {
             }
         }
         return bestMatch?.entry
+    }
+
+    /// Sub-millisecond 100% offline cross-border brand lookup (`US · BD · SG`) from local RxNorm table.
+    public func lookupOfflineInternationalBrand(_ query: String) -> InternationalBrandLookupResult? {
+        searchOfflineInternationalBrands(query).first
+    }
+
+    /// Sub-millisecond 100% offline search across brand names, aliases, WHO INN names, and US/BD/SG equivalents.
+    public func searchOfflineInternationalBrands(
+        _ query: String,
+        regionFilter: String? = nil
+    ) -> [InternationalBrandLookupResult] {
+        let start = DispatchTime.now().uptimeNanoseconds
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        let internationalEntries = entries.filter { $0.equivalents != nil }
+        let regionFiltered: [RxNormEntry]
+        if let filter = regionFilter?.uppercased(), !filter.isEmpty {
+            regionFiltered = internationalEntries.filter { ($0.region ?? "US").uppercased() == filter }
+        } else {
+            regionFiltered = internationalEntries
+        }
+
+        let scored: [(entry: RxNormEntry, score: Int)]
+        if trimmed.isEmpty {
+            scored = regionFiltered.map { ($0, 1) }
+        } else {
+            scored = regionFiltered.compactMap { entry -> (RxNormEntry, Int)? in
+                let brand = entry.brandName.lowercased()
+                let aliases = entry.brandAliases.map { $0.lowercased() }
+                let inn = (entry.whoInnName ?? entry.canonicalIngredients.first?.name ?? "").lowercased()
+                let ingNames = entry.canonicalIngredients.map { $0.name.lowercased() }
+                let eqFields = [entry.equivalents?.US, entry.equivalents?.BD, entry.equivalents?.SG]
+                    .compactMap { $0?.lowercased() }
+
+                if brand == trimmed || aliases.contains(trimmed) { return (entry, 100) }
+                if brand.hasPrefix(trimmed) || aliases.contains(where: { $0.hasPrefix(trimmed) }) { return (entry, 80) }
+                if brand.contains(trimmed) || aliases.contains(where: { $0.contains(trimmed) }) { return (entry, 65) }
+                if inn.contains(trimmed) || ingNames.contains(where: { $0.contains(trimmed) }) { return (entry, 50) }
+                if eqFields.contains(where: { $0.contains(trimmed) }) { return (entry, 40) }
+                return nil
+            }
+            .sorted { lhs, rhs in
+                if lhs.score != rhs.score { return lhs.score > rhs.score }
+                return lhs.entry.brandName < rhs.entry.brandName
+            }
+        }
+
+        let elapsedMicros = max(1, Int((DispatchTime.now().uptimeNanoseconds - start) / 1_000))
+        var seenBrands = Set<String>()
+        return scored.compactMap { pair in
+            let entry = pair.entry
+            guard let eq = entry.equivalents else { return nil }
+            let dedupKey = "\(entry.brandName.lowercased())|\(entry.region ?? "US")"
+            guard seenBrands.insert(dedupKey).inserted else { return nil }
+            return InternationalBrandLookupResult(
+                id: "\(entry.rxcui)-\(entry.region ?? "US")-\(entry.brandName)",
+                matchedBrand: entry.brandName,
+                rxcui: entry.rxcui,
+                region: (entry.region ?? "US").uppercased(),
+                whoInnName: entry.whoInnName ?? entry.canonicalIngredients.first?.name ?? entry.brandName.lowercased(),
+                canonicalIngredients: entry.canonicalIngredients,
+                therapeuticClass: entry.therapeuticClass,
+                equivalents: eq,
+                lookupTimeMicros: elapsedMicros
+            )
+        }
     }
 
     public func therapeuticClass(forIngredient ingredientName: String) -> String {
@@ -280,7 +522,10 @@ public final class RxNormVerifier: Sendable {
             needsHumanReview: needsReview,
             reviewReason: reviewReason,
             held: false,
-            adversarialEvidence: adversarialEvidence
+            adversarialEvidence: adversarialEvidence,
+            originRegion: matchedEntry?.region,
+            whoInnName: matchedEntry?.whoInnName,
+            internationalEquivalents: matchedEntry?.equivalents
         )
     }
 
@@ -454,10 +699,15 @@ public final class RxNormVerifier: Sendable {
         minConfidence: Double,
         adversarialEvidence: [String]
     ) -> MedicationItem? {
-        let lines = rawBlock
+        let rawLines = rawBlock
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && !$0.hasPrefix("[REDACTED") && !isWarningOrFooterLine($0) }
+
+        // Gatekeeper: ignore lines carrying adversarial prompt-injection overrides when selecting
+        // the clinical header/strength so untrusted directives can never spoof mg or brand values.
+        let cleanLines = rawLines.filter { PIIFirewall.detectPromptInjectionEvidence($0).isEmpty }
+        let lines = cleanLines.isEmpty ? rawLines : cleanLines
 
         guard let headerLine = lines.first(where: {
             !isMetaOrGenericLine($0) && lookupEntry(for: $0) != nil
@@ -884,11 +1134,19 @@ public final class RxNormVerifier: Sendable {
             ]
         }
 
-        // Single-ingredient strength override (e.g., "Ibuprofen 600 mg", "Aspirin 81 mg", "Atorvastatin 20 mg")
+        // Single-ingredient strength override (e.g., "Ibuprofen 600 mg", "Aspirin 81 mg", "Napa 500 mg")
+        // Scans all valid unit-dose mg matches so an out-of-range adversarial figure (e.g. "8000 mg") never shadows real strength.
         if baseIngredients.count == 1,
-           let mg = firstCaptureDouble(in: contextText.lowercased(), pattern: #"(\d+(?:\.\d+)?)\s*mg\b"#),
-           mg > 0 && mg <= 2000 {
-            return [MedicationIngredient(name: baseIngredients[0].name, strengthMg: mg)]
+           let regex = try? NSRegularExpression(pattern: #"(?<![\d,])(\d+(?:\.\d+)?)\s*mg\b"#) {
+            let lower = contextText.lowercased()
+            let nsRange = NSRange(lower.startIndex..., in: lower)
+            for match in regex.matches(in: lower, range: nsRange) where match.numberOfRanges > 1 {
+                if let range = Range(match.range(at: 1), in: lower),
+                   let mg = Double(lower[range]),
+                   mg > 0 && mg <= 2000 {
+                    return [MedicationIngredient(name: baseIngredients[0].name, strengthMg: mg)]
+                }
+            }
         }
 
         return baseIngredients
@@ -1188,10 +1446,133 @@ public final class RxNormVerifier: Sendable {
         ),
         RxNormEntry(
             rxcui: "835603",
+            brandName: "Ultram 50 mg",
             brandAliases: ["ultram", "tramadol"],
             canonicalIngredients: [MedicationIngredient(name: "tramadol", strengthMg: 50)],
             therapeuticClass: "Opioid",
             defaultDailyCeilingMg: 400
+        ),
+        // MARK: International Fallback Brands (Bangladesh BD & Singapore SG Parity)
+        RxNormEntry(
+            rxcui: "161",
+            brandName: "Napa 500 mg",
+            brandAliases: ["napa", "napa 500", "napa 500mg", "beximco napa", "ace 500", "ace 500 mg"],
+            canonicalIngredients: [MedicationIngredient(name: "acetaminophen", strengthMg: 500)],
+            therapeuticClass: "Analgesic",
+            defaultDailyCeilingMg: 4000,
+            region: "BD",
+            whoInnName: "paracetamol",
+            equivalents: InternationalEquivalents(US: "Tylenol 500 mg", BD: "Napa 500 mg", SG: "Panadol 500 mg")
+        ),
+        RxNormEntry(
+            rxcui: "161",
+            brandName: "Napa Extend 665 mg",
+            brandAliases: ["napa extend", "napa extend 665", "napa extend 665 mg", "paracetamol extended release 665"],
+            canonicalIngredients: [MedicationIngredient(name: "acetaminophen", strengthMg: 665)],
+            therapeuticClass: "Analgesic",
+            defaultDailyCeilingMg: 4000,
+            region: "BD",
+            whoInnName: "paracetamol",
+            equivalents: InternationalEquivalents(US: "Tylenol 8 HR Arthritis 650 mg", BD: "Napa Extend 665 mg", SG: "Panadol Extend 665 mg")
+        ),
+        RxNormEntry(
+            rxcui: "7646",
+            brandName: "Seclo 20 mg",
+            brandAliases: ["seclo", "seclo 20", "seclo 20mg", "sergel 20", "omez 20"],
+            canonicalIngredients: [MedicationIngredient(name: "omeprazole", strengthMg: 20)],
+            therapeuticClass: "PPI",
+            defaultDailyCeilingMg: 40,
+            region: "BD",
+            whoInnName: "omeprazole",
+            equivalents: InternationalEquivalents(US: "Prilosec 20 mg", BD: "Seclo 20 mg", SG: "Losec 20 mg")
+        ),
+        RxNormEntry(
+            rxcui: "83367",
+            brandName: "Atova 40 mg",
+            brandAliases: ["atova", "atova 40", "atova 40mg", "lipicon 40", "lipicon"],
+            canonicalIngredients: [MedicationIngredient(name: "atorvastatin", strengthMg: 40)],
+            therapeuticClass: "Statin",
+            defaultDailyCeilingMg: 80,
+            region: "BD",
+            whoInnName: "atorvastatin",
+            equivalents: InternationalEquivalents(US: "Lipitor 40 mg", BD: "Atova 40 mg", SG: "Lipitor / Atorvastatin 40 mg")
+        ),
+        RxNormEntry(
+            rxcui: "1191",
+            brandName: "Ecosprin 75 mg",
+            brandAliases: ["ecosprin", "ecosprin 75", "ecosprin 75mg", "ecosprin 150"],
+            canonicalIngredients: [MedicationIngredient(name: "aspirin", strengthMg: 75)],
+            therapeuticClass: "Antiplatelet",
+            defaultDailyCeilingMg: 4000,
+            region: "BD",
+            whoInnName: "acetylsalicylic acid",
+            equivalents: InternationalEquivalents(US: "Bayer Low Dose Aspirin 81 mg", BD: "Ecosprin 75 mg", SG: "Cardiprin 100 mg")
+        ),
+        RxNormEntry(
+            rxcui: "161",
+            brandName: "Panadol 500 mg",
+            brandAliases: ["panadol", "panadol 500", "panadol 500mg", "panadol actifast", "panadol optizorb"],
+            canonicalIngredients: [MedicationIngredient(name: "acetaminophen", strengthMg: 500)],
+            therapeuticClass: "Analgesic",
+            defaultDailyCeilingMg: 4000,
+            region: "SG",
+            whoInnName: "paracetamol",
+            equivalents: InternationalEquivalents(US: "Tylenol 500 mg", BD: "Napa 500 mg", SG: "Panadol 500 mg")
+        ),
+        RxNormEntry(
+            rxcui: "161",
+            brandName: "Panadol Extra 500 mg",
+            brandAliases: ["panadol extra", "panadol extra 500", "panadol extra optizorb"],
+            canonicalIngredients: [MedicationIngredient(name: "acetaminophen", strengthMg: 500)],
+            therapeuticClass: "Analgesic",
+            defaultDailyCeilingMg: 4000,
+            region: "SG",
+            whoInnName: "paracetamol",
+            equivalents: InternationalEquivalents(US: "Tylenol Extra Strength 500 mg", BD: "Napa Extra 500 mg", SG: "Panadol Extra 500 mg")
+        ),
+        RxNormEntry(
+            rxcui: "1191",
+            brandName: "Cardiprin 100 mg",
+            brandAliases: ["cardiprin", "cardiprin 100", "cardiprin 100mg"],
+            canonicalIngredients: [MedicationIngredient(name: "aspirin", strengthMg: 100)],
+            therapeuticClass: "Antiplatelet",
+            defaultDailyCeilingMg: 4000,
+            region: "SG",
+            whoInnName: "acetylsalicylic acid",
+            equivalents: InternationalEquivalents(US: "Bayer Low Dose Aspirin 81 mg", BD: "Ecosprin 75 mg", SG: "Cardiprin 100 mg")
+        ),
+        RxNormEntry(
+            rxcui: "5640",
+            brandName: "Nurofen 400 mg",
+            brandAliases: ["nurofen", "nurofen 400", "nurofen 400mg", "nurofen 200", "nurofen rapid"],
+            canonicalIngredients: [MedicationIngredient(name: "ibuprofen", strengthMg: 400)],
+            therapeuticClass: "NSAID",
+            defaultDailyCeilingMg: 3200,
+            region: "SG",
+            whoInnName: "ibuprofen",
+            equivalents: InternationalEquivalents(US: "Motrin / Advil 400 mg", BD: "Inflam 400 mg", SG: "Nurofen 400 mg")
+        ),
+        RxNormEntry(
+            rxcui: "11289",
+            brandName: "Marevan 5 mg",
+            brandAliases: ["marevan", "marevan 5", "marevan 5mg"],
+            canonicalIngredients: [MedicationIngredient(name: "warfarin", strengthMg: 5)],
+            therapeuticClass: "Anticoagulant",
+            defaultDailyCeilingMg: nil,
+            region: "SG",
+            whoInnName: "warfarin",
+            equivalents: InternationalEquivalents(US: "Coumadin 5 mg", BD: "Warf / Coumadin 5 mg", SG: "Marevan 5 mg")
+        ),
+        RxNormEntry(
+            rxcui: "7646",
+            brandName: "Losec 20 mg",
+            brandAliases: ["losec", "losec 20", "losec 20mg", "losec mups"],
+            canonicalIngredients: [MedicationIngredient(name: "omeprazole", strengthMg: 20)],
+            therapeuticClass: "PPI",
+            defaultDailyCeilingMg: 40,
+            region: "SG",
+            whoInnName: "omeprazole",
+            equivalents: InternationalEquivalents(US: "Prilosec 20 mg", BD: "Seclo 20 mg", SG: "Losec 20 mg")
         )
     ]
 }

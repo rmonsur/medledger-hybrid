@@ -2,9 +2,10 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Screen 1: Calm "Dose" Kitchen-Counter Scanner
-/// Plain language, warm morning paper, one pharmacy green, zero uppercase technical eyebrow spam,
-/// Live AR privacy camera launcher, sample bottle strip, draggable privacy curtain, and collapsed-by-default OCR inspector.
+/// Screen 1: Calm "Dose" Kitchen-Counter Scanner + SwiftPieces
+/// Warm morning paper, one pharmacy emerald, tactile `MotionCard` Live AR launcher,
+/// `GlassSegments` Bottle/Discharge selector, `ElasticButton` CTAs, `GlassSurface` framing,
+/// draggable privacy curtain, and collapsed-by-default OCR inspector.
 public struct ScannerView: View {
     @Bindable var viewModel: LedgerViewModel
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
@@ -23,15 +24,18 @@ public struct ScannerView: View {
         ScrollView {
             VStack(spacing: 20) {
                 heroCard
+                if let refusal = viewModel.lowLegibilityRefusalBanner {
+                    lowLegibilityRefusalCard(refusal)
+                }
                 liveARCameraCard
                 sampleLabelsSection
                 importOrPhotographCard
                 privacyCurtainCard
                 calmSafetyFootnote
             }
-            .padding(MedTheme.spaceMD)
+            .padding(DoseTheme.spaceMD)
         }
-        .background(MedTheme.paper.ignoresSafeArea())
+        .background(DoseTheme.paper.ignoresSafeArea())
         .navigationTitle("Scan")
         .navigationBarTitleDisplayMode(.large)
         .fullScreenCover(isPresented: $showLiveARCamera) {
@@ -75,7 +79,7 @@ public struct ScannerView: View {
         }
     }
 
-    // MARK: - Calm Pharmacy-Green Hero Card
+    // MARK: - Calm Pharmacy-Emerald Hero Card (ElasticButton CTAs)
 
     private var heroCard: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -96,19 +100,16 @@ public struct ScannerView: View {
                 } label: {
                     HStack(spacing: 8) {
                         if viewModel.isScanning {
-                            ProgressView().tint(MedTheme.pharmacyGreenDeep)
+                            ProgressView().tint(DoseTheme.pharmacyGreenDeep)
                         } else {
                             Image(systemName: "play.fill")
                                 .font(.caption.bold())
                         }
                         Text("Run Demo")
-                            .font(.subheadline.bold())
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 48)
-                    .foregroundStyle(MedTheme.pharmacyGreenDeep)
-                    .background(.white, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
                 }
+                .buttonStyle(.elastic(DosePiecesStyle.whiteHeroButton))
                 .disabled(viewModel.isScanning)
 
                 Button {
@@ -119,82 +120,138 @@ public struct ScannerView: View {
                         .padding(.horizontal, 20)
                         .frame(height: 48)
                         .foregroundStyle(.white)
-                        .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
+                        .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: DoseTheme.innerRadius, style: .continuous))
                 }
+                .buttonStyle(.elastic)
                 .disabled(viewModel.isScanning)
             }
 
             if let banner = viewModel.scanStatusBanner {
                 Text(banner)
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(.white.opacity(0.92))
                     .lineLimit(2)
             }
         }
         .padding(20)
         .background(
             LinearGradient(
-                colors: [MedTheme.pharmacyGreenSolid, MedTheme.pharmacyGreenDeep],
+                colors: [DoseTheme.pharmacyGreenSolid, DoseTheme.pharmacyGreenDeep],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ),
-            in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
+            in: RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
         )
-        .shadow(color: MedTheme.pharmacyGreenDeep.opacity(0.22), radius: 14, y: 6)
+        .shadow(color: DoseTheme.pharmacyGreenDeep.opacity(0.22), radius: 14, y: 6)
     }
 
-    // MARK: - Clean Live AR Privacy Camera Card
+    // MARK: - Frontier #4: Honest Low-Legibility Refusal Banner (< 12 Readable OCR Chars)
+
+    private func lowLegibilityRefusalCard(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "sun.max.trianglebadge.exclamationmark")
+                .font(.title3)
+                .foregroundStyle(DoseTheme.warningAmber)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Could not read label clearly")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(DoseTheme.ink)
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(DoseTheme.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 4)
+
+            Button {
+                viewModel.lowLegibilityRefusalBanner = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.bold())
+                    .foregroundStyle(DoseTheme.secondaryInk)
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss legibility notice")
+        }
+        .padding(14)
+        .background(DoseTheme.softAmber, in: RoundedRectangle(cornerRadius: DoseTheme.cardRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: DoseTheme.cardRadius, style: .continuous)
+                .strokeBorder(DoseTheme.warningAmber.opacity(0.45), lineWidth: 1.2)
+        )
+    }
+
+    // MARK: - Tactile MotionCard Live AR Privacy Camera Launcher
 
     private var liveARCameraCard: some View {
-        Button {
-            showLiveARCamera = true
-        } label: {
+        MotionCard(
+            maxAngle: 4,
+            cornerRadius: DoseTheme.outerRadius,
+            attitude: .zero,
+            style: .init(
+                fill: DoseTheme.surface,
+                foreground: DoseTheme.ink,
+                sheen: 0.14,
+                shadowOpacity: 0.08,
+                pressScale: 0.98
+            ),
+            action: {
+                showLiveARCamera = true
+            }
+        ) {
             HStack(spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous)
-                        .fill(MedTheme.softMint)
+                    RoundedRectangle(cornerRadius: DoseTheme.innerRadius, style: .continuous)
+                        .fill(DoseTheme.softMint)
                         .frame(width: 48, height: 48)
                     Image(systemName: "camera.viewfinder")
                         .font(.title3.weight(.semibold))
-                        .foregroundStyle(MedTheme.pharmacyGreen)
+                        .foregroundStyle(DoseTheme.accent)
                         .accessibilityHidden(true)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Live AR privacy camera")
                         .font(.subheadline.bold())
-                        .foregroundStyle(MedTheme.ink)
+                        .foregroundStyle(DoseTheme.ink)
                     Text("Hides names live as you scan a bottle")
-                        .font(.caption)
-                        .foregroundStyle(MedTheme.secondaryInk)
+                        .font(.caption.weight(.regular))
+                        .foregroundStyle(DoseTheme.secondaryInk)
                 }
 
                 Spacer()
 
                 Image(systemName: "chevron.right")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MedTheme.secondaryInk)
+                    .foregroundStyle(DoseTheme.secondaryInk)
                     .accessibilityHidden(true)
             }
-            .padding(MedTheme.spaceMD)
+            .padding(DoseTheme.spaceMD)
             .frame(minHeight: 72)
-            .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
-                    .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+                RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
+                    .strokeBorder(DoseTheme.borderSubtle, lineWidth: 1)
             )
-            .shadow(color: MedTheme.cardShadow, radius: 12, y: 4)
         }
-        .buttonStyle(.plain)
     }
 
-    // MARK: - Clean Sample Labels Strip
+    // MARK: - Clean Sample Labels Strip (US + BD + SG Fixtures)
 
     private var sampleLabelsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Sample labels")
-                .font(.headline)
-                .foregroundStyle(MedTheme.ink)
+            HStack {
+                Text("Sample labels")
+                    .font(.headline)
+                    .foregroundStyle(DoseTheme.ink)
+                Spacer()
+                Text("US · BD · SG")
+                    .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                    .foregroundStyle(DoseTheme.secondaryInk)
+            }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
@@ -206,37 +263,37 @@ public struct ScannerView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
-                                    Text(fixture.sourceType == .discharge ? "Discharge" : "Home bottle")
+                                    Text(badgeLabel(for: fixture))
                                         .font(.caption2.weight(.semibold))
-                                        .foregroundStyle(fixture.sourceType == .discharge ? MedTheme.cloudIndigo : MedTheme.pharmacyGreen)
+                                        .foregroundStyle(fixture.sourceType == .discharge ? DoseTheme.cloudIndigo : DoseTheme.accent)
                                     Spacer()
                                     if alreadyInLedger {
                                         Image(systemName: "checkmark.circle.fill")
                                             .font(.caption)
-                                            .foregroundStyle(MedTheme.pharmacyGreen)
+                                            .foregroundStyle(DoseTheme.accent)
                                     }
                                 }
 
                                 Text(shortTitle(for: fixture))
                                     .font(.subheadline.bold())
-                                    .foregroundStyle(MedTheme.ink)
+                                    .foregroundStyle(DoseTheme.ink)
                                     .lineLimit(1)
 
                                 Text(shortDoseSummary(for: fixture))
                                     .font(.system(.caption, design: .monospaced))
-                                    .foregroundStyle(MedTheme.secondaryInk)
+                                    .foregroundStyle(DoseTheme.secondaryInk)
                                     .lineLimit(1)
                             }
                             .padding(14)
-                            .frame(width: 196, alignment: .leading)
-                            .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous))
+                            .frame(width: 200, alignment: .leading)
+                            .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: DoseTheme.cardRadius, style: .continuous))
                             .overlay(
-                                RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous)
-                                    .strokeBorder(isSelected ? MedTheme.pharmacyGreen : MedTheme.borderSubtle, lineWidth: isSelected ? 2 : 1)
+                                RoundedRectangle(cornerRadius: DoseTheme.cardRadius, style: .continuous)
+                                    .strokeBorder(isSelected ? DoseTheme.accent : DoseTheme.borderSubtle, lineWidth: isSelected ? 2 : 1)
                             )
-                            .shadow(color: MedTheme.cardShadow, radius: 8, y: 3)
+                            .shadow(color: DoseTheme.cardShadow, radius: 8, y: 3)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.elastic)
                         .disabled(viewModel.isScanning)
                     }
                 }
@@ -245,21 +302,23 @@ public struct ScannerView: View {
         }
     }
 
-    // MARK: - Import or Photograph Card
+    // MARK: - Import or Photograph Card (GlassSurface + GlassSegments + ElasticButton)
 
     private var importOrPhotographCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Import or photograph")
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Import or unwrap 3 bottle angles")
                     .font(.subheadline.bold())
-                    .foregroundStyle(MedTheme.ink)
-                Spacer()
-                Picker("Source type", selection: $viewModel.selectedSourceType) {
-                    Text("Bottle").tag(MedicationSourceType.bottle)
-                    Text("Discharge").tag(MedicationSourceType.discharge)
+                    .foregroundStyle(DoseTheme.ink)
+
+                GlassSegments(
+                    options: [MedicationSourceType.bottle, MedicationSourceType.discharge],
+                    selection: $viewModel.selectedSourceType,
+                    height: 36,
+                    style: DosePiecesStyle.segmentsCompact
+                ) { source in
+                    source == .bottle ? "Home bottle" : "Hospital discharge"
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 176)
             }
 
             HStack(spacing: 10) {
@@ -271,9 +330,9 @@ public struct ScannerView: View {
                     Label("Choose 1–3 photos", systemImage: "photo.on.rectangle.angled")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                        .foregroundStyle(MedTheme.pharmacyGreen)
-                        .background(MedTheme.softMint, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
+                        .frame(height: 46)
+                        .foregroundStyle(DoseTheme.accent)
+                        .background(DoseTheme.softMint, in: RoundedRectangle(cornerRadius: DoseTheme.innerRadius, style: .continuous))
                 }
                 .disabled(viewModel.isScanning)
 
@@ -285,25 +344,20 @@ public struct ScannerView: View {
                     }
                 } label: {
                     Label("Camera", systemImage: "camera")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16)
-                        .frame(height: 44)
-                        .foregroundStyle(.white)
-                        .background(MedTheme.pharmacyGreen, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
                 }
+                .buttonStyle(.elastic(DosePiecesStyle.primaryButton))
                 .disabled(viewModel.isScanning)
             }
         }
-        .padding(MedTheme.spaceMD)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
+        .padding(DoseTheme.spaceMD)
+        .glassSurface(.rect(cornerRadius: DoseTheme.outerRadius), style: DosePiecesStyle.glassCard)
         .overlay(
-            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
-                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+            RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
+                .strokeBorder(DoseTheme.borderSubtle, lineWidth: 1)
         )
-        .shadow(color: MedTheme.cardShadow, radius: 10, y: 4)
     }
 
-    // MARK: - Clean Draggable Privacy Curtain Card
+    // MARK: - Calm GlassSurface Draggable Privacy Curtain Card
 
     private var privacyCurtainCard: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -311,10 +365,10 @@ public struct ScannerView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Privacy shield")
                         .font(.headline)
-                        .foregroundStyle(MedTheme.ink)
+                        .foregroundStyle(DoseTheme.ink)
                     Text("Drag to compare masked and original label")
                         .font(.caption)
-                        .foregroundStyle(MedTheme.secondaryInk)
+                        .foregroundStyle(DoseTheme.secondaryInk)
                 }
                 Spacer()
                 Button {
@@ -324,11 +378,12 @@ public struct ScannerView: View {
                 } label: {
                     Text(curtainSplit > 0.5 ? "Show original" : "Hide names")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(MedTheme.pharmacyGreen)
+                        .foregroundStyle(DoseTheme.accent)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
-                        .background(MedTheme.softMint, in: Capsule())
+                        .background(DoseTheme.softMint, in: Capsule())
                 }
+                .buttonStyle(.elastic)
                 .frame(minHeight: 44)
             }
 
@@ -355,7 +410,7 @@ public struct ScannerView: View {
                         let xPos = geo.size.width * curtainSplit
                         ZStack {
                             Rectangle()
-                                .fill(MedTheme.pharmacyGreenSolid)
+                                .fill(DoseTheme.accentSolid)
                                 .frame(width: 2.5, height: geo.size.height)
                                 .position(x: xPos, y: geo.size.height / 2)
 
@@ -368,7 +423,7 @@ public struct ScannerView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 7)
-                            .background(MedTheme.clinicalSlate, in: Capsule())
+                            .background(DoseTheme.clinicalSlate, in: Capsule())
                             .overlay(Capsule().strokeBorder(.white.opacity(0.8), lineWidth: 1.5))
                             .shadow(radius: 4)
                             .position(x: xPos, y: geo.size.height / 2)
@@ -379,14 +434,14 @@ public struct ScannerView: View {
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 9)
                                     .padding(.vertical, 4)
-                                    .background(MedTheme.pharmacyGreenSolid.opacity(0.92), in: Capsule())
+                                    .background(DoseTheme.accentSolid.opacity(0.92), in: Capsule())
                                 Spacer()
                                 Text("Original")
                                     .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 9)
                                     .padding(.vertical, 4)
-                                    .background(MedTheme.clinicalSlate.opacity(0.84), in: Capsule())
+                                    .background(DoseTheme.clinicalSlate.opacity(0.84), in: Capsule())
                             }
                             .padding(8)
                             .frame(maxHeight: .infinity, alignment: .top)
@@ -401,7 +456,7 @@ public struct ScannerView: View {
                         )
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: DoseTheme.innerRadius, style: .continuous))
             } else {
                 ContentUnavailableView(
                     "No label selected",
@@ -416,10 +471,10 @@ public struct ScannerView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.shield.fill")
                         .font(.caption)
-                        .foregroundStyle(MedTheme.pharmacyGreen)
+                        .foregroundStyle(DoseTheme.accent)
                     Text("\(count) personal fields hidden locally · 0 bytes sent")
                         .font(.caption)
-                        .foregroundStyle(MedTheme.secondaryInk)
+                        .foregroundStyle(DoseTheme.secondaryInk)
                 }
             }
 
@@ -435,31 +490,30 @@ public struct ScannerView: View {
                             }
                         }
                         .font(.system(.caption2, design: .monospaced))
-                        .foregroundStyle(MedTheme.secondaryInk)
+                        .foregroundStyle(DoseTheme.secondaryInk)
                         .padding(.top, 4)
 
                         Text(viewModel.sanitizedOcrText)
                             .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(MedTheme.ink)
+                            .foregroundStyle(DoseTheme.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(10)
-                            .background(MedTheme.subtleSurface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(DoseTheme.subtleSurface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                 } label: {
                     Text("Inspect scanned text")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(MedTheme.pharmacyGreen)
+                        .foregroundStyle(DoseTheme.accent)
                 }
                 .padding(.top, 2)
             }
         }
-        .padding(MedTheme.spaceMD)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
+        .padding(DoseTheme.spaceMD)
+        .glassSurface(.rect(cornerRadius: DoseTheme.outerRadius), style: DosePiecesStyle.glassCard)
         .overlay(
-            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
-                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+            RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
+                .strokeBorder(DoseTheme.borderSubtle, lineWidth: 1)
         )
-        .shadow(color: MedTheme.cardShadow, radius: 12, y: 4)
     }
 
     private func piiBoxOverlay(filled: Bool) -> some View {
@@ -473,11 +527,11 @@ public struct ScannerView: View {
                 )
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(filled ? MedTheme.clinicalSlate.opacity(0.95) : MedTheme.crimson.opacity(0.18))
+                        .fill(filled ? DoseTheme.clinicalSlate.opacity(0.95) : DoseTheme.danger.opacity(0.18))
                         .overlay(
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
                                 .strokeBorder(
-                                    filled ? MedTheme.vibrantTeal : MedTheme.crimson,
+                                    filled ? DoseTheme.vibrantTeal : DoseTheme.danger,
                                     lineWidth: 1.5
                                 )
                         )
@@ -497,12 +551,19 @@ public struct ScannerView: View {
     private var calmSafetyFootnote: some View {
         Text("For medication organization only — confirm any dosage changes with your pharmacist or doctor.")
             .font(.caption2)
-            .foregroundStyle(MedTheme.secondaryInk)
+            .foregroundStyle(DoseTheme.secondaryInk)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
     }
 
     // MARK: - Plain-Language Sample Label Helpers
+
+    private func badgeLabel(for fixture: BundledFixture) -> String {
+        if let region = fixture.region?.uppercased(), region == "BD" || region == "SG" {
+            return region == "BD" ? "🇧🇩 Bangladesh" : "🇸🇬 Singapore"
+        }
+        return fixture.sourceType == .discharge ? "Discharge" : "Home bottle"
+    }
 
     private func shortTitle(for fixture: BundledFixture) -> String {
         switch fixture.id {
@@ -511,6 +572,8 @@ public struct ScannerView: View {
         case "fixture-discharge-sheet": return "Discharge summary"
         case "fixture-advil-nsaid": return "Advil 200 mg"
         case "fixture-aspirin-lipitor": return "Aspirin & Lipitor"
+        case "fixture-bd-napa-extend": return "Napa Extend 665 mg"
+        case "fixture-sg-panadol-cardiprin": return "Panadol & Cardiprin"
         default: return fixture.title
         }
     }
@@ -522,6 +585,8 @@ public struct ScannerView: View {
         case "fixture-discharge-sheet": return "4 discharge orders"
         case "fixture-advil-nsaid": return "1,600 mg/day NSAID"
         case "fixture-aspirin-lipitor": return "325 mg · 40 mg"
+        case "fixture-bd-napa-extend": return "3,990 mg/day Paracetamol"
+        case "fixture-sg-panadol-cardiprin": return "4,000 mg + 100 mg ASA"
         default: return fixture.subtitle
         }
     }
@@ -535,6 +600,8 @@ public struct ScannerView: View {
             if fixture.id == "fixture-discharge-sheet" { return item.sourceType == .discharge }
             if fixture.id == "fixture-advil-nsaid" { return brand.contains("advil") }
             if fixture.id == "fixture-aspirin-lipitor" { return brand.contains("aspirin") || brand.contains("lipitor") }
+            if fixture.id == "fixture-bd-napa-extend" { return brand.contains("napa") }
+            if fixture.id == "fixture-sg-panadol-cardiprin" { return brand.contains("panadol") || brand.contains("cardiprin") }
             return brand.contains(lowerTitle)
         }
     }

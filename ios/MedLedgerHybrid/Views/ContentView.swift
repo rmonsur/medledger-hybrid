@@ -3,9 +3,11 @@ import UIKit
 
 // MARK: - MedLedger Hybrid "Dose" Adaptive Design Tokens (Light + Dark >= 4.5:1 Contrast)
 
+public typealias DoseTheme = MedTheme
+
 public enum MedTheme {
     private static func adaptive(light: UIColor, dark: UIColor) -> Color {
-        Color(uiColor: UIColor { traits in
+        Color(uiColor: UIColor { @Sendable traits in
             traits.userInterfaceStyle == .dark ? dark : light
         })
     }
@@ -19,6 +21,7 @@ public enum MedTheme {
         light: UIColor(red: 255 / 255, green: 255 / 255, blue: 255 / 255, alpha: 1), // #FFFFFF
         dark: UIColor(red: 24 / 255, green: 35 / 255, blue: 32 / 255, alpha: 1)      // #182320
     )
+    public static let surface = cardBackground
     public static let subtleSurface = adaptive(
         light: UIColor(red: 242 / 255, green: 239 / 255, blue: 233 / 255, alpha: 1), // #F2EFE9
         dark: UIColor(red: 32 / 255, green: 47 / 255, blue: 43 / 255, alpha: 1)      // #202F2B
@@ -36,12 +39,14 @@ public enum MedTheme {
     )
     public static let clinicalSlate = Color(red: 21 / 255, green: 34 / 255, blue: 30 / 255) // #15221E
 
-    // One Pharmacy Green accent (light #0E7A5F, dark #2AC299 for crisp readability)
+    // One Pharmacy Emerald accent (light #0E7A5F, dark #2AC299 for crisp readability)
     public static let pharmacyGreen = adaptive(
         light: UIColor(red: 14 / 255, green: 122 / 255, blue: 95 / 255, alpha: 1),  // #0E7A5F
         dark: UIColor(red: 42 / 255, green: 194 / 255, blue: 153 / 255, alpha: 1)   // #2AC299
     )
+    public static let accent = pharmacyGreen
     public static let pharmacyGreenSolid = Color(red: 14 / 255, green: 122 / 255, blue: 95 / 255) // #0E7A5F
+    public static let accentSolid = pharmacyGreenSolid
     public static let pharmacyGreenDeep = Color(red: 10 / 255, green: 95 / 255, blue: 73 / 255)   // #0A5F49
     public static let softMint = adaptive(
         light: UIColor(red: 230 / 255, green: 244 / 255, blue: 239 / 255, alpha: 1), // #E6F4EF
@@ -53,11 +58,13 @@ public enum MedTheme {
     public static let verifiedEmerald = pharmacyGreen
     public static let vibrantTeal = Color(red: 36 / 255, green: 184 / 255, blue: 146 / 255)
 
-    // Calm Clinical Semantic Signals
+    // Calm Clinical Semantic Signals (Danger Crimson strictly for clinical hazards)
     public static let crimson = adaptive(
         light: UIColor(red: 192 / 255, green: 41 / 255, blue: 43 / 255, alpha: 1),  // #C0292B
         dark: UIColor(red: 242 / 255, green: 95 / 255, blue: 97 / 255, alpha: 1)    // #F25F61
     )
+    public static let danger = crimson
+    public static let dangerSolid = Color(red: 192 / 255, green: 41 / 255, blue: 43 / 255) // #C0292B
     public static let softCrimson = adaptive(
         light: UIColor(red: 253 / 255, green: 236 / 255, blue: 236 / 255, alpha: 1), // #FDECEC
         dark: UIColor(red: 59 / 255, green: 26 / 255, blue: 27 / 255, alpha: 1)      // #3B1A1B
@@ -68,6 +75,7 @@ public enum MedTheme {
         light: UIColor(red: 180 / 255, green: 83 / 255, blue: 9 / 255, alpha: 1),   // #B45309
         dark: UIColor(red: 245 / 255, green: 158 / 255, blue: 11 / 255, alpha: 1)   // #F59E0B
     )
+    public static let warningAmberSolid = Color(red: 180 / 255, green: 83 / 255, blue: 9 / 255)
     public static let softAmber = adaptive(
         light: UIColor(red: 254 / 255, green: 243 / 255, blue: 199 / 255, alpha: 1), // #FEF3C7
         dark: UIColor(red: 58 / 255, green: 43 / 255, blue: 18 / 255, alpha: 1)      // #3A2B12
@@ -94,7 +102,151 @@ public enum MedTheme {
     public static let spaceLG: CGFloat = 24
 }
 
-// MARK: - Root Adaptive Clinical Workspace (Calm Dose Family Architecture)
+// MARK: - Shared SwiftPieces "Dose" Style Presets (Overrides Default Signal Red -> Pharmacy Emerald)
+
+public enum DosePiecesStyle {
+    public static let segments = GlassSegmentsStyle(
+        track: DoseTheme.subtleSurface,
+        ink: DoseTheme.secondaryInk,
+        selectedInk: .white,
+        indicatorTint: DoseTheme.accentSolid,
+        indicatorSurface: DoseTheme.accentSolid,
+        font: .subheadline.weight(.semibold)
+    )
+
+    public static let segmentsCompact = GlassSegmentsStyle(
+        track: DoseTheme.subtleSurface,
+        ink: DoseTheme.secondaryInk,
+        selectedInk: .white,
+        indicatorTint: DoseTheme.accentSolid,
+        indicatorSurface: DoseTheme.accentSolid,
+        font: .caption.weight(.semibold)
+    )
+
+    public static let primaryButton = ElasticButton.Style(
+        fill: DoseTheme.accentSolid,
+        ink: .white,
+        radius: 14,
+        height: 46,
+        padding: 18,
+        depth: true
+    )
+
+    public static let dangerButton = ElasticButton.Style(
+        fill: DoseTheme.dangerSolid,
+        ink: .white,
+        radius: 14,
+        height: 48,
+        padding: 18,
+        depth: true
+    )
+
+    public static let softEmeraldButton = ElasticButton.Style(
+        fill: DoseTheme.softMint,
+        ink: DoseTheme.accent,
+        radius: 12,
+        height: 44,
+        padding: 14,
+        depth: false
+    )
+
+    public static let neutralButton = ElasticButton.Style(
+        fill: DoseTheme.subtleSurface,
+        ink: DoseTheme.ink,
+        radius: 12,
+        height: 44,
+        padding: 14,
+        depth: false
+    )
+
+    public static let whiteHeroButton = ElasticButton.Style(
+        fill: .white,
+        ink: DoseTheme.pharmacyGreenDeep,
+        radius: 12,
+        height: 48,
+        padding: 16,
+        depth: false
+    )
+
+    public static let liquidSwitch = LiquidSwitchStyle(
+        onTint: DoseTheme.accentSolid,
+        thumb: .white,
+        symbol: DoseTheme.accentSolid,
+        label: DoseTheme.ink,
+        font: .subheadline.weight(.semibold)
+    )
+
+    public static let statusMorph = StatusMorph.Style(
+        success: DoseTheme.accentSolid,
+        failure: DoseTheme.dangerSolid,
+        ink: .white,
+        stroke: DoseTheme.accent,
+        track: DoseTheme.borderSubtle,
+        muted: DoseTheme.secondaryInk,
+        text: DoseTheme.ink
+    )
+
+    public static let odometer = OdometerStyle(
+        up: DoseTheme.dangerSolid,
+        down: DoseTheme.accentSolid,
+        ink: .white,
+        muted: DoseTheme.secondaryInk,
+        dimsFraction: false,
+        tintsWhileRolling: false
+    )
+
+    public static let liveStat = LiveStatStyle(
+        background: .clear,
+        text: DoseTheme.ink,
+        muted: DoseTheme.secondaryInk,
+        line: DoseTheme.accent,
+        accent: DoseTheme.accentSolid,
+        up: DoseTheme.accentSolid,
+        down: DoseTheme.dangerSolid,
+        chipInk: .white,
+        numeralSize: 28
+    )
+
+    public static let glassCard = GlassSurface.Style(
+        tintAmount: 0.72,
+        specular: 0.45,
+        shadow: 0.06,
+        pressedScale: 0.985,
+        solidFill: DoseTheme.surface
+    )
+
+    public static var swipeRow: SwipeActionRowStyle {
+        var style = SwipeActionRowStyle()
+        style.surface = DoseTheme.surface
+        style.tileInk = .white
+        style.cornerRadius = DoseTheme.cardRadius
+        style.tileWidth = 74
+        style.tileGap = 6
+        return style
+    }
+
+    public static var timeline: StatusTimeline.Style {
+        var style = StatusTimeline.Style()
+        style.current = DoseTheme.accentSolid
+        style.complete = DoseTheme.accentSolid
+        style.failed = DoseTheme.dangerSolid
+        style.ink = .white
+        style.text = DoseTheme.ink
+        style.muted = DoseTheme.secondaryInk
+        style.surface = DoseTheme.surface
+        return style
+    }
+
+    public static let motionCard = MotionCard<EmptyView>.Style(
+        fill: DoseTheme.surface,
+        foreground: DoseTheme.ink,
+        sheen: 0.15,
+        shadowOpacity: 0.08,
+        pressScale: 0.98
+    )
+}
+
+// MARK: - Root Adaptive Clinical Workspace (Calm Dose + SwiftPieces Architecture)
 
 public struct ContentView: View {
     @Bindable var viewModel: LedgerViewModel
@@ -106,13 +258,19 @@ public struct ContentView: View {
 
     public var body: some View {
         Group {
-            if sizeClass == .regular {
+            if viewModel.activeUseCase == nil {
+                OnboardingView(viewModel: viewModel)
+                    .transition(.opacity)
+            } else if sizeClass == .regular {
                 iPadWorkspace
+                    .transition(.opacity)
             } else {
                 iPhoneWorkspace
+                    .transition(.opacity)
             }
         }
-        .tint(MedTheme.pharmacyGreen)
+        .animation(.spring(duration: 0.32, bounce: 0.12), value: viewModel.activeUseCase == nil)
+        .tint(DoseTheme.accent)
         .sheet(isPresented: $viewModel.showDisclaimerSheet) {
             ClinicalDisclaimerSheet(viewModel: viewModel)
         }
@@ -121,7 +279,7 @@ public struct ContentView: View {
         }
     }
 
-    // MARK: - iPhone Adaptive TabView Workspace
+    // MARK: - iPhone Adaptive TabView Workspace (4 Clean Tabs: Scan · Ledger · Travel · Privacy)
 
     private var iPhoneWorkspace: some View {
         VStack(spacing: 0) {
@@ -146,23 +304,23 @@ public struct ContentView: View {
                 .tag(AppTab.ledger)
 
                 NavigationStack {
+                    TravelModeView(viewModel: viewModel)
+                }
+                .tabItem {
+                    Label(AppTab.travel.rawValue, systemImage: AppTab.travel.systemImage)
+                }
+                .tag(AppTab.travel)
+
+                NavigationStack {
                     EgressAuditDrawer(viewModel: viewModel)
                 }
                 .tabItem {
                     Label(AppTab.egressAudit.rawValue, systemImage: AppTab.egressAudit.systemImage)
                 }
                 .tag(AppTab.egressAudit)
-
-                NavigationStack {
-                    BenchmarkModalView(viewModel: viewModel)
-                }
-                .tabItem {
-                    Label(AppTab.benchmark.rawValue, systemImage: AppTab.benchmark.systemImage)
-                }
-                .tag(AppTab.benchmark)
             }
         }
-        .background(MedTheme.paper.ignoresSafeArea())
+        .background(DoseTheme.paper.ignoresSafeArea())
     }
 
     // MARK: - iPad / Wide Split-Navigation Workspace
@@ -183,23 +341,34 @@ public struct ContentView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(MedTheme.crimson, in: Capsule())
+                            .background(DoseTheme.danger, in: Capsule())
                     }
                 }
                 .tag(tab)
             }
             .navigationTitle("MedLedger")
             .safeAreaInset(edge: .bottom) {
-                Button {
-                    viewModel.showDisclaimerSheet = true
-                } label: {
-                    Label("Safety & config", systemImage: "info.circle")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(MedTheme.pharmacyGreen)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .padding(.horizontal, 16)
+                VStack(spacing: 4) {
+                    Button {
+                        viewModel.returnToOnboarding()
+                    } label: {
+                        Label("All checks", systemImage: "chevron.left")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(DoseTheme.ink)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.horizontal, 16)
+                    }
+                    Button {
+                        viewModel.showDisclaimerSheet = true
+                    } label: {
+                        Label("Safety & config", systemImage: "info.circle")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(DoseTheme.accent)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.horizontal, 16)
+                    }
                 }
-                .background(MedTheme.paper)
+                .background(DoseTheme.paper)
             }
         } detail: {
             VStack(spacing: 0) {
@@ -210,67 +379,116 @@ public struct ContentView: View {
                         ScannerView(viewModel: viewModel)
                     case .ledger:
                         ReconciliationLedgerView(viewModel: viewModel)
+                    case .travel:
+                        TravelModeView(viewModel: viewModel)
                     case .egressAudit:
                         EgressAuditDrawer(viewModel: viewModel)
-                    case .benchmark:
-                        BenchmarkModalView(viewModel: viewModel)
                     }
                 }
             }
-            .background(MedTheme.paper.ignoresSafeArea())
+            .background(DoseTheme.paper.ignoresSafeArea())
         }
     }
 }
 
-// MARK: - Calm, Non-Clipping 2-Signal Top Status Bar (Zero Clipped Pills)
+// MARK: - Calm 44pt Top Status Bar (Checks Back Button + StatusMorph Privacy Indicator + Room Pill + Menu)
 
 struct DoseStatusBar: View {
     @Bindable var viewModel: LedgerViewModel
 
+    private var morphState: StatusMorph.State {
+        if viewModel.isScanning { return .loading }
+        if viewModel.isTamperSimulationActive { return .failure }
+        return .success
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                // Left signal: Privacy / Offline indicator (always fits cleanly)
-                HStack(spacing: 6) {
-                    Image(systemName: viewModel.airplaneMode ? "airplane" : "lock.shield.fill")
-                        .font(.caption.weight(.semibold))
-                        .accessibilityHidden(true)
-                    Text(viewModel.airplaneMode
-                         ? "Airplane ON · 0 B"
-                         : "\(viewModel.totalPiiBytesSent) B private · \(viewModel.deviceTierStatus.prefersOnDevice ? "On-Device" : "Hybrid")")
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+            HStack(spacing: 8) {
+                // Leading subtle back button to switch use cases anytime
+                Button {
+                    withAnimation(.spring(duration: 0.3, bounce: 0.1)) {
+                        viewModel.returnToOnboarding()
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "chevron.left")
+                            .font(.caption.weight(.bold))
+                        Text("Checks")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(DoseTheme.secondaryInk)
+                    .padding(.horizontal, 8)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(viewModel.airplaneMode ? MedTheme.warningAmber : MedTheme.pharmacyGreen)
+                .buttonStyle(.elastic)
+                .accessibilityLabel("Return to task selector")
 
-                Spacer(minLength: 8)
+                // Subtle StatusMorph privacy signal (never clips)
+                HStack(spacing: 6) {
+                    StatusMorph(
+                        state: morphState,
+                        size: 16,
+                        lineWidth: 2,
+                        tint: viewModel.airplaneMode ? DoseTheme.warningAmber : DoseTheme.accentSolid,
+                        pops: false,
+                        style: DosePiecesStyle.statusMorph
+                    )
+                    .accessibilityHidden(true)
+
+                    Text(
+                        viewModel.isScanning
+                            ? "Checking locally…"
+                            : (viewModel.airplaneMode
+                               ? "Airplane ON · 0 B"
+                               : "\(viewModel.totalPiiBytesSent) B private · \(viewModel.deviceTierStatus.prefersOnDevice ? "On-Device" : "Hybrid")")
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(
+                        viewModel.isTamperSimulationActive
+                            ? DoseTheme.danger
+                            : (viewModel.airplaneMode ? DoseTheme.warningAmber : DoseTheme.accent)
+                    )
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                }
+
+                Spacer(minLength: 6)
 
                 // Right controls: Compact Room Sync pill + Clean Overflow Menu (44pt accessible hits)
-                HStack(spacing: 4) {
+                HStack(spacing: 2) {
                     Button {
                         viewModel.showSyncRoomSheet = true
                     } label: {
                         HStack(spacing: 5) {
                             Circle()
-                                .fill(viewModel.firebaseManager.pendingSyncCount > 0 ? MedTheme.warningAmber : MedTheme.pharmacyGreen)
+                                .fill(viewModel.firebaseManager.pendingSyncCount > 0 ? DoseTheme.warningAmber : DoseTheme.accent)
                                 .frame(width: 6, height: 6)
                                 .accessibilityHidden(true)
                             Text(viewModel.syncRoomCode)
                                 .font(.system(.caption, design: .monospaced).weight(.semibold))
-                                .foregroundStyle(MedTheme.ink)
+                                .foregroundStyle(DoseTheme.ink)
                         }
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 9)
                         .padding(.vertical, 6)
-                        .background(MedTheme.cardBackground, in: Capsule())
-                        .overlay(Capsule().strokeBorder(MedTheme.borderSubtle, lineWidth: 1))
+                        .background(DoseTheme.surface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(DoseTheme.borderSubtle, lineWidth: 1))
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.elastic)
                     .accessibilityLabel("Caregiver sync room \(viewModel.syncRoomCode)")
 
                     Menu {
+                        Section("Switch task") {
+                            Button {
+                                viewModel.returnToOnboarding()
+                            } label: {
+                                Label("All checks (Home)", systemImage: "square.grid.2x2")
+                            }
+                        }
+
                         Section("Network & Sync") {
                             Button {
                                 withAnimation(.snappy) {
@@ -306,30 +524,37 @@ struct DoseStatusBar: View {
                     } label: {
                         Image(systemName: "ellipsis.circle")
                             .font(.title3)
-                            .foregroundStyle(MedTheme.ink)
+                            .foregroundStyle(DoseTheme.ink)
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel("Privacy, Airplane Mode, and settings menu")
                 }
             }
-            .padding(.horizontal, MedTheme.spaceMD)
+            .padding(.horizontal, 10)
             .frame(height: 44)
-            .background(MedTheme.paper)
+            .background(DoseTheme.paper)
 
             Rectangle()
-                .fill(MedTheme.borderSubtle)
+                .fill(DoseTheme.borderSubtle)
                 .frame(height: 0.5)
         }
     }
 }
 
-// MARK: - Caregiver Sync Room Pairing Sheet (iPhone <-> Chrome Web)
+// MARK: - Caregiver Sync Room Pairing Sheet (iPhone <-> Chrome Web + LiquidSwitch Offline Mode)
 
 struct CaregiverSyncRoomSheet: View {
     @Bindable var viewModel: LedgerViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var draftRoomCode: String = ""
+
+    private var airplaneBinding: Binding<Bool> {
+        Binding(
+            get: { viewModel.airplaneMode },
+            set: { viewModel.setAirplaneMode($0) }
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -338,10 +563,10 @@ struct CaregiverSyncRoomSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("iPhone ↔ Chrome Web live sync", systemImage: "arrow.triangle.2.circlepath.circle.fill")
                             .font(.subheadline.bold())
-                            .foregroundStyle(MedTheme.pharmacyGreen)
+                            .foregroundStyle(DoseTheme.accent)
                         Text("Enter the same code in the Chrome web companion to share anonymized medications, safety alerts, and privacy receipts over offline-persistent Firestore.")
                             .font(.caption)
-                            .foregroundStyle(MedTheme.secondaryInk)
+                            .foregroundStyle(DoseTheme.secondaryInk)
                     }
                     .padding(.vertical, 4)
 
@@ -351,25 +576,34 @@ struct CaregiverSyncRoomSheet: View {
                         .autocorrectionDisabled()
                 }
 
+                Section("Offline isolation") {
+                    LiquidSwitch(
+                        "Airplane Mode (0 B network)",
+                        isOn: airplaneBinding,
+                        symbol: "airplane",
+                        style: DosePiecesStyle.liquidSwitch
+                    )
+                }
+
                 Section("Connection status") {
                     LabeledContent("Active room") {
                         Text(viewModel.syncRoomCode)
                             .font(.system(.subheadline, design: .monospaced).bold())
-                            .foregroundStyle(MedTheme.pharmacyGreen)
+                            .foregroundStyle(DoseTheme.accent)
                     }
                     LabeledContent("Firestore path") {
                         Text("syncRooms/\(viewModel.syncRoomCode)")
                             .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(MedTheme.secondaryInk)
+                            .foregroundStyle(DoseTheme.secondaryInk)
                     }
                     LabeledContent("Realtime listener") {
                         Text(viewModel.firebaseManager.activeRoomListenersConnected ? "Connected" : "Local offline mode")
-                            .foregroundStyle(viewModel.firebaseManager.activeRoomListenersConnected ? MedTheme.pharmacyGreen : MedTheme.secondaryInk)
+                            .foregroundStyle(viewModel.firebaseManager.activeRoomListenersConnected ? DoseTheme.accent : DoseTheme.secondaryInk)
                     }
                     LabeledContent("Personal data synced") {
                         Text("0 bytes (scrubbed locally)")
                             .font(.system(.caption, design: .monospaced).bold())
-                            .foregroundStyle(MedTheme.pharmacyGreen)
+                            .foregroundStyle(DoseTheme.accent)
                     }
                 }
             }
@@ -400,6 +634,13 @@ struct ClinicalDisclaimerSheet: View {
     @Bindable var viewModel: LedgerViewModel
     @Environment(\.dismiss) private var dismiss
 
+    private var airplaneBinding: Binding<Bool> {
+        Binding(
+            get: { viewModel.airplaneMode },
+            set: { viewModel.setAirplaneMode($0) }
+        )
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -407,21 +648,30 @@ struct ClinicalDisclaimerSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Label("Medication organization only", systemImage: "cross.case.fill")
                             .font(.headline)
-                            .foregroundStyle(MedTheme.pharmacyGreen)
-                        Text("MedLedger helps families compare hospital discharge papers against home pill bottles using on-device optical redaction and deterministic RxNorm dosage arithmetic.")
+                            .foregroundStyle(DoseTheme.accent)
+                        Text("MedLedger helps families compare hospital discharge papers, home pill bottles, and international brands (US · BD · SG) using on-device optical redaction and deterministic RxNorm dosage arithmetic.")
                             .font(.subheadline)
-                            .foregroundStyle(MedTheme.ink)
+                            .foregroundStyle(DoseTheme.ink)
                         Text("This app does not diagnose medical conditions or prescribe treatment. Always confirm dosage changes, duplicate ingredients, or drug interactions with a pharmacist or doctor.")
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(MedTheme.crimson)
+                            .foregroundStyle(DoseTheme.danger)
                     }
                     .padding(.vertical, 4)
+                }
+
+                Section("Privacy & offline controls") {
+                    LiquidSwitch(
+                        "Airplane Mode (0 B network)",
+                        isOn: airplaneBinding,
+                        symbol: "airplane",
+                        style: DosePiecesStyle.liquidSwitch
+                    )
                 }
 
                 Section("Firebase & model settings") {
                     LabeledContent("Firebase config") {
                         Text(viewModel.firebaseManager.isConfigured ? "GoogleService-Info.plist loaded" : "Local simulator mode")
-                            .foregroundStyle(viewModel.firebaseManager.isConfigured ? MedTheme.pharmacyGreen : MedTheme.secondaryInk)
+                            .foregroundStyle(viewModel.firebaseManager.isConfigured ? DoseTheme.accent : DoseTheme.secondaryInk)
                     }
                     LabeledContent("App Check") {
                         Text(viewModel.firebaseManager.appCheckStatus)

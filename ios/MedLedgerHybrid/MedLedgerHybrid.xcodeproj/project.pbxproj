@@ -22,6 +22,18 @@
 		AA02000D0000000000000001 /* LiveCameraSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01000D0000000000000001 /* LiveCameraSession.swift */; };
 		AA02000E0000000000000001 /* LiveARScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01000E0000000000000001 /* LiveARScannerView.swift */; };
 		AA02000F0000000000000001 /* ToxicityTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01000F0000000000000001 /* ToxicityTimelineView.swift */; };
+		AA0200140000000000000001 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0100140000000000000001 /* OnboardingView.swift */; };
+		AA0200150000000000000001 /* TravelModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0100150000000000000001 /* TravelModeView.swift */; };
+		AA0200160000000000000001 /* MotionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0100160000000000000001 /* MotionCard.swift */; };
+		AA0200170000000000000001 /* GlassSegments.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0100170000000000000001 /* GlassSegments.swift */; };
+		AA0200180000000000000001 /* ElasticButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0100180000000000000001 /* ElasticButton.swift */; };
+		AA0200190000000000000001 /* Odometer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0100190000000000000001 /* Odometer.swift */; };
+		AA02001A0000000000000001 /* StatusMorph.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01001A0000000000000001 /* StatusMorph.swift */; };
+		AA02001B0000000000000001 /* LiquidSwitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01001B0000000000000001 /* LiquidSwitch.swift */; };
+		AA02001C0000000000000001 /* LiveStat.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01001C0000000000000001 /* LiveStat.swift */; };
+		AA02001D0000000000000001 /* SwipeActionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01001D0000000000000001 /* SwipeActionRow.swift */; };
+		AA02001E0000000000000001 /* StatusTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01001E0000000000000001 /* StatusTimeline.swift */; };
+		AA02001F0000000000000001 /* GlassSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01001F0000000000000001 /* GlassSurface.swift */; };
 		AA0200120000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0100120000000000000001 /* Assets.xcassets */; };
 		AA0200130000000000000001 /* ClinicalData in Resources */ = {isa = PBXBuildFile; fileRef = AA0100130000000000000001 /* ClinicalData */; };
 		AA0201010000000000000001 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0800010000000000000001 /* FirebaseCore */; };
@@ -48,6 +60,18 @@
 		AA01000D0000000000000001 /* LiveCameraSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCameraSession.swift; sourceTree = "<group>"; };
 		AA01000E0000000000000001 /* LiveARScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveARScannerView.swift; sourceTree = "<group>"; };
 		AA01000F0000000000000001 /* ToxicityTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToxicityTimelineView.swift; sourceTree = "<group>"; };
+		AA0100140000000000000001 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		AA0100150000000000000001 /* TravelModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TravelModeView.swift; sourceTree = "<group>"; };
+		AA0100160000000000000001 /* MotionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionCard.swift; sourceTree = "<group>"; };
+		AA0100170000000000000001 /* GlassSegments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassSegments.swift; sourceTree = "<group>"; };
+		AA0100180000000000000001 /* ElasticButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElasticButton.swift; sourceTree = "<group>"; };
+		AA0100190000000000000001 /* Odometer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Odometer.swift; sourceTree = "<group>"; };
+		AA01001A0000000000000001 /* StatusMorph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusMorph.swift; sourceTree = "<group>"; };
+		AA01001B0000000000000001 /* LiquidSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidSwitch.swift; sourceTree = "<group>"; };
+		AA01001C0000000000000001 /* LiveStat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveStat.swift; sourceTree = "<group>"; };
+		AA01001D0000000000000001 /* SwipeActionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeActionRow.swift; sourceTree = "<group>"; };
+		AA01001E0000000000000001 /* StatusTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusTimeline.swift; sourceTree = "<group>"; };
+		AA01001F0000000000000001 /* GlassSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassSurface.swift; sourceTree = "<group>"; };
 		AA0100100000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0100110000000000000001 /* GoogleService-Info.plist.example */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "GoogleService-Info.plist.example"; sourceTree = "<group>"; };
 		AA0100120000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -120,14 +144,34 @@
 			isa = PBXGroup;
 			children = (
 				AA0100080000000000000001 /* ContentView.swift */,
+				AA0100140000000000000001 /* OnboardingView.swift */,
+				AA0100150000000000000001 /* TravelModeView.swift */,
 				AA0100090000000000000001 /* ScannerView.swift */,
 				AA01000A0000000000000001 /* ReconciliationLedgerView.swift */,
 				AA01000B0000000000000001 /* EgressAuditDrawer.swift */,
 				AA01000C0000000000000001 /* BenchmarkModalView.swift */,
 				AA01000E0000000000000001 /* LiveARScannerView.swift */,
 				AA01000F0000000000000001 /* ToxicityTimelineView.swift */,
+				AA0300060000000000000001 /* SwiftPieces */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		AA0300060000000000000001 /* SwiftPieces */ = {
+			isa = PBXGroup;
+			children = (
+				AA0100160000000000000001 /* MotionCard.swift */,
+				AA0100170000000000000001 /* GlassSegments.swift */,
+				AA0100180000000000000001 /* ElasticButton.swift */,
+				AA0100190000000000000001 /* Odometer.swift */,
+				AA01001A0000000000000001 /* StatusMorph.swift */,
+				AA01001B0000000000000001 /* LiquidSwitch.swift */,
+				AA01001C0000000000000001 /* LiveStat.swift */,
+				AA01001D0000000000000001 /* SwipeActionRow.swift */,
+				AA01001E0000000000000001 /* StatusTimeline.swift */,
+				AA01001F0000000000000001 /* GlassSurface.swift */,
+			);
+			path = SwiftPieces;
 			sourceTree = "<group>";
 		};
 		AA0300FF0000000000000001 /* Products */ = {
@@ -234,6 +278,18 @@
 				AA02000D0000000000000001 /* LiveCameraSession.swift in Sources */,
 				AA02000E0000000000000001 /* LiveARScannerView.swift in Sources */,
 				AA02000F0000000000000001 /* ToxicityTimelineView.swift in Sources */,
+				AA0200140000000000000001 /* OnboardingView.swift in Sources */,
+				AA0200150000000000000001 /* TravelModeView.swift in Sources */,
+				AA0200160000000000000001 /* MotionCard.swift in Sources */,
+				AA0200170000000000000001 /* GlassSegments.swift in Sources */,
+				AA0200180000000000000001 /* ElasticButton.swift in Sources */,
+				AA0200190000000000000001 /* Odometer.swift in Sources */,
+				AA02001A0000000000000001 /* StatusMorph.swift in Sources */,
+				AA02001B0000000000000001 /* LiquidSwitch.swift in Sources */,
+				AA02001C0000000000000001 /* LiveStat.swift in Sources */,
+				AA02001D0000000000000001 /* SwipeActionRow.swift in Sources */,
+				AA02001E0000000000000001 /* StatusTimeline.swift in Sources */,
+				AA02001F0000000000000001 /* GlassSurface.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

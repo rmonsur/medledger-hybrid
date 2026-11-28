@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// Screen 2: Serene "Dose" Medication Ledger
-/// Leads with ONE calm Daily Safety Card (`5,300 / 4,000 mg` + 1-tap `Hold Tylenol`),
-/// embeds the 24-hour Swift Charts `ToxicityTimelineView`, places a compact 5-language `Menu`
-/// right beside `Listen` inside each alert card, and separates Hospital Discharge vs. Home Bottles
-/// into airy white cards with per-item `Active` / `Hold` toggles.
+/// Screen 2: Serene "Dose" Medication Ledger + SwiftPieces
+/// Leads with ONE calm Daily Safety Card (`Odometer` rolling `5,300 → 1,300` / `5,290 → 1,300` + `ElasticButton` Hold CTA),
+/// embeds the 24-hour Swift Charts `ToxicityTimelineView`, uses `GlassSegments` 5-language picker (`EN / ES / 中文 / বাংলা / VI`)
+/// and `ElasticButton` inside alert cards, wraps medication rows in `SwipeActionRow` (plus visible `Active`/`Held` toggle),
+/// and renders a quiet inline international Equivalence Pill (`BD · Paracetamol ≡ US Tylenol · SG Panadol`).
 public struct ReconciliationLedgerView: View {
     @Bindable var viewModel: LedgerViewModel
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var openSwipeRowId: AnyHashable? = nil
 
     public init(viewModel: LedgerViewModel) {
         self.viewModel = viewModel
@@ -21,6 +22,10 @@ public struct ReconciliationLedgerView: View {
                 if viewModel.medications.isEmpty {
                     emptyLedgerState
                 } else {
+                    if viewModel.hasUnverifiedActiveItems {
+                        unverifiedLabelReviewCard
+                    }
+
                     if viewModel.cumulativeAcetaminophenMg > 0 || viewModel.cumulativeIbuprofenMg > 0 || viewModel.medications.contains(where: { $0.held }) {
                         ToxicityTimelineView(viewModel: viewModel)
                     }
@@ -32,9 +37,9 @@ public struct ReconciliationLedgerView: View {
                     splitPaneMedicationColumns
                 }
             }
-            .padding(MedTheme.spaceMD)
+            .padding(DoseTheme.spaceMD)
         }
-        .background(MedTheme.paper.ignoresSafeArea())
+        .background(DoseTheme.paper.ignoresSafeArea())
         .navigationTitle("Ledger")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -58,7 +63,7 @@ public struct ReconciliationLedgerView: View {
         }
     }
 
-    // MARK: - ONE Serene Daily Safety Card
+    // MARK: - ONE Serene Daily Safety Card (SwiftPieces Odometer + ElasticButton)
 
     private var dailySafetyCard: some View {
         let current = viewModel.cumulativeAcetaminophenMg
@@ -66,10 +71,11 @@ public struct ReconciliationLedgerView: View {
         let progress = min(1.0, current / ceiling)
         let isExceeded = current > ceiling
         let isWarning = current >= ceiling * 0.75 && !isExceeded
+        let needsReview = viewModel.hasUnverifiedActiveItems
 
         let barColor: Color = isExceeded
-            ? MedTheme.crimson
-            : (isWarning ? MedTheme.warningAmber : MedTheme.pharmacyGreen)
+            ? DoseTheme.danger
+            : ((isWarning || needsReview) ? DoseTheme.warningAmber : DoseTheme.accent)
 
         let overage = Int(max(0, current - ceiling))
 
@@ -77,43 +83,62 @@ public struct ReconciliationLedgerView: View {
             HStack(alignment: .center) {
                 Text("Daily acetaminophen")
                     .font(.headline)
-                    .foregroundStyle(MedTheme.ink)
+                    .foregroundStyle(DoseTheme.ink)
                 Spacer()
-                if current > 0 {
-                    Text(isExceeded ? "Over limit" : (isWarning ? "Near limit" : "Safe"))
+                if isExceeded {
+                    Text("Over limit")
                         .font(.caption.bold())
-                        .foregroundStyle(isExceeded ? MedTheme.crimson : (isWarning ? MedTheme.warningAmber : MedTheme.pharmacyGreen))
+                        .foregroundStyle(DoseTheme.danger)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(DoseTheme.softCrimson, in: Capsule())
+                } else if needsReview {
+                    Text("Needs review")
+                        .font(.caption.bold())
+                        .foregroundStyle(DoseTheme.warningAmber)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(DoseTheme.softAmber, in: Capsule())
+                } else if current > 0 {
+                    Text(isWarning ? "Near limit" : "Safe")
+                        .font(.caption.bold())
+                        .foregroundStyle(isWarning ? DoseTheme.warningAmber : DoseTheme.accent)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
                         .background(
-                            isExceeded ? MedTheme.softCrimson : (isWarning ? MedTheme.softAmber : MedTheme.softMint),
+                            isWarning ? DoseTheme.softAmber : DoseTheme.softMint,
                             in: Capsule()
                         )
                 }
             }
 
+            // Rolling SwiftPieces Odometer for cumulative daily mg total (e.g., 5,300 -> 1,300 or 5,290 -> 1,300)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(Int(current).formatted())")
-                    .font(.system(size: 36, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(current == 0 ? MedTheme.secondaryInk : barColor)
-                    .contentTransition(.numericText())
+                Odometer(
+                    value: current,
+                    showsDelta: true,
+                    ticksOnSettle: true,
+                    style: DosePiecesStyle.odometer
+                )
+                .font(.system(size: 36, weight: .bold, design: .rounded))
+                .foregroundStyle(current == 0 ? DoseTheme.secondaryInk : barColor)
+
                 Text("/ \(Int(ceiling).formatted()) mg")
                     .font(.subheadline.weight(.medium))
                     .monospacedDigit()
-                    .foregroundStyle(MedTheme.secondaryInk)
+                    .foregroundStyle(DoseTheme.secondaryInk)
                 Spacer()
             }
 
-            Text(statusSentence(current: current, ceiling: ceiling, overage: overage, isExceeded: isExceeded, isWarning: isWarning))
+            Text(statusSentence(current: current, ceiling: ceiling, overage: overage, isExceeded: isExceeded, isWarning: isWarning, needsReview: needsReview))
                 .font(.subheadline)
-                .foregroundStyle(isExceeded ? MedTheme.crimson : MedTheme.secondaryInk)
+                .foregroundStyle(isExceeded ? DoseTheme.danger : (needsReview ? DoseTheme.warningAmber : DoseTheme.secondaryInk))
                 .fixedSize(horizontal: false, vertical: true)
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(MedTheme.subtleSurface)
+                        .fill(DoseTheme.subtleSurface)
                     Capsule()
                         .fill(barColor)
                         .frame(width: max(current > 0 ? 12 : 0, geo.size.width * progress))
@@ -129,48 +154,106 @@ public struct ReconciliationLedgerView: View {
                         viewModel.togglePrimaryConflictingHomeBottleHeld(ingredient: "acetaminophen")
                     }
                 } label: {
-                    Label("Hold Tylenol", systemImage: "pause.circle.fill")
-                        .font(.subheadline.bold())
+                    Label(viewModel.holdButtonTitle(for: "acetaminophen"), systemImage: "pause.circle.fill")
                         .frame(maxWidth: .infinity)
-                        .frame(height: 48)
-                        .foregroundStyle(.white)
-                        .background(MedTheme.crimson, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
                 }
+                .buttonStyle(.elastic(DosePiecesStyle.dangerButton))
             }
 
             if viewModel.cumulativeIbuprofenMg > 0 {
                 HStack {
                     Text("Daily ibuprofen")
                         .font(.caption)
-                        .foregroundStyle(MedTheme.secondaryInk)
+                        .foregroundStyle(DoseTheme.secondaryInk)
                     Spacer()
                     Text("\(Int(viewModel.cumulativeIbuprofenMg).formatted()) / \(Int(viewModel.ibuprofenCeilingMg).formatted()) mg")
                         .font(.system(.caption, design: .monospaced).weight(.semibold))
-                        .foregroundStyle(viewModel.cumulativeIbuprofenMg > viewModel.ibuprofenCeilingMg ? MedTheme.crimson : MedTheme.ink)
+                        .foregroundStyle(viewModel.cumulativeIbuprofenMg > viewModel.ibuprofenCeilingMg ? DoseTheme.danger : DoseTheme.ink)
                 }
                 .padding(.top, 2)
             }
         }
         .padding(20)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
+        .glassSurface(.rect(cornerRadius: DoseTheme.outerRadius), style: DosePiecesStyle.glassCard)
         .overlay(
-            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
-                .strokeBorder(isExceeded ? MedTheme.crimson.opacity(0.45) : MedTheme.borderSubtle, lineWidth: isExceeded ? 1.5 : 1)
+            RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
+                .strokeBorder(isExceeded ? DoseTheme.danger.opacity(0.45) : DoseTheme.borderSubtle, lineWidth: isExceeded ? 1.5 : 1)
         )
-        .shadow(color: MedTheme.cardShadow, radius: 14, y: 5)
     }
 
-    private func statusSentence(current: Double, ceiling: Double, overage: Int, isExceeded: Bool, isWarning: Bool) -> String {
-        if current == 0 {
-            return "Scan bottles or run the demo to check combined daily totals."
-        }
+    private func statusSentence(current: Double, ceiling: Double, overage: Int, isExceeded: Bool, isWarning: Bool, needsReview: Bool) -> String {
         if isExceeded {
             return "Exceeds the safe daily limit by \(overage.formatted()) mg. Pause overlapping doses and call your pharmacist."
+        }
+        if needsReview {
+            return "At least one scanned label could not be verified safely (low legibility, glare, or unrecognized ingredients). Confirm doses with a pharmacist."
+        }
+        if current == 0 {
+            return "Scan bottles or run the demo to check combined daily totals."
         }
         if isWarning {
             return "Approaching the \(Int(ceiling).formatted()) mg daily limit. Avoid adding extra acetaminophen."
         }
         return "Within the safe daily limit."
+    }
+
+    // MARK: - Frontier #4: Honest Amber Unverified Label Refusal Card (Never Displays Green "All Safe")
+
+    private var unverifiedLabelReviewCard: some View {
+        let flagged = viewModel.unverifiedActiveItems
+        let reasons = flagged.map { item -> String in
+            if let reason = item.reviewReason, !reason.isEmpty {
+                return "\(item.brandName): \(reason)"
+            }
+            if item.genericIngredients.isEmpty {
+                return "\(item.brandName): Unrecognized brand or unreadable active ingredients."
+            }
+            return "\(item.brandName): Low legibility, glare, or ambiguous dosing interval."
+        }
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.title3)
+                    .foregroundStyle(DoseTheme.warningAmber)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Label needs human review — could not verify safely")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(DoseTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("MedLedger never reports \"all safe\" when glare, low legibility, cursive intervals, or unrecognized brands prevent reliable ingredient verification.")
+                        .font(.caption)
+                        .foregroundStyle(DoseTheme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(reasons, id: \.self) { line in
+                    Text("• \(line)")
+                        .font(.caption)
+                        .foregroundStyle(DoseTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(DoseTheme.softAmber.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            Text("Action: Confirm the bottle label and dosing schedule directly with a licensed pharmacist before taking.")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(DoseTheme.warningAmber)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(DoseTheme.spaceMD)
+        .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
+                .strokeBorder(DoseTheme.warningAmber.opacity(0.55), lineWidth: 1.4)
+        )
+        .shadow(color: DoseTheme.cardShadow, radius: 10, y: 4)
     }
 
     // MARK: - Clean Safety Alerts Section
@@ -179,7 +262,7 @@ public struct ReconciliationLedgerView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Safety alerts")
                 .font(.headline)
-                .foregroundStyle(MedTheme.ink)
+                .foregroundStyle(DoseTheme.ink)
 
             ForEach(viewModel.alerts) { alert in
                 AlertClinicalCard(alert: alert, viewModel: viewModel)
@@ -187,7 +270,7 @@ public struct ReconciliationLedgerView: View {
         }
     }
 
-    // MARK: - Hospital Discharge vs. Home Pill Bottles
+    // MARK: - Hospital Discharge vs. Home & Travel Pill Bottles (SwipeActionRow)
 
     private var splitPaneMedicationColumns: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -198,7 +281,7 @@ public struct ReconciliationLedgerView: View {
                         items: viewModel.dischargeItems
                     )
                     sourceColumn(
-                        title: "Home bottles",
+                        title: "Home & travel bottles",
                         items: viewModel.homeBottleItems
                     )
                 }
@@ -209,7 +292,7 @@ public struct ReconciliationLedgerView: View {
                         items: viewModel.dischargeItems
                     )
                     sourceColumn(
-                        title: "Home bottles",
+                        title: "Home & travel bottles",
                         items: viewModel.homeBottleItems
                     )
                 }
@@ -225,40 +308,68 @@ public struct ReconciliationLedgerView: View {
             HStack {
                 Text(title)
                     .font(.headline)
-                    .foregroundStyle(MedTheme.ink)
+                    .foregroundStyle(DoseTheme.ink)
                 Spacer()
                 Text("\(items.count)")
                     .font(.system(.caption, design: .monospaced).weight(.semibold))
-                    .foregroundStyle(MedTheme.secondaryInk)
+                    .foregroundStyle(DoseTheme.secondaryInk)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 3)
-                    .background(MedTheme.subtleSurface, in: Capsule())
+                    .background(DoseTheme.subtleSurface, in: Capsule())
             }
 
             if items.isEmpty {
                 Text("None scanned yet.")
                     .font(.subheadline)
-                    .foregroundStyle(MedTheme.secondaryInk)
+                    .foregroundStyle(DoseTheme.secondaryInk)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(MedTheme.spaceMD)
-                    .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous))
+                    .padding(DoseTheme.spaceMD)
+                    .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: DoseTheme.cardRadius, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous)
-                            .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: DoseTheme.cardRadius, style: .continuous)
+                            .strokeBorder(DoseTheme.borderSubtle, lineWidth: 1)
                     )
             } else {
                 ForEach(items) { item in
-                    MedicationItemCard(
-                        item: item,
-                        onToggleHeld: {
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                                viewModel.toggleItemHeld(id: item.id)
+                    SwipeActionRow(
+                        id: item.id,
+                        leading: [
+                            .init(
+                                item.held ? "Resume" : "Hold",
+                                systemImage: item.held ? "play.circle.fill" : "pause.circle.fill",
+                                tint: item.held ? DoseTheme.accentSolid : DoseTheme.warningAmberSolid
+                            ) {
+                                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                    viewModel.toggleItemHeld(id: item.id)
+                                }
                             }
-                        },
-                        onDelete: {
-                            withAnimation { viewModel.removeMedication(item) }
-                        }
-                    )
+                        ],
+                        trailing: [
+                            .init(
+                                "Remove",
+                                systemImage: "trash",
+                                tint: DoseTheme.dangerSolid,
+                                role: .destructive
+                            ) {
+                                withAnimation { viewModel.removeMedication(item) }
+                            }
+                        ],
+                        background: .clear,
+                        open: $openSwipeRowId,
+                        style: DosePiecesStyle.swipeRow
+                    ) {
+                        MedicationItemCard(
+                            item: item,
+                            onToggleHeld: {
+                                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                    viewModel.toggleItemHeld(id: item.id)
+                                }
+                            },
+                            onDelete: {
+                                withAnimation { viewModel.removeMedication(item) }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -271,37 +382,33 @@ public struct ReconciliationLedgerView: View {
         VStack(spacing: 14) {
             Image(systemName: "checklist")
                 .font(.system(size: 38, weight: .medium))
-                .foregroundStyle(MedTheme.pharmacyGreen)
+                .foregroundStyle(DoseTheme.accent)
             Text("No medications checked yet")
                 .font(.headline)
-                .foregroundStyle(MedTheme.ink)
+                .foregroundStyle(DoseTheme.ink)
             Text("Run the demo or scan home bottles against hospital discharge papers to check for hidden overlap.")
                 .font(.subheadline)
-                .foregroundStyle(MedTheme.secondaryInk)
+                .foregroundStyle(DoseTheme.secondaryInk)
                 .multilineTextAlignment(.center)
             Button {
                 Task { await viewModel.runFlagshipNorcoTylenolScenario() }
             } label: {
                 Text("Run Demo")
-                    .font(.subheadline.bold())
-                    .padding(.horizontal, 24)
-                    .frame(height: 48)
-                    .foregroundStyle(.white)
-                    .background(MedTheme.pharmacyGreen, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
+                    .padding(.horizontal, 12)
             }
+            .buttonStyle(.elastic(DosePiecesStyle.primaryButton))
         }
         .padding(28)
         .frame(maxWidth: .infinity)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
+        .glassSurface(.rect(cornerRadius: DoseTheme.outerRadius), style: DosePiecesStyle.glassCard)
         .overlay(
-            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
-                .strokeBorder(MedTheme.borderSubtle, lineWidth: 1)
+            RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
+                .strokeBorder(DoseTheme.borderSubtle, lineWidth: 1)
         )
-        .shadow(color: MedTheme.cardShadow, radius: 10, y: 4)
     }
 }
 
-// MARK: - Serene Alert Card with Compact Inline 5-Language Menu + FDA Check
+// MARK: - Serene Alert Card with SwiftPieces GlassSegments 5-Language Picker + ElasticButton Actions
 
 struct AlertClinicalCard: View {
     let alert: ReconciliationAlert
@@ -310,9 +417,9 @@ struct AlertClinicalCard: View {
 
     private var severityColor: Color {
         switch alert.severity {
-        case .critical: return MedTheme.crimson
-        case .warning: return MedTheme.warningAmber
-        case .info: return MedTheme.pharmacyGreen
+        case .critical: return DoseTheme.danger
+        case .warning: return DoseTheme.warningAmber
+        case .info: return DoseTheme.accent
         }
     }
 
@@ -320,6 +427,16 @@ struct AlertClinicalCard: View {
         alert.title
             .replacingOccurrences(of: "CRITICAL: ", with: "")
             .replacingOccurrences(of: "CRITICAL ", with: "")
+    }
+
+    private func compactLanguageLabel(_ lang: CaregiverLanguage) -> String {
+        switch lang {
+        case .english: return "EN"
+        case .spanish: return "ES"
+        case .chinese: return "中文"
+        case .bengali: return "বাংলা"
+        case .vietnamese: return "VI"
+        }
     }
 
     var body: some View {
@@ -336,15 +453,25 @@ struct AlertClinicalCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(cleanedTitle)
                         .font(.subheadline.bold())
-                        .foregroundStyle(MedTheme.ink)
+                        .foregroundStyle(DoseTheme.ink)
                     Text(alert.description)
                         .font(.caption)
-                        .foregroundStyle(MedTheme.secondaryInk)
+                        .foregroundStyle(DoseTheme.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
-            // Crisp 44pt Action Row: Listen + Compact 5-Language Menu + Check FDA
+            // SwiftPieces GlassSegments 5-Language Picker (EN · ES · 中文 · বাংলা · VI)
+            GlassSegments(
+                options: CaregiverLanguage.allCases,
+                selection: $viewModel.selectedAudioLanguage,
+                height: 34,
+                style: DosePiecesStyle.segmentsCompact
+            ) { lang in
+                compactLanguageLabel(lang)
+            }
+
+            // Crisp 44pt+ ElasticButton Action Row: Listen + Check FDA
             HStack(spacing: 8) {
                 Button {
                     Task { await viewModel.toggleCaregiverAudio(for: alert) }
@@ -353,42 +480,22 @@ struct AlertClinicalCard: View {
                         Image(systemName: isSpeaking ? "stop.fill" : "speaker.wave.2.fill")
                             .font(.caption.bold())
                             .symbolEffect(.pulse, isActive: isSpeaking)
-                        Text(isSpeaking ? "Stop" : "Listen")
-                            .font(.subheadline.bold())
+                        Text(isSpeaking ? "Stop" : "Listen (\(viewModel.selectedAudioLanguage.shortCode))")
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-                    .foregroundStyle(.white)
-                    .background(isSpeaking ? MedTheme.crimson : MedTheme.pharmacyGreen, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
                 }
-
-                // Compact 5-Language Picker Menu right beside Listen (saves vertical space)
-                Menu {
-                    ForEach(CaregiverLanguage.allCases) { lang in
-                        Button {
-                            viewModel.selectedAudioLanguage = lang
-                        } label: {
-                            HStack {
-                                Text("\(lang.nativeDisplayName) (\(lang.shortCode))")
-                                if viewModel.selectedAudioLanguage == lang {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "globe")
-                            .font(.caption)
-                        Text(viewModel.selectedAudioLanguage.shortCode)
-                            .font(.system(.caption, design: .monospaced).bold())
-                    }
-                    .foregroundStyle(MedTheme.ink)
-                    .padding(.horizontal, 12)
-                    .frame(height: 44)
-                    .background(MedTheme.subtleSurface, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
-                }
-                .accessibilityLabel("Audio language \(viewModel.selectedAudioLanguage.nativeDisplayName)")
+                .buttonStyle(
+                    .elastic(
+                        ElasticButton.Style(
+                            fill: isSpeaking ? DoseTheme.dangerSolid : DoseTheme.accentSolid,
+                            ink: .white,
+                            radius: DoseTheme.innerRadius,
+                            height: 44,
+                            padding: 12,
+                            depth: false
+                        )
+                    )
+                )
 
                 Button {
                     Task { await viewModel.escalateToFDAGrounding(alert: alert) }
@@ -401,24 +508,20 @@ struct AlertClinicalCard: View {
                                 .font(.caption.bold())
                         }
                         Text("Check FDA")
-                            .font(.subheadline.weight(.semibold))
                     }
-                    .padding(.horizontal, 14)
-                    .frame(height: 44)
-                    .foregroundStyle(MedTheme.pharmacyGreen)
-                    .background(MedTheme.softMint, in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
                 }
+                .buttonStyle(.elastic(DosePiecesStyle.softEmeraldButton))
                 .disabled(isFetchingGrounding)
             }
 
             if isSpeaking, let engine = viewModel.activeAudioEngineLabel {
                 HStack(spacing: 6) {
                     Image(systemName: "waveform")
-                        .foregroundStyle(MedTheme.pharmacyGreen)
+                        .foregroundStyle(DoseTheme.accent)
                         .symbolEffect(.variableColor.iterative)
                     Text("Playing in \(viewModel.selectedAudioLanguage.nativeDisplayName) · \(engine)")
                         .font(.caption2)
-                        .foregroundStyle(MedTheme.pharmacyGreen)
+                        .foregroundStyle(DoseTheme.accent)
                         .lineLimit(1)
                 }
             }
@@ -429,7 +532,7 @@ struct AlertClinicalCard: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(summary)
                             .font(.caption)
-                            .foregroundStyle(MedTheme.ink)
+                            .foregroundStyle(DoseTheme.ink)
                             .padding(.top, 6)
 
                         if !alert.fdaCitationUrls.isEmpty {
@@ -447,10 +550,10 @@ struct AlertClinicalCard: View {
                                                 Image(systemName: "arrow.up.right")
                                                     .font(.caption2)
                                             }
-                                            .foregroundStyle(MedTheme.pharmacyGreen)
+                                            .foregroundStyle(DoseTheme.accent)
                                             .padding(.horizontal, 10)
                                             .frame(minHeight: 38)
-                                            .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                            .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                                         }
                                     }
                                 }
@@ -460,23 +563,23 @@ struct AlertClinicalCard: View {
                 } label: {
                     Text("FDA safety notes")
                         .font(.caption.bold())
-                        .foregroundStyle(MedTheme.pharmacyGreen)
+                        .foregroundStyle(DoseTheme.accent)
                 }
                 .padding(12)
-                .background(MedTheme.softMint.opacity(0.65), in: RoundedRectangle(cornerRadius: MedTheme.innerRadius, style: .continuous))
+                .background(DoseTheme.softMint.opacity(0.65), in: RoundedRectangle(cornerRadius: DoseTheme.innerRadius, style: .continuous))
             }
         }
-        .padding(MedTheme.spaceMD)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous))
+        .padding(DoseTheme.spaceMD)
+        .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: MedTheme.outerRadius, style: .continuous)
+            RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
                 .strokeBorder(severityColor.opacity(0.35), lineWidth: 1.2)
         )
-        .shadow(color: MedTheme.cardShadow, radius: 10, y: 4)
+        .shadow(color: DoseTheme.cardShadow, radius: 10, y: 4)
     }
 }
 
-// MARK: - Airy Medication Card with Clean Active / Hold Toggle
+// MARK: - Airy Medication Card with Explicit Active/Hold Toggle + Quiet International Equivalence Pill
 
 struct MedicationItemCard: View {
     let item: MedicationItem
@@ -496,62 +599,84 @@ struct MedicationItemCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.brandName)
                         .font(.subheadline.bold())
-                        .foregroundStyle(item.held ? MedTheme.secondaryInk : MedTheme.ink)
-                        .strikethrough(item.held, color: MedTheme.secondaryInk)
+                        .foregroundStyle(item.held ? DoseTheme.secondaryInk : DoseTheme.ink)
+                        .strikethrough(item.held, color: DoseTheme.secondaryInk)
                     Text(dailyBreakdownLine)
                         .font(.system(.caption, design: .monospaced).weight(.semibold))
-                        .foregroundStyle(item.held ? MedTheme.secondaryInk : MedTheme.pharmacyGreen)
+                        .foregroundStyle(item.held ? DoseTheme.secondaryInk : DoseTheme.accent)
                 }
 
                 Spacer(minLength: 8)
 
-                // Clean Active / Hold Capsule Toggle (44pt accessible tap target)
+                // Clean Active / Hold Capsule Toggle (44pt accessible tap target, always visible alongside swipe)
                 Button(action: onToggleHeld) {
                     Text(item.held ? "Held" : "Active")
                         .font(.caption.bold())
-                        .foregroundStyle(item.held ? MedTheme.warningAmber : MedTheme.pharmacyGreen)
+                        .foregroundStyle(item.held ? DoseTheme.warningAmber : DoseTheme.accent)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                         .background(
-                            item.held ? MedTheme.softAmber : MedTheme.softMint,
+                            item.held ? DoseTheme.softAmber : DoseTheme.softMint,
                             in: Capsule()
                         )
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.elastic)
                 .accessibilityLabel(item.held ? "Resume \(item.brandName)" : "Hold \(item.brandName)")
+            }
+
+            // Quiet inline International Equivalence Pill (e.g. BD · Paracetamol ≡ US Tylenol 8 HR · SG Panadol Extend)
+            if let eqText = item.internationalEquivalencePillText {
+                HStack(spacing: 6) {
+                    Image(systemName: "globe.asia.australia.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(DoseTheme.accent)
+                        .accessibilityHidden(true)
+                    Text(eqText)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(DoseTheme.ink)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    item.isInternationalOrigin ? DoseTheme.softMint : DoseTheme.subtleSurface,
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                )
             }
 
             Text(item.sigRaw)
                 .font(.caption)
-                .foregroundStyle(MedTheme.secondaryInk)
+                .foregroundStyle(DoseTheme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
 
             if !item.adversarialEvidence.isEmpty {
                 Label("Untrusted label directive ignored", systemImage: "shield.slash.fill")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(MedTheme.crimson)
+                    .foregroundStyle(DoseTheme.danger)
             } else if item.needsHumanReview {
                 Label(item.reviewReason ?? "Needs pharmacist verification", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption2.weight(.medium))
-                    .foregroundStyle(MedTheme.warningAmber)
+                    .foregroundStyle(DoseTheme.warningAmber)
             }
 
             HStack {
                 Text(item.inferenceSource == .onDevice ? "On-device" : "Cloud fallback")
                     .font(.caption2)
-                    .foregroundStyle(MedTheme.secondaryInk)
+                    .foregroundStyle(DoseTheme.secondaryInk)
                 if !item.redactedPiiFields.isEmpty {
                     Text("· \(item.redactedPiiFields.count) personal fields hidden")
                         .font(.caption2)
-                        .foregroundStyle(MedTheme.secondaryInk)
+                        .foregroundStyle(DoseTheme.secondaryInk)
                 }
                 Spacer()
                 Button(role: .destructive, action: onDelete) {
                     Image(systemName: "trash")
                         .font(.caption)
-                        .foregroundStyle(MedTheme.secondaryInk)
+                        .foregroundStyle(DoseTheme.secondaryInk)
                         .frame(width: 32, height: 32)
                         .contentShape(Rectangle())
                 }
@@ -559,13 +684,13 @@ struct MedicationItemCard: View {
                 .accessibilityLabel("Remove \(item.brandName)")
             }
         }
-        .padding(MedTheme.spaceMD)
+        .padding(DoseTheme.spaceMD)
         .opacity(item.held ? 0.76 : 1.0)
-        .background(MedTheme.cardBackground, in: RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous))
+        .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: DoseTheme.cardRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: MedTheme.cardRadius, style: .continuous)
-                .strokeBorder(item.held ? MedTheme.warningAmber.opacity(0.45) : MedTheme.borderSubtle, lineWidth: 1)
+            RoundedRectangle(cornerRadius: DoseTheme.cardRadius, style: .continuous)
+                .strokeBorder(item.held ? DoseTheme.warningAmber.opacity(0.45) : DoseTheme.borderSubtle, lineWidth: 1)
         )
-        .shadow(color: MedTheme.cardShadow, radius: 8, y: 3)
+        .shadow(color: DoseTheme.cardShadow, radius: 8, y: 3)
     }
 }

@@ -1,11 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// F-1 Frontier iOS View: Live AR Optical PII Shield Camera
+/// F-1 Frontier iOS View: Live AR Optical PII Shield Camera (Upgraded with SwiftPieces)
 /// Streams live `AVCaptureSession` frames (or bundled bottle Live AR Preview Mode on iOS Simulator),
 /// snaps opaque clinical-slate PII redaction shields onto live video coordinates BEFORE capture,
-/// renders a 3-sector 360° Cylindrical Coverage Ring, projects instant Acetaminophen ceiling math
-/// onto a Spatial AR Safety HUD Pill, and fires CoreHaptics double-pulse warnings on conflict entry!
+/// renders a 3-sector 360° Cylindrical Coverage Ring, frames HUD controls in `GlassSurface`,
+/// uses `GlassSegments` for Simulator label preview switching, and commits via `ElasticButton`.
 public struct LiveARScannerView: View {
     @Bindable var viewModel: LedgerViewModel
     @Environment(\.dismiss) private var dismiss
@@ -14,9 +14,16 @@ public struct LiveARScannerView: View {
     @State private var didTriggerCriticalHaptic = false
     @State private var pulseCriticalHUD = false
     @State private var isCommitting = false
+    @State private var selectedSimulatorFixtureId: String = "fixture-norco-5-325"
 
     public init(viewModel: LedgerViewModel) {
         self.viewModel = viewModel
+    }
+
+    private var simulatorPreviewFixtures: [BundledFixture] {
+        let preferred = ["fixture-norco-5-325", "fixture-tylenol-500", "fixture-bd-napa-extend", "fixture-discharge-sheet"]
+        let matched = preferred.compactMap { id in viewModel.bundledFixtures.first(where: { $0.id == id }) }
+        return matched.isEmpty ? Array(viewModel.bundledFixtures.prefix(3)) : matched
     }
 
     private var projectedCumulativeApapMg: Double {
@@ -43,6 +50,9 @@ public struct LiveARScannerView: View {
             VStack(spacing: 12) {
                 topControlBar
                 spatialSafetyHUDPill
+                if cameraSession.isLowLegibilityFrame {
+                    lowLegibilityARRefusalBanner
+                }
                 Spacer()
                 bottomCoverageAndCommitDock
             }
@@ -51,11 +61,19 @@ public struct LiveARScannerView: View {
         }
         .background(Color.black.ignoresSafeArea())
         .onAppear {
-            let initialFixture = viewModel.selectedFixture ?? viewModel.bundledFixtures.first
+            let initialFixture = viewModel.selectedFixture ?? simulatorPreviewFixtures.first
+            if let id = initialFixture?.id {
+                selectedSimulatorFixtureId = id
+            }
             cameraSession.start(defaultFixture: initialFixture)
         }
         .onDisappear {
             cameraSession.stop()
+        }
+        .onChange(of: selectedSimulatorFixtureId) { _, newId in
+            if let fixture = simulatorPreviewFixtures.first(where: { $0.id == newId }) {
+                cameraSession.switchSimulatorFixture(fixture)
+            }
         }
         .onChange(of: isProjectedCriticalBreach) { _, breached in
             if breached && !didTriggerCriticalHaptic {
@@ -102,7 +120,7 @@ public struct LiveARScannerView: View {
             // Subtle clinical viewfinder framing brackets
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(
-                    isProjectedCriticalBreach ? MedTheme.criticalCoral.opacity(0.8) : MedTheme.vibrantTeal.opacity(0.65),
+                    isProjectedCriticalBreach ? DoseTheme.danger.opacity(0.85) : DoseTheme.vibrantTeal.opacity(0.7),
                     style: StrokeStyle(lineWidth: 2, dash: [14, 8])
                 )
                 .padding(.horizontal, 20)
@@ -123,17 +141,17 @@ public struct LiveARScannerView: View {
 
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(MedTheme.clinicalSlate.opacity(0.96))
+                        .fill(DoseTheme.clinicalSlate.opacity(0.96))
                         .overlay(
                             RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .strokeBorder(MedTheme.vibrantTeal, lineWidth: 1.5)
+                                .strokeBorder(DoseTheme.vibrantTeal, lineWidth: 1.5)
                         )
-                        .shadow(color: MedTheme.vibrantTeal.opacity(0.45), radius: 6)
+                        .shadow(color: DoseTheme.vibrantTeal.opacity(0.45), radius: 6)
 
                     HStack(spacing: 4) {
                         Image(systemName: "lock.fill")
                             .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(MedTheme.vibrantTeal)
+                            .foregroundStyle(DoseTheme.vibrantTeal)
                         Text("REDACTED // \(region.fieldType)")
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .foregroundStyle(.white)
@@ -149,7 +167,7 @@ public struct LiveARScannerView: View {
         .animation(.spring(response: 0.25, dampingFraction: 0.85), value: cameraSession.liveRedactedRegions)
     }
 
-    // MARK: - Top Control & Telemetry Strip
+    // MARK: - Top Control & Telemetry Strip (GlassSurface)
 
     private var topControlBar: some View {
         HStack(spacing: 10) {
@@ -161,14 +179,15 @@ public struct LiveARScannerView: View {
                     .font(.headline.bold())
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
-                    .background(.ultraThinMaterial, in: Circle())
+                    .background(.white.opacity(0.14), in: Circle())
             }
+            .buttonStyle(.elastic)
             .accessibilityLabel("Close live camera")
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(MedTheme.vibrantTeal)
+                        .fill(DoseTheme.vibrantTeal)
                         .frame(width: 7, height: 7)
                         .accessibilityHidden(true)
                     Text(cameraSession.isSimulatorPreviewMode ? "Live AR preview" : "Live privacy camera")
@@ -177,7 +196,7 @@ public struct LiveARScannerView: View {
                 }
                 Text(String(format: "%.1f Hz · %d fields hidden · 0 B sent", cameraSession.currentFps, cameraSession.liveRedactedRegions.count))
                     .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(.white.opacity(0.82))
             }
 
             Spacer()
@@ -187,14 +206,14 @@ public struct LiveARScannerView: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(MedTheme.pharmacyGreenSolid, in: Capsule())
+                .background(DoseTheme.accentSolid, in: Capsule())
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(MedTheme.clinicalSlate.opacity(0.84), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .glassSurface(.rect(cornerRadius: 16), tint: DoseTheme.clinicalSlate.opacity(0.84))
     }
 
-    // MARK: - Floating Spatial AR Safety HUD Pill
+    // MARK: - Floating Spatial AR Safety HUD Pill (GlassSurface)
 
     private var spatialSafetyHUDPill: some View {
         let ceiling = viewModel.acetaminophenCeilingMg
@@ -203,7 +222,7 @@ public struct LiveARScannerView: View {
 
         return HStack(spacing: 10) {
             Circle()
-                .fill(isProjectedCriticalBreach ? MedTheme.criticalCoral : MedTheme.verifiedEmerald)
+                .fill(isProjectedCriticalBreach ? DoseTheme.dangerSolid : DoseTheme.vibrantTeal)
                 .frame(width: 11, height: 11)
                 .scaleEffect(pulseCriticalHUD ? 1.35 : 1.0)
 
@@ -225,7 +244,7 @@ public struct LiveARScannerView: View {
                 if let brand = cameraSession.liveDetectedBrand {
                     Text("Spotted: \(brand)")
                         .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.82))
+                        .foregroundStyle(.white.opacity(0.84))
                 }
             }
 
@@ -239,40 +258,71 @@ public struct LiveARScannerView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(
-            (isProjectedCriticalBreach ? MedTheme.criticalCoral : MedTheme.clinicalSlate).opacity(0.92),
-            in: Capsule()
+        .glassSurface(
+            .capsule,
+            tint: (isProjectedCriticalBreach ? DoseTheme.dangerSolid : DoseTheme.clinicalSlate).opacity(0.92)
         )
         .overlay(
             Capsule()
                 .strokeBorder(
-                    isProjectedCriticalBreach ? Color.white.opacity(0.65) : MedTheme.vibrantTeal.opacity(0.6),
+                    isProjectedCriticalBreach ? Color.white.opacity(0.65) : DoseTheme.vibrantTeal.opacity(0.6),
                     lineWidth: 1.5
                 )
         )
-        .shadow(color: (isProjectedCriticalBreach ? MedTheme.criticalCoral : MedTheme.clinicalSlate).opacity(0.45), radius: 12)
     }
 
-    // MARK: - Bottom 360° Cylindrical Coverage Ring + Simulator Switcher + Commit CTA
+    // MARK: - Frontier #4: Live AR Low-Legibility Refusal Banner (< 12 Readable Chars)
+
+    private var lowLegibilityARRefusalBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "sun.max.trianglebadge.exclamationmark")
+                .font(.subheadline.bold())
+                .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("LOW LEGIBILITY · \(cameraSession.readableCharacterCount) CHARS READ")
+                    .font(.system(.caption2, design: .monospaced).bold())
+                    .foregroundStyle(.white)
+                Text("Hold steady or tilt away from glare — MedLedger refuses to guess doses on unreadable labels.")
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .glassSurface(.rect(cornerRadius: 14), tint: DoseTheme.warningAmberSolid.opacity(0.92))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.4), lineWidth: 1)
+        )
+    }
+
+    // MARK: - Bottom 360° Cylindrical Coverage Ring + GlassSegments Switcher + ElasticButton Commit CTA
 
     private var bottomCoverageAndCommitDock: some View {
-        VStack(spacing: 12) {
-            if cameraSession.isSimulatorPreviewMode {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(viewModel.bundledFixtures.prefix(3)) { fixture in
-                            let active = cameraSession.simulatorActiveFixture?.id == fixture.id
-                            Button {
-                                cameraSession.switchSimulatorFixture(fixture)
-                            } label: {
-                                Text(fixture.id == "fixture-norco-5-325" ? "Bottle: Norco 5/325" : (fixture.id == "fixture-tylenol-500" ? "Bottle: Tylenol 500" : "Discharge Sheet"))
-                                    .font(.caption2.bold())
-                                    .foregroundStyle(active ? MedTheme.clinicalSlate : .white)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
-                                    .background(active ? .white : .white.opacity(0.16), in: Capsule())
-                            }
-                        }
+        let simIds = simulatorPreviewFixtures.map(\.id)
+        return VStack(spacing: 12) {
+            if cameraSession.isSimulatorPreviewMode, !simIds.isEmpty {
+                GlassSegments(
+                    options: simIds,
+                    selection: $selectedSimulatorFixtureId,
+                    height: 34,
+                    style: GlassSegmentsStyle(
+                        track: Color.white.opacity(0.14),
+                        ink: .white.opacity(0.8),
+                        selectedInk: .white,
+                        indicatorTint: DoseTheme.accentSolid,
+                        indicatorSurface: DoseTheme.accentSolid,
+                        font: .caption2.weight(.semibold)
+                    )
+                ) { id in
+                    switch id {
+                    case "fixture-norco-5-325": return "Norco"
+                    case "fixture-tylenol-500": return "Tylenol"
+                    case "fixture-bd-napa-extend": return "Napa BD"
+                    case "fixture-discharge-sheet": return "Discharge"
+                    default: return "Bottle"
                     }
                 }
             }
@@ -289,7 +339,7 @@ public struct LiveARScannerView: View {
                             .foregroundStyle(.white)
                         Text("360°")
                             .font(.system(size: 8, weight: .bold, design: .monospaced))
-                            .foregroundStyle(MedTheme.vibrantTeal)
+                            .foregroundStyle(DoseTheme.vibrantTeal)
                     }
                 }
                 .frame(width: 56, height: 56)
@@ -323,22 +373,19 @@ public struct LiveARScannerView: View {
             } label: {
                 HStack(spacing: 8) {
                     if isCommitting {
-                        ProgressView().tint(MedTheme.clinicalSlate)
+                        ProgressView().tint(DoseTheme.clinicalSlate)
                     } else {
                         Image(systemName: "checkmark.shield.fill")
                     }
                     Text("Commit Redacted Frame to Ledger")
-                        .font(.subheadline.bold())
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .foregroundStyle(MedTheme.clinicalSlate)
-                .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
+            .buttonStyle(.elastic(DosePiecesStyle.whiteHeroButton))
             .disabled(isCommitting)
         }
         .padding(14)
-        .background(MedTheme.clinicalSlate.opacity(0.9), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .glassSurface(.rect(cornerRadius: 20), tint: DoseTheme.clinicalSlate.opacity(0.9))
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(.white.opacity(0.14), lineWidth: 1)
@@ -349,7 +396,7 @@ public struct LiveARScannerView: View {
         Circle()
             .trim(from: CGFloat((startDeg + 90) / 360.0), to: CGFloat((endDeg + 90) / 360.0))
             .stroke(
-                filled ? MedTheme.vibrantTeal : Color.white.opacity(0.22),
+                filled ? DoseTheme.vibrantTeal : Color.white.opacity(0.22),
                 style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
             )
             .rotationEffect(.degrees(-90))
@@ -364,7 +411,7 @@ public struct LiveARScannerView: View {
                 .font(.system(size: 9, weight: .semibold))
                 .lineLimit(1)
         }
-        .foregroundStyle(done ? MedTheme.vibrantTeal : .white.opacity(0.62))
+        .foregroundStyle(done ? DoseTheme.vibrantTeal : .white.opacity(0.62))
     }
 
     private func fireCriticalDoublePulseHaptic() {

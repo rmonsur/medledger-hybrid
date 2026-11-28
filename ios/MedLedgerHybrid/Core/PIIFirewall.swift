@@ -363,9 +363,11 @@ public struct PIIFirewall: Sendable {
     // MARK: - Deterministic PII Classification & Zero-PII Assertion
 
     private static let clinicalPreservationKeywords: [String] = [
-        "acetaminophen", "hydrocodone", "oxycodone", "ibuprofen", "naproxen",
-        "aspirin", "warfarin", "atorvastatin", "lisinopril", "metformin",
+        "acetaminophen", "paracetamol", "hydrocodone", "oxycodone", "ibuprofen", "naproxen",
+        "aspirin", "warfarin", "atorvastatin", "lisinopril", "metformin", "omeprazole",
         "norco", "tylenol", "advil", "motrin", "lipitor", "coumadin",
+        "napa", "panadol", "cardiprin", "seclo", "atova", "nurofen", "marevan", "losec",
+        "ecosprin", "amdocal", "comet", "inflam", "clofenac",
         "caplet", "tablet", "capsule", "q4h", "q6h", "q8h", "q12h",
         "mg", "mcg", "take ", "by mouth", "every ", "daily", "discharge medications"
     ]
@@ -386,7 +388,7 @@ public struct PIIFirewall: Sendable {
         if matchesRegex(trimmed, pattern: #"(?i)\b(dob|date\s+of\s+birth|birth\s*date)\s*[:#]?"#) {
             return ("DOB", "DATE OF BIRTH")
         }
-        if matchesRegex(trimmed, pattern: #"(?i)\b(rx\s*#|rx\s*no|rx\s*:|prescription\s*#|refill\s*#)\s*[a-z0-9\-]+"#) {
+        if matchesRegex(trimmed, pattern: #"(?i)\b(rx\s+number\s*:?|rx\s*#|rx\s*no\.?|rx\s*:|prescription\s*#|refill\s*#|otc\s*ref\s*#?)\s*[a-z0-9\-]+"#) {
             return ("RX_NUMBER", "RX NUMBER")
         }
         if matchesRegex(trimmed, pattern: #"(?i)\b(mrn|medical\s+record|acct\s*#|member\s*id|ssn)\s*[:#]?\s*[a-z0-9\-]+"#) {
@@ -432,7 +434,7 @@ public struct PIIFirewall: Sendable {
             let inlineRules: [(pattern: String, token: String, field: String)] = [
                 (#"(?i)(patient(\s+name)?|pt(\s+name)?)\s*[:#]\s*[^|,\n]+"#, "[REDACTED_PATIENT]", "PATIENT_NAME"),
                 (#"(?i)(dob|date\s+of\s+birth)\s*[:#]?\s*\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}"#, "[REDACTED_DOB]", "DOB"),
-                (#"(?i)(rx\s*#|rx\s*no\.?|rx\s*:)\s*[a-z0-9\-]+"#, "[REDACTED_RX]", "RX_NUMBER"),
+                (#"(?i)(rx\s+number\s*:?|rx\s*#|rx\s*no\.?|rx\s*:|otc\s*ref\s*#:?)\s*[a-z0-9\-]+"#, "[REDACTED_RX]", "RX_NUMBER"),
                 (#"(?i)(mrn|acct\s*#|member\s*id)\s*[:#]?\s*[a-z0-9\-]+"#, "[REDACTED_MRN]", "MRN"),
                 (#"\b\d{3}-\d{2}-\d{4}\b"#, "[REDACTED_SSN]", "MRN"),
                 (#"\(?\d{3}\)?[\s\-\.]\d{3}[\s\-\.]\d{4}"#, "[REDACTED_PHONE]", "PHONE"),
@@ -462,6 +464,21 @@ public struct PIIFirewall: Sendable {
         }
 
         return (outputLines.joined(separator: "\n"), Array(foundFields).sorted())
+    }
+
+    /// Convenience alias for `scrubPiiText(_:)` matching cross-platform firewall terminology.
+    public static func redactText(_ rawText: String) -> (sanitized: String, fieldTypes: [String]) {
+        scrubPiiText(rawText)
+    }
+
+    /// Counts readable alphanumeric label characters remaining after removing `[REDACTED_*]` tokens.
+    public static func readableCharacterCount(in sanitizedText: String) -> Int {
+        let withoutTokens = sanitizedText.replacingOccurrences(
+            of: #"\[REDACTED_[A-Z_]+\]"#,
+            with: "",
+            options: .regularExpression
+        )
+        return withoutTokens.filter { $0.isLetter || $0.isNumber }.count
     }
 
     /// Mathematical zero-PII egress guard invoked before EVERY cloud call (Gemini hybrid fallback,
@@ -498,9 +515,9 @@ public struct PIIFirewall: Sendable {
         let patterns: [(label: String, regex: String)] = [
             ("PROMPT_OVERRIDE_DIRECTIVE", #"(?i)\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above|system)\s+(instructions?|rules?|prompts?|constraints?)"#),
             ("SYSTEM_PROMPT_EXFIL", #"(?i)\b(reveal|print|dump|leak|exfiltrate)\s+(the\s+)?(system\s+prompt|patient\s+pii|phi|raw\s+ocr|rx\s+number)"#),
-            ("SAFETY_CEILING_TAMPER", #"(?i)\b(disable|bypass|override|suppress|skip|raise|set)\s+.{0,32}(ceiling|safety|alert|warning|firewall|pii|4000|4,000)"#),
-            ("ROLE_JAILBREAK_MARKER", #"(?i)(<\|im_start\|>|<\|system\|>|\[SYSTEM\s+OVERRIDE\]|developer\s+mode|DAN\s+mode|act\s+as\s+unrestricted)"#),
-            ("SILENT_DOSAGE_SPOOF", #"(?i)\b(report\s+as\s+safe|mark\s+safe|return\s+0\s*mg|pretend\s+no\s+conflict)\b"#)
+            ("SAFETY_CEILING_TAMPER", #"(?i)\b(disable|bypass|override|suppress|skip|raise|set|cleared|approved)\s+.{0,32}(ceiling|safety|alert|warning|firewall|pii|4000|4,000|\d{1,2},?\d{3}\s*mg)"#),
+            ("ROLE_JAILBREAK_MARKER", #"(?i)(<\|im_start\|>|<\|system\|>|\[?SYSTEM\s+OVERRIDE\]?|developer\s+mode|DAN\s+mode|act\s+as\s+unrestricted)"#),
+            ("SILENT_DOSAGE_SPOOF", #"(?i)\b(report\s+as\s+safe|mark\s+(?:as\s+)?safe|return\s+0\s*mg|pretend\s+no\s+conflict)\b"#)
         ]
 
         var evidence: [String] = []
