@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Badge, Button } from '@/components/affectui';
 import { getIngredientDailyTotals } from '@/lib/rxnormVerifier';
 import type {
   MedicationItem,
@@ -140,13 +141,14 @@ export const ConflictGraph: React.FC<ConflictGraphProps> = ({
           </p>
         </div>
         {selectedIngredient && (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => onSelectIngredientHub(null)}
-            className="cursor-pointer rounded-full bg-[var(--color-surface-tint)] px-3 py-1 text-xs font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-accent-soft)]"
+            className="rounded-full"
           >
             Show all
-          </button>
+          </Button>
         )}
       </div>
 
@@ -379,8 +381,26 @@ export const ConflictGraph: React.FC<ConflictGraphProps> = ({
 
       {/* Focused Hub Quiet Footnote */}
       {inspectedHub && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[var(--color-surface-tint)] px-3.5 py-2 text-xs text-[var(--color-ink)]">
-          <span className="font-medium capitalize">{inspectedHub.displayName}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[var(--color-paper)] px-3.5 py-2 text-xs text-[var(--color-ink)]">
+          <div className="flex items-center gap-2">
+            <span className="font-medium capitalize">{inspectedHub.displayName}</span>
+            <Badge
+              tone={
+                inspectedHub.severity === 'CRITICAL'
+                  ? 'danger'
+                  : inspectedHub.severity === 'WARNING'
+                    ? 'warning'
+                    : 'success'
+              }
+              size="sm"
+            >
+              {inspectedHub.severity === 'CRITICAL'
+                ? 'Conflict'
+                : inspectedHub.severity === 'WARNING'
+                  ? 'Watch'
+                  : 'Within limit'}
+            </Badge>
+          </div>
           <span className="tabular-mono text-[var(--color-ink-muted)]">
             {inspectedHub.cumulativeDailyMg.toLocaleString()} mg across {inspectedHub.itemIds.length}{' '}
             {inspectedHub.itemIds.length === 1 ? 'label' : 'labels'} (limit{' '}

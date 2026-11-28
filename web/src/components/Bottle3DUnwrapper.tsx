@@ -8,6 +8,7 @@ import {
   ScanLine,
   ShieldAlert,
 } from 'lucide-react';
+import { Badge, Button } from '@/components/affectui';
 import type { PiiRegion } from '@/types/medledger';
 
 export interface Bottle3DUnwrapperProps {
@@ -447,19 +448,22 @@ export const Bottle3DUnwrapper: React.FC<Bottle3DUnwrapperProps> = ({
           </div>
         )}
 
-        {/* Calm Sentence-Case Corner Pills */}
-        <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-full bg-[var(--color-surface)]/92 px-2.5 py-0.5 tabular-mono text-[11px] font-medium text-[var(--color-ink)] shadow-2xs">
+        {/* Calm AffectUI Corner Badges */}
+        <Badge
+          tone="neutral"
+          size="sm"
+          className="pointer-events-none absolute top-2.5 left-2.5 !bg-[var(--color-surface)]/95 tabular-mono shadow-2xs"
+        >
           {rotationDeg > 0 ? `+${Math.round(rotationDeg)}°` : `${Math.round(rotationDeg)}°`}
-        </span>
-        <span
-          className={`pointer-events-none absolute top-2.5 right-2.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-            glareOccluded
-              ? 'bg-[var(--color-warn-soft)] text-[var(--color-warn)]'
-              : 'bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
-          }`}
+        </Badge>
+        <Badge
+          tone={glareOccluded ? 'warning' : 'success'}
+          size="sm"
+          dot
+          className="pointer-events-none absolute top-2.5 right-2.5"
         >
           {glareOccluded ? 'Glare at center' : 'Clear angle'}
-        </span>
+        </Badge>
 
         <span className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-[var(--color-ink)]/82 px-2.5 py-0.5 text-[11px] font-medium text-white">
           <MoveHorizontal className="h-3 w-3 text-[#6EE7B7]" strokeWidth={2} aria-hidden="true" />
@@ -468,7 +472,7 @@ export const Bottle3DUnwrapper: React.FC<Bottle3DUnwrapperProps> = ({
       </div>
 
       {/* Tactile Controls Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[var(--color-surface-tint)] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[var(--color-paper)] px-3 py-2">
         <div className="flex min-w-[120px] flex-1 items-center gap-2.5">
           <label
             htmlFor="bottle-yaw-slider"
@@ -490,37 +494,31 @@ export const Bottle3DUnwrapper: React.FC<Bottle3DUnwrapperProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setShowRedactedShields((prev) => !prev)}
-            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-2.5 text-xs font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-paper)]"
+            icon={
+              showRedactedShields ? (
+                <EyeOff className="h-3.5 w-3.5 text-[var(--color-accent)]" strokeWidth={1.75} />
+              ) : (
+                <Eye className="h-3.5 w-3.5 text-[var(--color-warn)]" strokeWidth={1.75} />
+              )
+            }
           >
-            {showRedactedShields ? (
-              <>
-                <EyeOff className="h-3.5 w-3.5 text-[var(--color-accent)]" strokeWidth={1.75} aria-hidden="true" />
-                <span>Private hidden</span>
-              </>
-            ) : (
-              <>
-                <Eye className="h-3.5 w-3.5 text-[var(--color-warn)]" strokeWidth={1.75} aria-hidden="true" />
-                <span>Original</span>
-              </>
-            )}
-          </button>
+            {showRedactedShields ? 'Private hidden' : 'Original'}
+          </Button>
 
-          <button
-            type="button"
-            onClick={handleAutoSpinUnwrap}
+          <Button
+            variant="primary"
+            size="sm"
+            loading={isAutoSpinning}
             disabled={isAutoSpinning}
-            className="pressable inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-[var(--color-ink)] px-3 text-xs font-medium text-white hover:bg-[#22352F] active:scale-[0.96] disabled:opacity-60"
+            onClick={handleAutoSpinUnwrap}
+            icon={<RotateCw className="h-3.5 w-3.5" strokeWidth={1.75} />}
           >
-            <RotateCw
-              className={`h-3.5 w-3.5 text-[#6EE7B7] ${isAutoSpinning ? 'animate-spin' : ''}`}
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <span>{isAutoSpinning ? 'Unwrapping...' : 'Unwrap 3 angles'}</span>
-          </button>
+            {isAutoSpinning ? 'Unwrapping...' : 'Unwrap 3 angles'}
+          </Button>
         </div>
       </div>
 

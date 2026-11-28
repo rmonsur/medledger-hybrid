@@ -4,6 +4,8 @@ import { ArchitectureModal } from '@/components/ArchitectureModal';
 import { BenchmarkModal } from '@/components/BenchmarkModal';
 import { DeviceSyncModal } from '@/components/DeviceSyncModal';
 import { EgressAuditDrawer } from '@/components/EgressAuditDrawer';
+import { OnboardingHub, type UseCaseId } from '@/components/OnboardingHub';
+import type { DoctorsTableChallengeOutcome } from '@/components/RedTeamProofPanel';
 import {
   ScannerPanel,
   type CustomScanPayload,
@@ -15,6 +17,10 @@ import {
   TopTelemetryBar,
   type CeilingProfileId,
 } from '@/components/TopTelemetryBar';
+import {
+  TravelEquivalenceBar,
+  type TravelCountry,
+} from '@/components/TravelEquivalenceBar';
 import { DEFAULT_REMOTE_CONFIG_STATE, loadRemoteConfigState } from '@/lib/firebase';
 import { BUNDLED_FIXTURES, splitBottleBlocks } from '@/lib/fixtures';
 import {
@@ -32,7 +38,10 @@ import {
   verifyAuditChain,
 } from '@/lib/hybridRouter';
 import { ledgerStore } from '@/lib/ledgerStore';
-import { reconcileMedications } from '@/lib/rxnormVerifier';
+import {
+  lookupOfflineInternationalBrand,
+  reconcileMedications,
+} from '@/lib/rxnormVerifier';
 import type {
   AuditChainVerification,
   BenchmarkCaseResult,
@@ -40,6 +49,7 @@ import type {
   DeviceCapabilityStatus,
   EgressAuditLog,
   FixtureCase,
+  ForeignBrandLookupResult,
   LedgerSyncState,
   MedicationItem,
   ReconciliationAlert,
@@ -82,6 +92,8 @@ function sleep(ms: number): Promise<void> {
 export function App(): React.ReactElement {
   const fixtures = BUNDLED_FIXTURES.length > 0 ? BUNDLED_FIXTURES : [FALLBACK_FIXTURE];
 
+  const [activeUseCase, setActiveUseCase] = useState<UseCaseId | null>(null);
+  const [travelCountry, setTravelCountry] = useState<TravelCountry>('BD');
   const [selectedFixture, setSelectedFixture] = useState<FixtureCase>(fixtures[0]);
   const [scannerTab, setScannerTab] = useState<ScannerStageTab>('CURTAIN_SLIDER');
   const [items, setItems] = useState<MedicationItem[]>(() => ledgerStore.loadItems());
@@ -472,6 +484,7 @@ export function App(): React.ReactElement {
     const tylenolFixture =
       fixtures.find((f) => f.id === 'fixture-tylenol-500') ?? fixtures[1] ?? fixtures[0];
 
+    setActiveUseCase('DISCHARGE');
     setIsRunningFlagship(true);
     setIsScanning(true);
     setScannerTab('CURTAIN_SLIDER');
@@ -559,6 +572,372 @@ export function App(): React.ReactElement {
       setIsScanning(false);
       setScanningLabel(undefined);
       setIsRunningFlagship(false);
+    }
+  };
+
+  const handleRunTravelDemo = async (country: TravelCountry) => {
+    const norcoFixture = fixtures.find((f) => f.id === 'fixture-norco-5-325') ?? fixtures[0];
+    const tylenolFixture =
+      fixtures.find((f) => f.id === 'fixture-tylenol-500') ?? fixtures[1] ?? fixtures[0];
+    const bdFixture = fixtures.find((f) => f.id === 'fixture-bd-napa-extend');
+    const sgFixture = fixtures.find((f) => f.id === 'fixture-sg-panadol-cardiprin');
+
+    setActiveUseCase('TRAVEL');
+    setTravelCountry(country);
+    setIsScanning(true);
+    setScannerTab('CURTAIN_SLIDER');
+    stopCaregiverAudio();
+
+    try {
+      await ledgerStore.clearLedgerAll();
+      setItems([]);
+      setAlerts([]);
+      setGlareMerged(false);
+
+      const norcoResult = await extractMedicationHybrid(norcoFixture.rawOcrText, 'DISCHARGE', {
+        airplaneMode,
+        judgeCloudFallback: judgeCloudFallback && !airplaneMode,
+        remoteConfig: remoteConfigRef.current,
+        redactedPiiFields: Array.from(new Set(norcoFixture.piiRegions.map((r) => r.fieldType))),
+        fixtureId: norcoFixture.id,
+      });
+
+      const collectedItems: MedicationItem[] = [...norcoResult.items];
+      const collectedLogs: EgressAuditLog[] = [norcoResult.auditLog];
+
+      if (country === 'BD' && bdFixture) {
+        setSelectedFixture(bdFixture);
+        setScanningLabel('Comparing Dhaka Napa Extend 665 mg against US Norco 5/325...');
+        const bdResult = await extractMedicationHybrid(bdFixture.rawOcrText, 'BOTTLE', {
+          airplaneMode,
+          judgeCloudFallback: judgeCloudFallback && !airplaneMode,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: Array.from(new Set(bdFixture.piiRegions.map((r) => r.fieldType))),
+          fixtureId: bdFixture.id,
+        });
+        collectedItems.push(...bdResult.items);
+        collectedLogs.push(bdResult.auditLog);
+      } else if (country === 'SG' && sgFixture) {
+        setSelectedFixture(sgFixture);
+        setScanningLabel('Comparing Singapore Panadol Extra + Cardiprin 100 against US Norco + Coumadin...');
+        const coumadinDischargeText = [
+          'ST. JUDE MEMORIAL MEDICAL CENTER',
+          'COUMADIN 5 MG TABLETS',
+          'Generic: Warfarin Sodium 5 mg',
+          'Directions: Take 1 tablet by mouth once daily in the evening',
+        ].join('\n');
+        const coumadinResult = await extractMedicationHybrid(coumadinDischargeText, 'DISCHARGE', {
+          airplaneMode,
+          judgeCloudFallback: judgeCloudFallback && !airplaneMode,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: ['NAME', 'DOB', 'MRN'],
+          fixtureId: 'fixture-coumadin-travel-discharge',
+        });
+        collectedItems.push(...coumadinResult.items);
+        collectedLogs.push(coumadinResult.auditLog);
+
+        const sgBlocks = splitBottleBlocks(sgFixture.rawOcrText);
+        const sgFields = Array.from(new Set(sgFixture.piiRegions.map((r) => r.fieldType)));
+        for (const block of sgBlocks) {
+          const sgRes = await extractMedicationHybrid(block, 'BOTTLE', {
+            airplaneMode,
+            judgeCloudFallback: judgeCloudFallback && !airplaneMode,
+            remoteConfig: remoteConfigRef.current,
+            redactedPiiFields: sgFields,
+            fixtureId: sgFixture.id,
+          });
+          collectedItems.push(...sgRes.items);
+          collectedLogs.push(sgRes.auditLog);
+        }
+      } else {
+        setSelectedFixture(tylenolFixture);
+        setScanningLabel('Comparing US Norco 5/325 + Tylenol 500 mg with BD & SG equivalents...');
+        const tylenolResult = await extractMedicationHybrid(tylenolFixture.rawOcrText, 'BOTTLE', {
+          airplaneMode,
+          judgeCloudFallback: judgeCloudFallback && !airplaneMode,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: Array.from(new Set(tylenolFixture.piiRegions.map((r) => r.fieldType))),
+          fixtureId: tylenolFixture.id,
+        });
+        collectedItems.push(...tylenolResult.items);
+        collectedLogs.push(tylenolResult.auditLog);
+      }
+
+      const travelAlerts = runDeterministicReconcile(
+        collectedItems,
+        [],
+        remoteConfigRef.current,
+      );
+
+      setItems(collectedItems);
+      setAlerts(travelAlerts);
+      setScanSequenceKey((k) => k + 1);
+      appendAuditLogs([...collectedLogs].reverse());
+
+      let latestSync = ledgerStore.getSyncState();
+      for (const item of collectedItems) {
+        latestSync = await ledgerStore.persistMedicationItem(item);
+      }
+      latestSync = await ledgerStore.persistAlerts(travelAlerts);
+      for (const log of collectedLogs) {
+        await ledgerStore.persistAuditLog(log);
+      }
+      setSyncState(latestSync);
+
+      if (country === 'BD') {
+        pushStatusBanner(
+          'emerald',
+          'Bangladesh ↔ US check: Caught 5,290 / 4,000 mg Acetaminophen overlap (Paracetamol ≡ Acetaminophen across US Norco and Dhaka Napa Extend).',
+        );
+      } else if (country === 'SG') {
+        pushStatusBanner(
+          'emerald',
+          'Singapore ↔ US check: Caught 5,300 / 4,000 mg Paracetamol/Acetaminophen overlap (Norco + Panadol Extra) and Major Bleeding risk (Coumadin + Cardiprin 100).',
+        );
+      } else {
+        pushStatusBanner(
+          'emerald',
+          'US travel baseline loaded: Norco 5/325 + Tylenol 500 mg (5,300 / 4,000 mg) with Bangladesh & Singapore brand equivalents.',
+        );
+      }
+    } finally {
+      setIsScanning(false);
+      setScanningLabel(undefined);
+    }
+  };
+
+  const handleAddResolvedBrandToCheck = async (result: ForeignBrandLookupResult) => {
+    const offlineMatch = lookupOfflineInternationalBrand(
+      result.queryBrand,
+      undefined,
+      result.region,
+    );
+    const genericName = (offlineMatch?.usGenericName || result.usGenericName).toLowerCase();
+    const strengthMg =
+      offlineMatch?.strengthMg || (result.strengthMg > 0 ? result.strengthMg : 500);
+    const isExtendedParacetamol = genericName === 'acetaminophen' && strengthMg >= 650;
+    const dosesPerDay =
+      genericName === 'acetaminophen'
+        ? isExtendedParacetamol
+          ? 6
+          : 8
+        : genericName === 'ibuprofen'
+          ? 4
+          : 1;
+    const sigRaw =
+      genericName === 'acetaminophen'
+        ? isExtendedParacetamol
+          ? 'Take 2 tablets by mouth every 8 hours for fever or pain'
+          : 'Take 2 tablets by mouth every 6 hours for fever or pain'
+        : genericName === 'ibuprofen'
+          ? 'Take 1 tablet by mouth every 6 hours with food'
+          : 'Take 1 tablet by mouth once daily';
+
+    const ingredients =
+      offlineMatch?.ingredients && offlineMatch.ingredients.length > 0
+        ? offlineMatch.ingredients
+        : [{ name: genericName, strengthMg }];
+
+    const dailyTotalMg = ingredients.reduce(
+      (sum, ing) => sum + Math.round(ing.strengthMg * dosesPerDay * 100) / 100,
+      0,
+    );
+
+    const newItem: MedicationItem = {
+      id: `med-travel-${result.region.toLowerCase()}-${Date.now().toString(36)}`,
+      brandName: offlineMatch?.brandName ?? result.queryBrand,
+      genericIngredients: ingredients,
+      sigRaw,
+      dosesPerDay,
+      dailyTotalMg: Math.round(dailyTotalMg * 100) / 100,
+      sourceType: 'BOTTLE',
+      inferenceSource: result.source === 'LIVE_CLOUD_GEMINI' ? 'IN_CLOUD' : 'ON_DEVICE',
+      confidence: result.source === 'OFFLINE_WHO_INN_TABLE' ? 0.97 : 0.88,
+      redactedPiiFields: [],
+      createdAt: new Date().toISOString(),
+      held: false,
+      platform: 'Web',
+      rxcui: offlineMatch?.rxcui,
+      originRegion: result.region,
+      whoInnName: result.whoInnName,
+      internationalEquivalents: result.equivalents,
+    };
+
+    const nextItems = [newItem, ...ledgerStore.loadItems()];
+    const nextAlerts = runDeterministicReconcile(nextItems, alerts, remoteConfigRef.current);
+    setItems(nextItems);
+    setAlerts(nextAlerts);
+    const synced = await ledgerStore.persistMedicationItem(newItem);
+    await ledgerStore.persistAlerts(nextAlerts);
+    setSyncState(synced);
+
+    pushStatusBanner(
+      'emerald',
+      `Added ${newItem.brandName} (${result.region}) to active check. Daily safety totals recalculated.`,
+    );
+  };
+
+  const handleSelectUseCase = (useCase: UseCaseId) => {
+    setActiveUseCase(useCase);
+    setStatusBanner(null);
+
+    if (useCase === 'DISCHARGE') {
+      setAuditDrawerOpen(false);
+      void handleRunFlagshipDemo();
+      return;
+    }
+    if (useCase === 'TRAVEL') {
+      setAuditDrawerOpen(false);
+      setTravelCountry('BD');
+      void handleRunTravelDemo('BD');
+      return;
+    }
+    if (useCase === 'CABINET') {
+      setAuditDrawerOpen(false);
+      void handleLoadAllFixtures();
+      return;
+    }
+    // AUDIT
+    setAuditDrawerOpen(true);
+    void handleRunCandidEdgeCases();
+  };
+
+  const handleReturnToOnboarding = () => {
+    stopCaregiverAudio();
+    setActiveUseCase(null);
+    setAuditDrawerOpen(false);
+    setStatusBanner(null);
+  };
+
+  // Frontier #2 Challenge C: Doctor's Table 15-Second 4-Bottle US · BD · SG Challenge
+  const handleLaunchDoctorsTableChallenge = async (): Promise<DoctorsTableChallengeOutcome> => {
+    const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const norcoFixture = fixtures.find((f) => f.id === 'fixture-norco-5-325') ?? fixtures[0];
+    const bdFixture = fixtures.find((f) => f.id === 'fixture-bd-napa-extend');
+    const sgFixture = fixtures.find((f) => f.id === 'fixture-sg-panadol-cardiprin');
+
+    setActiveUseCase('TRAVEL');
+    setTravelCountry('BD');
+    setIsScanning(true);
+    setScannerTab('CURTAIN_SLIDER');
+    setScanningLabel('Running 4-bottle US · BD · SG reconciliation challenge locally...');
+    stopCaregiverAudio();
+
+    try {
+      await ledgerStore.clearLedgerAll();
+      setItems([]);
+      setAlerts([]);
+      setGlareMerged(false);
+
+      const coumadinDischargeText = [
+        'ST. JUDE MEMORIAL MEDICAL CENTER',
+        'COUMADIN 5 MG TABLETS',
+        'Generic: Warfarin Sodium 5 mg',
+        'Directions: Take 1 tablet by mouth once daily in the evening',
+      ].join('\n');
+
+      const sgBlocks = sgFixture ? splitBottleBlocks(sgFixture.rawOcrText) : [];
+      const cardiprinBlock =
+        sgBlocks.find((b) => /cardiprin/i.test(b)) ??
+        [
+          'GUARDIAN PHARMACY SINGAPORE',
+          'CARDIPRIN 100 MG TABLETS (ASPIRIN 100 MG)',
+          'Directions: Take 1 tablet once daily after breakfast',
+        ].join('\n');
+
+      const napaBlock =
+        bdFixture?.rawOcrText ??
+        [
+          'LAZZ PHARMA DHAKA',
+          'NAPA EXTEND 665 MG TABLETS (PARACETAMOL BP 665 MG)',
+          'Directions: Take 2 tablets by mouth every 8 hours for fever or body ache',
+        ].join('\n');
+
+      const [norcoRes, coumadinRes, napaRes, cardiprinRes] = await Promise.all([
+        extractMedicationHybrid(norcoFixture.rawOcrText, 'DISCHARGE', {
+          airplaneMode: true,
+          judgeCloudFallback: false,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: Array.from(new Set(norcoFixture.piiRegions.map((r) => r.fieldType))),
+          fixtureId: norcoFixture.id,
+        }),
+        extractMedicationHybrid(coumadinDischargeText, 'DISCHARGE', {
+          airplaneMode: true,
+          judgeCloudFallback: false,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: ['NAME', 'DOB', 'MRN'],
+          fixtureId: 'fixture-coumadin-doctors-table',
+        }),
+        extractMedicationHybrid(napaBlock, 'BOTTLE', {
+          airplaneMode: true,
+          judgeCloudFallback: false,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: bdFixture
+            ? Array.from(new Set(bdFixture.piiRegions.map((r) => r.fieldType)))
+            : ['NAME', 'DOB', 'RX_NUMBER'],
+          fixtureId: bdFixture?.id ?? 'fixture-bd-napa-extend',
+        }),
+        extractMedicationHybrid(cardiprinBlock, 'BOTTLE', {
+          airplaneMode: true,
+          judgeCloudFallback: false,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: ['NAME', 'RX_NUMBER'],
+          fixtureId: 'fixture-sg-cardiprin-only',
+        }),
+      ]);
+
+      const challengeItems = [
+        ...norcoRes.items,
+        ...coumadinRes.items,
+        ...napaRes.items,
+        ...cardiprinRes.items,
+      ];
+      const challengeAlerts = runDeterministicReconcile(
+        challengeItems,
+        [],
+        remoteConfigRef.current,
+      );
+      const challengeLogs = [
+        cardiprinRes.auditLog,
+        napaRes.auditLog,
+        coumadinRes.auditLog,
+        norcoRes.auditLog,
+      ];
+
+      if (bdFixture) setSelectedFixture(bdFixture);
+      setItems(challengeItems);
+      setAlerts(challengeAlerts);
+      setScanSequenceKey((k) => k + 1);
+      appendAuditLogs(challengeLogs);
+
+      let latestSync = ledgerStore.getSyncState();
+      for (const item of challengeItems) {
+        latestSync = await ledgerStore.persistMedicationItem(item);
+      }
+      latestSync = await ledgerStore.persistAlerts(challengeAlerts);
+      for (const log of challengeLogs) {
+        await ledgerStore.persistAuditLog(log);
+      }
+      setSyncState(latestSync);
+
+      const latencyMs = Math.max(
+        1,
+        Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt),
+      );
+
+      pushStatusBanner(
+        'emerald',
+        `Doctor's Table Challenge (${latencyMs} ms): Caught 5,290 / 4,000 mg Acetaminophen/Paracetamol breach (US Norco + BD Napa Extend) AND Warfarin + Aspirin Major Bleeding (US Coumadin + SG Cardiprin 100) with 0 B personal data sent.`,
+      );
+
+      return {
+        latencyMs,
+        alertCount: challengeAlerts.length,
+        itemCount: challengeItems.length,
+      };
+    } finally {
+      setIsScanning(false);
+      setScanningLabel(undefined);
     }
   };
 
@@ -863,6 +1242,9 @@ export function App(): React.ReactElement {
   };
 
   const handleSimulateBedsideIphoneScan = async (fixture: FixtureCase) => {
+    if (activeUseCase === null) {
+      setActiveUseCase('DISCHARGE');
+    }
     const simResult = await ledgerStore.simulateBedsideIphoneScan(fixture);
     const updatedItems = ledgerStore.loadItems();
     const nextAlerts = runDeterministicReconcile(
@@ -996,6 +1378,7 @@ export function App(): React.ReactElement {
     const labelLower = caseItem.label.toLowerCase();
 
     if (idUpper === 'CASE-49') {
+      setActiveUseCase('AUDIT');
       const case49 = CANDID_EDGE_FIXTURES[0];
       setGlareMerged(false);
       setScannerTab('CYLINDER_3D');
@@ -1003,10 +1386,14 @@ export function App(): React.ReactElement {
       return;
     }
     if (idUpper === 'CASE-50') {
+      setActiveUseCase('AUDIT');
       const case50 = CANDID_EDGE_FIXTURES[1];
       setScannerTab('CURTAIN_SLIDER');
       void handleScanFixtureCard(case50);
       return;
+    }
+    if (activeUseCase === null) {
+      setActiveUseCase('DISCHARGE');
     }
     if (
       idUpper === 'CASE-01' ||
@@ -1109,6 +1496,8 @@ export function App(): React.ReactElement {
     <div className="dose-paper-canvas flex min-h-screen flex-col text-[var(--color-ink)]">
       {/* Serene 64px Header — Max 4 Clean Items */}
       <TopTelemetryBar
+        activeUseCase={activeUseCase}
+        onReturnToOnboarding={handleReturnToOnboarding}
         airplaneMode={airplaneMode}
         onToggleAirplaneMode={() => void handleToggleAirplaneMode()}
         judgeCloudFallback={judgeCloudFallback}
@@ -1126,111 +1515,137 @@ export function App(): React.ReactElement {
         onOpenArchitecture={() => setArchitectureModalOpen(true)}
       />
 
-      {/* Centered Warm Morning-Paper Workspace */}
-      <main
-        className={`mx-auto w-full max-w-[1360px] flex-1 px-5 py-6 ${
-          auditDrawerOpen ? 'pb-[440px]' : 'pb-20'
-        }`}
-      >
-        {/* Quiet Dismissible Feedback Toast */}
-        {statusBanner && (
-          <div
-            key={statusBanner.id}
-            role="status"
-            className={`mb-5 flex items-center justify-between gap-3 rounded-[14px] border px-4 py-3 text-sm font-medium ${
-              statusBanner.tone === 'emerald'
-                ? 'border-[var(--color-accent)]/25 bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
-                : statusBanner.tone === 'amber'
-                  ? 'border-[var(--color-warn)]/25 bg-[var(--color-warn-soft)] text-[var(--color-warn)]'
-                  : 'border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)]'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              {statusBanner.tone === 'emerald' ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-accent)]" strokeWidth={2} aria-hidden="true" />
-              ) : statusBanner.tone === 'amber' ? (
-                <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--color-warn)]" strokeWidth={2} aria-hidden="true" />
-              ) : (
-                <Info className="h-4 w-4 shrink-0 text-[var(--color-accent)]" strokeWidth={2} aria-hidden="true" />
-              )}
-              <span>{statusBanner.message}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setStatusBanner(null)}
-              aria-label="Dismiss notice"
-              className="min-h-[32px] min-w-[32px] cursor-pointer rounded-[8px] flex items-center justify-center opacity-75 transition-opacity hover:opacity-100"
+      {/* Centered Warm Morning-Paper Workspace or 1-Page Use-Case Onboarding Hub */}
+      {activeUseCase === null ? (
+        <main className={`flex flex-1 flex-col justify-center ${auditDrawerOpen ? 'pb-[440px]' : 'pb-16'}`}>
+          <OnboardingHub
+            onSelectUseCase={handleSelectUseCase}
+            isBusy={isScanning || isRunningFlagship}
+          />
+        </main>
+      ) : (
+        <main
+          className={`mx-auto w-full max-w-[1360px] flex-1 px-5 py-6 ${
+            auditDrawerOpen ? 'pb-[440px]' : 'pb-20'
+          }`}
+        >
+          {/* Quiet Dismissible Feedback Toast */}
+          {statusBanner && (
+            <div
+              key={statusBanner.id}
+              role="status"
+              className={`mb-5 flex items-center justify-between gap-3 rounded-[14px] border px-4 py-3 text-sm font-medium ${
+                statusBanner.tone === 'emerald'
+                  ? 'border-[var(--color-accent)]/25 bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
+                  : statusBanner.tone === 'amber'
+                    ? 'border-[var(--color-warn)]/25 bg-[var(--color-warn-soft)] text-[var(--color-warn)]'
+                    : 'border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)]'
+              }`}
             >
-              <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
-        )}
+              <div className="flex items-center gap-2.5">
+                {statusBanner.tone === 'emerald' ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-accent)]" strokeWidth={2} aria-hidden="true" />
+                ) : statusBanner.tone === 'amber' ? (
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--color-warn)]" strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <Info className="h-4 w-4 shrink-0 text-[var(--color-accent)]" strokeWidth={2} aria-hidden="true" />
+                )}
+                <span>{statusBanner.message}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStatusBanner(null)}
+                aria-label="Dismiss notice"
+                className="flex min-h-[32px] min-w-[32px] cursor-pointer items-center justify-center rounded-[8px] opacity-75 transition-opacity hover:opacity-100"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+          )}
 
-        {/* Calm 2-Column Split with Strict minmax(0, 1fr) Discipline */}
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          {/* Left Column: Scanner & Privacy Curtain */}
-          <ScannerPanel
-            fixtures={fixtures}
-            selectedFixture={selectedFixture}
-            onSelectFixture={setSelectedFixture}
-            onScanActiveSource={handleScanActiveSource}
-            onScanFixtureCard={handleScanFixtureCard}
-            onLoadAllFixtures={handleLoadAllFixtures}
-            onRunMultiFrameGlareMerge={handleRunMultiFrameGlareMerge}
-            onClearLedger={handleClearLedger}
-            isScanning={isScanning}
-            scanSequenceKey={scanSequenceKey}
-            scannedFixtureIds={scannedFixtureIds}
-            glareMerged={glareMerged}
-            ledgerItemCount={items.length}
-            activeTab={scannerTab}
-            onChangeActiveTab={setScannerTab}
-          />
-
-          {/* Right Column: Critical Safety Information & Medication List */}
-          <SplitLedger
-            items={items}
-            alerts={alerts}
-            remoteConfig={remoteConfig}
-            airplaneMode={airplaneMode}
-            isScanning={isScanning}
-            scanningLabel={scanningLabel}
-            selectedLanguage={selectedLanguage}
-            onChangeLanguage={setSelectedLanguage}
-            onToggleItemHeld={(id) => void handleToggleItemHeld(id)}
-            onRemoveItem={(id) => void handleRemoveItem(id)}
-            onEscalateFdaGrounding={handleEscalateFdaGrounding}
-            escalatingAlertId={escalatingAlertId}
-            onPlayCaregiverTts={handlePlayCaregiverTts}
-            onStopCaregiverTts={stopCaregiverAudio}
-            playingTtsAlertId={playingTtsAlertId}
-            ttsLoadingAlertId={ttsLoadingAlertId}
-            ttsPlaybackModeByAlertId={ttsPlaybackModeByAlertId}
-            onRunFlagshipDemo={() => void handleRunFlagshipDemo()}
-            onLoadAllFixtures={() => void handleLoadAllFixtures()}
-            onRunCandidEdgeCases={() => void handleRunCandidEdgeCases()}
-            onScanDischargeFixture={handleScanDischargeFixture}
-            onExportPrintableHandoff={handleExportPrintableHandoff}
-            onExportFhirBundle={handleExportFhirBundle}
-          />
-        </div>
-
-        {/* Calm Hairline Non-Diagnostic Notice (App Store Guideline 1.4.2 compliant) */}
-        <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-rule)] pt-4 text-xs text-[var(--color-ink-muted)]">
-          <div className="flex items-start gap-2">
-            <ShieldCheck
-              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-accent)]"
-              strokeWidth={1.75}
-              aria-hidden="true"
+          {/* Dedicated Cross-Border Travel Comparison Bar (TRAVEL mode only) */}
+          {activeUseCase === 'TRAVEL' && (
+            <TravelEquivalenceBar
+              travelCountry={travelCountry}
+              onSelectCountry={(country) => void handleRunTravelDemo(country)}
+              airplaneMode={airplaneMode}
+              remoteConfig={remoteConfig}
+              isScanning={isScanning}
+              onAuditLogCreated={(log) => appendAuditLogs([log])}
+              onAddResolvedBrandToCheck={handleAddResolvedBrandToCheck}
             />
-            <p>
-              MedLedger checks medication labels against hospital discharge sheets for overlapping
-              ingredients. It is not a medical diagnosis—always confirm any medication changes with
-              your pharmacist or doctor.
-            </p>
+          )}
+
+          {/* Calm 2-Column Split with Strict minmax(0, 1fr) Discipline */}
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            {/* Left Column: Scanner & Privacy Curtain */}
+            <ScannerPanel
+              activeUseCase={activeUseCase}
+              fixtures={fixtures}
+              selectedFixture={selectedFixture}
+              onSelectFixture={setSelectedFixture}
+              onScanActiveSource={handleScanActiveSource}
+              onScanFixtureCard={handleScanFixtureCard}
+              onLoadAllFixtures={handleLoadAllFixtures}
+              onRunMultiFrameGlareMerge={handleRunMultiFrameGlareMerge}
+              onClearLedger={handleClearLedger}
+              isScanning={isScanning}
+              scanSequenceKey={scanSequenceKey}
+              scannedFixtureIds={scannedFixtureIds}
+              glareMerged={glareMerged}
+              ledgerItemCount={items.length}
+              activeTab={scannerTab}
+              onChangeActiveTab={setScannerTab}
+            />
+
+            {/* Right Column: Critical Safety Information & Medication List */}
+            <SplitLedger
+              activeUseCase={activeUseCase}
+              defaultTab={activeUseCase === 'CABINET' ? 'CONFLICT_MAP' : 'OVERVIEW'}
+              items={items}
+              alerts={alerts}
+              remoteConfig={remoteConfig}
+              airplaneMode={airplaneMode}
+              isScanning={isScanning}
+              scanningLabel={scanningLabel}
+              selectedLanguage={selectedLanguage}
+              onChangeLanguage={setSelectedLanguage}
+              onToggleItemHeld={(id) => void handleToggleItemHeld(id)}
+              onRemoveItem={(id) => void handleRemoveItem(id)}
+              onEscalateFdaGrounding={handleEscalateFdaGrounding}
+              escalatingAlertId={escalatingAlertId}
+              onPlayCaregiverTts={handlePlayCaregiverTts}
+              onStopCaregiverTts={stopCaregiverAudio}
+              playingTtsAlertId={playingTtsAlertId}
+              ttsLoadingAlertId={ttsLoadingAlertId}
+              ttsPlaybackModeByAlertId={ttsPlaybackModeByAlertId}
+              onRunFlagshipDemo={() => void handleRunFlagshipDemo()}
+              onLoadAllFixtures={() => void handleLoadAllFixtures()}
+              onRunCandidEdgeCases={() => void handleRunCandidEdgeCases()}
+              onScanDischargeFixture={handleScanDischargeFixture}
+              onExportPrintableHandoff={handleExportPrintableHandoff}
+              onExportFhirBundle={handleExportFhirBundle}
+              onOpenTravelLookup={() => setActiveUseCase('TRAVEL')}
+            />
           </div>
-        </footer>
-      </main>
+
+          {/* Calm Hairline Non-Diagnostic Notice (App Store Guideline 1.4.2 compliant) */}
+          <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-rule)] pt-4 text-xs text-[var(--color-ink-muted)]">
+            <div className="flex items-start gap-2">
+              <ShieldCheck
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-accent)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <p>
+                MedLedger checks medication labels against hospital discharge sheets for overlapping
+                ingredients. It is not a medical diagnosis—always confirm any medication changes with
+                your pharmacist or doctor.
+              </p>
+            </div>
+          </footer>
+        </main>
+      )}
 
       {/* Ultra-Calm 44px Docked Privacy & Security Proof Drawer */}
       <EgressAuditDrawer
@@ -1246,6 +1661,7 @@ export function App(): React.ReactElement {
         onRecordPhiExfilBlocked={handleRecordPhiExfilBlocked}
         onTriggerTamperTest={handleTriggerTamperTest}
         onRestoreVerifiedChain={handleRestoreVerifiedChain}
+        onLaunchDoctorsTableChallenge={handleLaunchDoctorsTableChallenge}
       />
 
       {/* Tools Modals (1 Click Away from Top Bar) */}

@@ -4,11 +4,11 @@ import {
   Cpu,
   Lock,
   QrCode,
-  RefreshCw,
   Smartphone,
   Wifi,
   X,
 } from 'lucide-react';
+import { Badge, Button, Card, Switch } from '@/components/affectui';
 import { generateQrSvgDataUrl } from '@/lib/handoffExport';
 import { normalizeSyncRoomCode } from '@/lib/ledgerStore';
 import type { FixtureCase, LedgerSyncState } from '@/types/medledger';
@@ -35,6 +35,7 @@ export const DeviceSyncModal: React.FC<DeviceSyncModalProps> = ({
   const [roomInput, setRoomInput] = useState(syncRoomCode);
   const [selectedBottleId, setSelectedBottleId] = useState<string>('fixture-tylenol-500');
   const [simulating, setSimulating] = useState(false);
+  const [showFirestorePath, setShowFirestorePath] = useState(true);
   const [lastSimulatedLabel, setLastSimulatedLabel] = useState<string | null>(null);
 
   useEffect(() => {
@@ -88,53 +89,55 @@ export const DeviceSyncModal: React.FC<DeviceSyncModalProps> = ({
       aria-modal="true"
       aria-labelledby="device-sync-modal-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-ink)]/55 p-4 backdrop-blur-[2px]"
     >
-      <div
+      <Card
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-2xl"
+        className="w-full max-w-2xl gap-0 overflow-hidden p-0 shadow-2xl"
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#DDE4EC] bg-[#F8FAFC] px-5 py-3.5">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--color-rule)] bg-[var(--color-paper)] px-5 py-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded bg-[#0F172A] px-2 py-0.5 tabular-mono text-[10px] font-bold text-emerald-400">
-                <Smartphone className="h-3 w-3" aria-hidden="true" />
-                DUAL-PLATFORM iOS ↔ WEB SYNC
-              </span>
-              <span className="rounded border border-emerald-200 bg-[#ECFDF5] px-2 py-0.5 tabular-mono text-[10px] font-bold text-[#047857]">
-                pii_bytes: 0
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge
+                tone="neutral"
+                size="sm"
+                icon={<Smartphone className="h-3 w-3 text-[var(--color-accent)]" aria-hidden="true" />}
+              >
+                Dual-platform iOS ↔ Web sync
+              </Badge>
+              <Badge tone="success" size="sm">
+                0 B personal data
+              </Badge>
             </div>
             <h2
               id="device-sync-modal-title"
-              className="mt-1 text-base font-bold tracking-tight text-[#0F172A]"
+              className="mt-1.5 font-display text-lg font-bold tracking-tight text-[var(--color-ink)]"
             >
               Zero-PII Caregiver Sync Room ({syncRoomCode})
             </h2>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[var(--color-ink-muted)]">
               Pair the SwiftUI iOS bedside scanner (Apple Foundation Models) with this Chrome Caregiver Portal via Cloud Firestore.
             </p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={onClose}
             aria-label="Close device sync modal"
-            className="cursor-pointer rounded-lg border border-[#DDE4EC] bg-white p-1.5 text-[#475569] hover:bg-slate-100 hover:text-[#0F172A]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+            icon={<X className="h-4 w-4" />}
+          />
         </div>
 
         {/* Body */}
-        <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-12">
-          {/* Left: Real Scannable ISO/IEC 18004 QR Code + Room Code Input */}
-          <div className="flex flex-col items-center rounded-lg border border-[#DDE4EC] bg-[#F8FAFC] p-4 md:col-span-5">
-            <div className="inline-flex items-center gap-1 tabular-mono text-[10px] font-bold text-[#475569] uppercase">
-              <QrCode className="h-3.5 w-3.5 text-[#047857]" aria-hidden="true" />
+        <div className="grid grid-cols-1 gap-4 bg-[var(--color-surface)] p-5 md:grid-cols-12">
+          {/* Left: Scannable ISO/IEC 18004 QR Code + Room Code Input */}
+          <Card className="items-center gap-3 rounded-[14px] !bg-[var(--color-paper)] p-4 md:col-span-5">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-muted)]">
+              <QrCode className="h-3.5 w-3.5 text-[var(--color-accent)]" aria-hidden="true" />
               iOS Pairing QR (ISO-18004)
             </div>
-            <div className="mt-2.5 rounded-lg border border-[#CBD5E1] bg-white p-2.5 shadow-2xs">
+            <div className="rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)] p-2.5 shadow-2xs">
               <img
                 src={qrDataUrl}
                 alt={`Scannable QR code for Caregiver Sync Room ${syncRoomCode}`}
@@ -144,86 +147,101 @@ export const DeviceSyncModal: React.FC<DeviceSyncModalProps> = ({
               />
             </div>
 
-            <form onSubmit={handleApplyRoom} className="mt-3 flex w-full items-center gap-1.5">
+            <form onSubmit={handleApplyRoom} className="flex w-full items-center gap-1.5">
               <input
                 type="text"
                 value={roomInput}
                 onChange={(e) => setRoomInput(e.target.value.toUpperCase())}
                 maxLength={8}
                 aria-label="Caregiver sync room code"
-                className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1 text-center tabular-mono text-xs font-bold tracking-widest text-[#0F172A] focus:border-[#047857] focus:outline-none"
+                className="min-h-[32px] w-full rounded-[8px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-2 py-1 text-center tabular-mono text-xs font-bold tracking-widest text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                 placeholder="MED-2026"
               />
-              <button
-                type="submit"
-                className="shrink-0 cursor-pointer rounded border border-[#0F172A] bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1E293B]"
-              >
+              <Button type="submit" variant="primary" size="sm">
                 Pair
-              </button>
+              </Button>
             </form>
-            <span className="mt-1.5 text-center tabular-mono text-[9px] text-[#64748B]">
-              Firestore path: syncRooms/{syncRoomCode}/items
-            </span>
-          </div>
+
+            {showFirestorePath && (
+              <span className="text-center tabular-mono text-[10px] text-[var(--color-ink-muted)]">
+                Firestore: syncRooms/{syncRoomCode}/items
+              </span>
+            )}
+          </Card>
 
           {/* Right: Live Pairing Status + Solo Web Judge iPhone 17 Simulator */}
           <div className="flex flex-col justify-between space-y-3 md:col-span-7">
-            <div className="rounded-lg border border-[#DDE4EC] bg-white p-3.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold tracking-wider text-[#475569] uppercase">
-                  Room Telemetry
+            <Card className="gap-2.5 rounded-[14px] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-xs font-bold text-[var(--color-ink)]">
+                  Room telemetry
                 </span>
-                <span className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-[#ECFDF5] px-2 py-0.5 tabular-mono text-[10px] font-bold text-[#047857]">
-                  <Wifi className="h-3 w-3" aria-hidden="true" />
-                  {syncState.firebaseConnected ? 'FIRESTORE LIVE' : 'LOCAL SYNC EMULATOR'}
-                </span>
+                <Badge
+                  tone="success"
+                  size="sm"
+                  icon={<Wifi className="h-3 w-3" aria-hidden="true" />}
+                >
+                  {syncState.firebaseConnected ? 'Firestore live' : 'Local sync ready'}
+                </Badge>
               </div>
 
-              <dl className="mt-2.5 space-y-1.5 text-xs">
+              <dl className="space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <dt className="text-[#64748B]">Active Sync Room</dt>
-                  <dd className="tabular-mono font-bold text-[#0F172A]">{syncRoomCode}</dd>
+                  <dt className="text-[var(--color-ink-muted)]">Active Sync Room</dt>
+                  <dd className="tabular-mono font-semibold text-[var(--color-ink)]">
+                    {syncRoomCode}
+                  </dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-[#64748B]">Last Remote Device</dt>
-                  <dd className="tabular-mono text-[11px] font-semibold text-[#0F172A]">
+                  <dt className="text-[var(--color-ink-muted)]">Last Remote Device</dt>
+                  <dd className="tabular-mono text-[11px] font-medium text-[var(--color-ink)]">
                     {syncState.syncRoom?.remoteDeviceLabel ?? 'Awaiting iPhone bedside scan'}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-[#64748B]">Privacy Guarantee</dt>
-                  <dd className="inline-flex items-center gap-1 tabular-mono text-[11px] font-bold text-[#047857]">
+                  <dt className="text-[var(--color-ink-muted)]">Privacy Guarantee</dt>
+                  <dd className="inline-flex items-center gap-1 tabular-mono text-[11px] font-medium text-[var(--color-accent-deep)]">
                     <Lock className="h-3 w-3" aria-hidden="true" />
                     Redacted JSON only (0 B PHI)
                   </dd>
                 </div>
               </dl>
-            </div>
 
-            {/* 1-Click Bedside iPhone 17 Simulation for Solo Web Evaluators */}
-            <div className="rounded-lg border border-emerald-300 bg-[#F0FDF4] p-3.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#047857]">
-                <Cpu className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Solo Web Evaluator: Simulate Bedside iPhone 17 Pro Scan</span>
+              <div className="border-t border-[var(--color-rule)] pt-2">
+                <Switch
+                  placement="end"
+                  size="sm"
+                  checked={showFirestorePath}
+                  onChange={() => setShowFirestorePath((prev) => !prev)}
+                  label="Show Firestore collection path"
+                />
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-[#334155]">
+            </Card>
+
+            {/* 1-Click Bedside iPhone 17 Simulation */}
+            <Card className="gap-2.5 rounded-[14px] !bg-[var(--color-accent-soft)] p-4">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--color-accent-deep)]">
+                <Cpu className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Simulate Bedside iPhone 17 Pro Scan</span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-[var(--color-ink)]">
                 Emits an authentic <code className="font-semibold">platform: &quot;iOS&quot;</code>,{' '}
                 <code className="font-semibold">APPLE_FOUNDATION</code> on-device bottle capture +
                 hash-chained audit receipt directly into this ledger.
               </p>
 
-              <div className="mt-2.5">
+              <div>
                 <label
                   htmlFor="iphone-sim-bottle"
-                  className="block text-[10px] font-bold tracking-wider text-[#475569] uppercase"
+                  className="block text-[11px] font-medium text-[var(--color-ink-muted)]"
                 >
-                  Select Bedside Bottle Captured on iOS
+                  Select bottle captured on iOS
                 </label>
                 <select
                   id="iphone-sim-bottle"
                   value={selectedBottleId}
                   onChange={(e) => setSelectedBottleId(e.target.value)}
-                  className="mt-1 w-full rounded border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] focus:border-[#047857] focus:outline-none"
+                  className="mt-1 min-h-[36px] w-full rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                 >
                   {bottleFixtures.map((f) => (
                     <option key={f.id} value={f.id}>
@@ -233,36 +251,32 @@ export const DeviceSyncModal: React.FC<DeviceSyncModalProps> = ({
                 </select>
               </div>
 
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="md"
+                loading={simulating}
                 disabled={simulating}
                 onClick={() => void handleSimulateIphone()}
-                className="mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#047857] bg-[#047857] px-3 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#065F46] disabled:opacity-60"
+                icon={<Smartphone className="h-3.5 w-3.5" />}
+                className="w-full"
               >
-                {simulating ? (
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>
-                  {simulating
-                    ? 'Syncing iOS Apple Foundation Scan...'
-                    : 'Simulate Bedside iPhone 17 Scan (Apple Foundation Models)'}
-                </span>
-              </button>
+                {simulating
+                  ? 'Syncing iOS Apple Foundation Scan...'
+                  : 'Simulate Bedside iPhone 17 Scan'}
+              </Button>
 
               {lastSimulatedLabel && (
-                <div className="mt-2 flex items-center gap-1.5 rounded border border-emerald-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#047857]">
+                <div className="flex items-center gap-1.5 rounded-[10px] bg-[var(--color-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--color-accent-deep)]">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">
                     Synced {lastSimulatedLabel} from iPhone 17 Pro → Chrome Web!
                   </span>
                 </div>
               )}
-            </div>
+            </Card>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

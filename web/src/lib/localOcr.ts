@@ -22,6 +22,16 @@ export interface LocalOpticalOcrResult {
   piiRegions: PiiRegion[];
   lineCount: number;
   durationMs: number;
+  /** Count of readable alphanumeric characters extracted locally */
+  readableCharCount: number;
+  /** True when fewer than 15 readable characters were extracted (refuse to commit) */
+  tooBlurryToRead: boolean;
+}
+
+export const MIN_READABLE_OCR_CHARS = 15;
+
+export function countReadableOcrChars(text: string): number {
+  return text.replace(/[^a-zA-Z0-9]/g, '').length;
 }
 
 interface ExtractedOcrLine {
@@ -231,7 +241,15 @@ export async function runLocalOpticalOcr(
       Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt),
     );
 
-    onProgress?.(100, 'local optical ocr complete');
+    const readableCharCount = countReadableOcrChars(rawText);
+    const tooBlurryToRead = readableCharCount < MIN_READABLE_OCR_CHARS;
+
+    onProgress?.(
+      100,
+      tooBlurryToRead
+        ? 'image too blurry to read safely'
+        : 'local optical ocr complete',
+    );
 
     return {
       rawText,
@@ -245,6 +263,8 @@ export async function runLocalOpticalOcr(
               .map((l) => l.trim())
               .filter(Boolean).length,
       durationMs,
+      readableCharCount,
+      tooBlurryToRead,
     };
   } finally {
     await worker.terminate();

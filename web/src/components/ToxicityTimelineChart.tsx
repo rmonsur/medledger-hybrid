@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { PauseCircle, PlayCircle } from 'lucide-react';
+import { Badge, Button, NumberTicker } from '@/components/affectui';
 import {
   buildPharmacokineticTimeline,
   DEFAULT_RXNORM_TABLE,
@@ -162,23 +163,18 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
           </p>
         </div>
 
-        <div className="flex items-baseline gap-2 tabular-mono">
+        <div className="flex items-center gap-2 tabular-mono">
           <span
             className={`text-base font-medium ${
               isBreach ? 'text-[var(--color-danger)]' : 'text-[var(--color-accent-deep)]'
             }`}
           >
-            {timeline.peakDailyMg.toLocaleString()} / {timeline.ceilingMg.toLocaleString()} mg
+            <NumberTicker value={timeline.peakDailyMg} locale="en-US" duration={550} /> /{' '}
+            {timeline.ceilingMg.toLocaleString()} mg
           </span>
-          <span
-            className={`rounded-full px-2.5 py-0.5 font-sans text-xs font-medium ${
-              isBreach
-                ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)]'
-                : 'bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
-            }`}
-          >
+          <Badge tone={isBreach ? 'danger' : 'success'} size="md">
             {isBreach ? 'Over daily limit' : 'Within limit'}
-          </span>
+          </Badge>
         </div>
       </div>
 
@@ -189,23 +185,22 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
             const selected = opt.ingredient === activeOption.ingredient;
             const optBreach = opt.activeDailyMg > opt.ceilingMg;
             return (
-              <button
+              <Button
                 key={opt.ingredient}
-                type="button"
+                variant={selected ? (optBreach ? 'destructive' : 'primary') : 'secondary'}
+                size="sm"
                 onClick={() => setSelectedIngredient(opt.ingredient)}
-                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                  selected
-                    ? optBreach
-                      ? 'bg-[var(--color-danger)] text-white'
-                      : 'bg-[var(--color-ink)] text-white'
-                    : optBreach
-                      ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)]'
-                      : 'bg-[var(--color-surface-tint)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
+                className={`rounded-full ${
+                  selected && optBreach
+                    ? '!bg-[var(--color-danger)] !text-white'
+                    : !selected && optBreach
+                      ? '!bg-[var(--color-danger-soft)] !text-[var(--color-danger)]'
+                      : ''
                 }`}
               >
                 <span className="capitalize">{opt.ingredient}</span>{' '}
                 <span className="tabular-mono">{opt.activeDailyMg.toLocaleString()} mg</span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -477,33 +472,33 @@ export const ToxicityTimelineChart: React.FC<ToxicityTimelineChartProps> = ({
         </div>
       </div>
 
-      {/* Interactive Sentence-Case Hold / Resume Pills */}
+      {/* Interactive AffectUI Hold / Resume Pills */}
       <div className="flex flex-wrap items-center gap-2">
         {contributingItems.map(({ item, dailyMg }) => {
           const isHeld = Boolean(item.held);
+          const emphasizeDanger = !isHeld && item.sourceType === 'BOTTLE' && isBreach;
           return (
-            <button
+            <Button
               key={item.id}
-              type="button"
+              variant={emphasizeDanger ? 'destructive' : 'secondary'}
+              size="sm"
               onClick={() => onToggleItemHeld(item.id)}
-              className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors active:scale-[0.96] ${
-                isHeld
-                  ? 'border-[var(--color-accent)]/40 bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
-                  : item.sourceType === 'BOTTLE' && isBreach
-                    ? 'border-[var(--color-danger)]/35 bg-[var(--color-danger-soft)] text-[var(--color-danger)] hover:bg-[#FCE6E6]'
-                    : 'border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-surface-tint)]'
+              icon={
+                isHeld ? (
+                  <PlayCircle className="h-3.5 w-3.5 text-[var(--color-accent)]" strokeWidth={1.75} />
+                ) : (
+                  <PauseCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
+                )
+              }
+              className={`rounded-full ${
+                isHeld ? '!bg-[var(--color-accent-soft)] !text-[var(--color-accent-deep)]' : ''
               }`}
             >
-              {isHeld ? (
-                <PlayCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <PauseCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              )}
-              <span>{isHeld ? `Resume ${item.brandName}` : `Hold ${item.brandName}`}</span>
+              {isHeld ? `Resume ${item.brandName}` : `Hold ${item.brandName}`}{' '}
               <span className="tabular-mono opacity-80">
                 {isHeld ? '(held)' : `${dailyMg.toLocaleString()} mg`}
               </span>
-            </button>
+            </Button>
           );
         })}
       </div>

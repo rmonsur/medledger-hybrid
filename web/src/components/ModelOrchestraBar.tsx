@@ -1,5 +1,6 @@
 import React from 'react';
 import { Cpu, Globe, ShieldCheck, Smartphone, Volume2 } from 'lucide-react';
+import { Badge, Card } from '@/components/affectui';
 import type { EgressAuditLog, ModelEngine } from '@/types/medledger';
 
 export interface ModelOrchestraBarProps {
@@ -39,7 +40,7 @@ const ENGINES: readonly EngineDescriptor[] = [
   {
     id: 'GEMINI_FLASH_LITE_CLOUD',
     label: 'Gemini Flash-Lite',
-    role: 'FDA search citations',
+    role: 'FDA & foreign brands',
     where: 'Cloud only',
     icon: Globe,
   },
@@ -68,13 +69,10 @@ export const ModelOrchestraBar: React.FC<ModelOrchestraBarProps> = ({ logs }) =>
         const Icon = engine.icon;
 
         return (
-          <div
+          <Card
             key={engine.id}
-            className={`rounded-[10px] px-3 py-2 transition-colors ${
-              active
-                ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)]'
-                : 'bg-[var(--color-surface-tint)] text-[var(--color-ink-muted)]'
-            }`}
+            selected={active}
+            className="gap-1 rounded-[12px] px-3 py-2"
           >
             <div className="flex items-center justify-between gap-1 text-xs font-medium">
               <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -87,15 +85,15 @@ export const ModelOrchestraBar: React.FC<ModelOrchestraBarProps> = ({ logs }) =>
                 />
                 <span className="truncate text-[var(--color-ink)]">{engine.label}</span>
               </span>
-              <span className="tabular-mono text-[11px] font-medium text-[var(--color-accent-deep)]">
+              <Badge tone={active ? 'success' : 'neutral'} size="sm" className="tabular-mono">
                 {count}×
-              </span>
+              </Badge>
             </div>
-            <div className="mt-0.5 flex items-center justify-between gap-1 text-[11px] text-[var(--color-ink-muted)]">
+            <div className="flex items-center justify-between gap-1 text-[11px] text-[var(--color-ink-muted)]">
               <span className="truncate">{engine.role}</span>
               <span className="shrink-0">{engine.where}</span>
             </div>
-          </div>
+          </Card>
         );
       })}
     </div>

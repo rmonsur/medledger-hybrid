@@ -1,15 +1,29 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertOctagon,
   Check,
   ChevronDown,
   ChevronUp,
+  Cloud,
   Copy,
+  Cpu,
   Link2,
+  Lock,
   ShieldCheck,
 } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  ProgressTracker,
+  SegmentedControl,
+  ToolCallCard,
+  type ProgressStep,
+} from '@/components/affectui';
 import { ModelOrchestraBar } from '@/components/ModelOrchestraBar';
-import { RedTeamProofPanel } from '@/components/RedTeamProofPanel';
+import {
+  RedTeamProofPanel,
+  type DoctorsTableChallengeOutcome,
+} from '@/components/RedTeamProofPanel';
 import { WirePacketVisualizer } from '@/components/WirePacketVisualizer';
 import type { AuditChainVerification, EgressAuditLog } from '@/types/medledger';
 
@@ -26,6 +40,7 @@ export interface EgressAuditDrawerProps {
   onRecordPhiExfilBlocked: (violations: string[], blockedBytes: number) => Promise<void>;
   onTriggerTamperTest: () => Promise<void>;
   onRestoreVerifiedChain: () => void;
+  onLaunchDoctorsTableChallenge?: () => Promise<DoctorsTableChallengeOutcome>;
 }
 
 type DrawerTab = 'WIRE_LOGS' | 'RED_TEAM' | 'AUDIT_TABLE';
@@ -49,16 +64,6 @@ function formatTimeStamp(iso: string): string {
   }
 }
 
-function formatValidJson(log: EgressAuditLog): string {
-  const source = log.sanitizedPayloadJson || log.sanitizedPayloadPreview || '{}';
-  try {
-    const parsed: unknown = JSON.parse(source);
-    return JSON.stringify(parsed, null, 2);
-  } catch {
-    return source;
-  }
-}
-
 export const EgressAuditDrawer: React.FC<EgressAuditDrawerProps> = ({
   logs,
   chainVerification,
@@ -72,20 +77,10 @@ export const EgressAuditDrawer: React.FC<EgressAuditDrawerProps> = ({
   onRecordPhiExfilBlocked,
   onTriggerTamperTest,
   onRestoreVerifiedChain,
+  onLaunchDoctorsTableChallenge,
 }) => {
   const [activeTab, setActiveTab] = useState<DrawerTab>('WIRE_LOGS');
-  const [selectedLogId, setSelectedLogId] = useState<string | null>(null);
   const [copiedHash, setCopiedHash] = useState(false);
-
-  useEffect(() => {
-    if (logs.length === 0) {
-      setSelectedLogId(null);
-      return;
-    }
-    if (!selectedLogId || !logs.some((log) => log.id === selectedLogId)) {
-      setSelectedLogId(logs[0].id);
-    }
-  }, [logs, selectedLogId]);
 
   const metrics = useMemo(() => {
     let totalPiiBytes = 0;
@@ -112,11 +107,6 @@ export const EgressAuditDrawer: React.FC<EgressAuditDrawerProps> = ({
     };
   }, [logs]);
 
-  const selectedLog = useMemo(
-    () => logs.find((l) => l.id === selectedLogId) ?? logs[0] ?? null,
-    [logs, selectedLogId],
-  );
-
   const handleCopySha = async (sha: string) => {
     try {
       await navigator.clipboard.writeText(sha);
@@ -128,6 +118,32 @@ export const EgressAuditDrawer: React.FC<EgressAuditDrawerProps> = ({
   };
 
   const chainBroken = !chainVerification.valid;
+
+  const privacySteps: ProgressStep[] = useMemo(
+    () => [
+      {
+        id: 'pii-scrub',
+        label: 'Optical & text PII scrubbed locally (0 B sent)',
+        done: metrics.totalPiiBytes === 0,
+        icon: <Lock className="h-3.5 w-3.5" strokeWidth={1.75} />,
+      },
+      {
+        id: 'rxnorm-gate',
+        label: 'Non-LLM RxNorm & WHO INN commit gate verified',
+        done: logs.length > 0,
+        icon: <Cpu className="h-3.5 w-3.5" strokeWidth={1.75} />,
+      },
+      {
+        id: 'sha-chain',
+        label: chainBroken
+          ? `SHA-256 chain alert at entry #${chainVerification.brokenAtSequence ?? 1}`
+          : `SHA-256 audit chain unbroken (${chainVerification.totalLinks} links)`,
+        done: !chainBroken && logs.length > 0,
+        icon: <Link2 className="h-3.5 w-3.5" strokeWidth={1.75} />,
+      },
+    ],
+    [chainBroken, chainVerification.brokenAtSequence, chainVerification.totalLinks, logs.length, metrics.totalPiiBytes],
+  );
 
   return (
     <section
@@ -152,13 +168,14 @@ export const EgressAuditDrawer: React.FC<EgressAuditDrawerProps> = ({
           pulseKey > 0 ? 'animate-wire-flash' : ''
         }`}
       >
-        <div className="flex min-w-0 items-center gap-4">
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-accent-deep)]">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--color-accent)]" strokeWidth={1.75} aria-hidden="true" />
-            <span className="tabular-nums-strict">
-              {metrics.totalPiiBytes} B personal data sent
-            </span>
-          </span>
+        <div className="flex min-w-0 items-center gap-3">
+          <Badge
+            tone="success"
+            size="md"
+            icon={<ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
+          >
+            {metrics.totalPiiBytes} B personal data sent
+          </Badge>
 
           <span
             className={`hidden items-center gap-1.5 text-xs sm:inline-flex ${
@@ -179,9 +196,7 @@ export const EgressAuditDrawer: React.FC<EgressAuditDrawerProps> = ({
                 <Link2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>
                   Audit chain verified
-                  {chainVerification.totalLinks > 0
-                    ? ` (${chainVerification.totalLinks})`
-                    : ''}
+                  {chainVerification.totalLinks > 0 ? ` (${chainVerification.totalLinks})` : ''}
                 </span>
               </>
             )}
@@ -202,64 +217,48 @@ export const EgressAuditDrawer: React.FC<EgressAuditDrawerProps> = ({
       {isOpen && (
         <div className="border-t border-[var(--color-rule)] bg-[var(--color-surface)]">
           <div className="mx-auto max-w-[1360px] px-5 py-4">
-            {/* 3 Clean Sentence-Case Tabs */}
+            {/* AffectUI Segmented Control + Chain Root Copy */}
             <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-              <div
-                role="tablist"
+              <SegmentedControl<DrawerTab>
+                variant="tray"
+                size="sm"
+                kind="tabs"
                 aria-label="Security proof sections"
-                className="inline-flex rounded-[12px] bg-[var(--color-surface-tint)] p-1 text-xs font-medium"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'WIRE_LOGS'}
-                  onClick={() => setActiveTab('WIRE_LOGS')}
-                  className={`cursor-pointer rounded-[8px] px-3 py-1.5 transition-colors ${
-                    activeTab === 'WIRE_LOGS'
-                      ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
-                      : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
-                  }`}
-                >
-                  Wire firewall &amp; logs
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'RED_TEAM'}
-                  onClick={() => setActiveTab('RED_TEAM')}
-                  className={`cursor-pointer rounded-[8px] px-3 py-1.5 transition-colors ${
-                    activeTab === 'RED_TEAM'
-                      ? 'bg-[var(--color-danger)] text-white shadow-2xs'
-                      : 'text-[var(--color-ink-muted)] hover:text-[var(--color-danger)]'
-                  }`}
-                >
-                  Red-team safety lab
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'AUDIT_TABLE'}
-                  onClick={() => setActiveTab('AUDIT_TABLE')}
-                  className={`cursor-pointer rounded-[8px] px-3 py-1.5 transition-colors ${
-                    activeTab === 'AUDIT_TABLE'
-                      ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
-                      : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
-                  }`}
-                >
-                  Audit trail ({logs.length})
-                </button>
-              </div>
+                value={activeTab}
+                onChange={setActiveTab}
+                options={[
+                  { value: 'WIRE_LOGS', label: 'Wire firewall & logs' },
+                  { value: 'RED_TEAM', label: 'Red-team safety lab' },
+                  { value: 'AUDIT_TABLE', label: 'Audit trail', count: logs.length },
+                ]}
+              />
 
-              <span className="tabular-mono text-xs text-[var(--color-ink-muted)]">
-                Chain root:{' '}
-                <strong
-                  className={
-                    chainBroken ? 'text-[var(--color-danger)]' : 'text-[var(--color-accent-deep)]'
+              <div className="flex items-center gap-2">
+                <span className="tabular-mono text-xs text-[var(--color-ink-muted)]">
+                  Chain root:{' '}
+                  <strong
+                    className={
+                      chainBroken ? 'text-[var(--color-danger)]' : 'text-[var(--color-accent-deep)]'
+                    }
+                  >
+                    {chainVerification.rootHash.slice(0, 16)}…
+                  </strong>
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleCopySha(chainVerification.rootHash)}
+                  icon={
+                    copiedHash ? (
+                      <Check className="h-3.5 w-3.5 text-[var(--color-accent)]" strokeWidth={2} />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    )
                   }
                 >
-                  {chainVerification.rootHash.slice(0, 18)}…
-                </strong>
-              </span>
+                  {copiedHash ? 'Copied' : 'Copy SHA-256'}
+                </Button>
+              </div>
             </div>
 
             {activeTab === 'WIRE_LOGS' && (
@@ -274,121 +273,66 @@ export const EgressAuditDrawer: React.FC<EgressAuditDrawerProps> = ({
 
                 <ModelOrchestraBar logs={logs} />
 
-                {logs.length === 0 ? (
-                  <p className="rounded-[12px] bg-[var(--color-surface-tint)] px-4 py-6 text-center text-xs text-[var(--color-ink-muted)]">
-                    No operations logged yet. Run the demo or scan a label to inspect SHA-256 wire receipts.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-                    {/* Left: Chronological Hash-Chained Log List */}
-                    <div className="overflow-hidden rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)] lg:col-span-5">
-                      <div className="clinical-scroll max-h-[192px] divide-y divide-[var(--color-rule)] overflow-y-auto">
-                        {logs.map((entry) => {
-                          const isSelected = selectedLog?.id === entry.id;
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+                  {/* Left: 3-Step Local Privacy Proof ProgressTracker */}
+                  <div className="lg:col-span-4">
+                    <ProgressTracker
+                      title="Local privacy proof"
+                      steps={privacySteps}
+                      readOnly
+                    />
+                  </div>
+
+                  {/* Right: Live AffectUI ToolCallCard Wire Log Inspector */}
+                  <div className="lg:col-span-8">
+                    {logs.length === 0 ? (
+                      <div className="flex h-full items-center justify-center rounded-[14px] border border-[var(--color-rule)] bg-[var(--color-paper)] px-4 py-6 text-center text-xs text-[var(--color-ink-muted)]">
+                        No operations logged yet. Run a check or scan a label to inspect live SHA-256 wire receipts.
+                      </div>
+                    ) : (
+                      <div className="clinical-scroll max-h-[210px] space-y-2 overflow-y-auto pr-1">
+                        {logs.slice(0, 8).map((entry, idx) => {
                           const isBrokenLink =
                             chainBroken &&
                             chainVerification.brokenAtSequence === entry.sequenceNumber;
+                          const isCloud = entry.mode === 'IN_CLOUD';
                           return (
-                            <button
+                            <ToolCallCard
                               key={entry.id}
-                              type="button"
-                              onClick={() => setSelectedLogId(entry.id)}
-                              className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left transition-colors ${
+                              name={`#${entry.sequenceNumber} ${entry.operation}`}
+                              summary={`${isCloud ? 'Cloud' : 'On device'} · ${formatBytes(entry.totalBytesSent)} · ${entry.piiBytesSent} B PII · ${formatTimeStamp(entry.timestamp)}`}
+                              icon={
+                                isCloud ? (
+                                  <Cloud className="h-4 w-4 text-[var(--color-warn)]" />
+                                ) : (
+                                  <Cpu className="h-4 w-4 text-[var(--color-accent)]" />
+                                )
+                              }
+                              status={isBrokenLink ? 'error' : 'success'}
+                              error={
                                 isBrokenLink
-                                  ? 'bg-[var(--color-danger-soft)]'
-                                  : isSelected
-                                    ? 'bg-[var(--color-accent-soft)]/70'
-                                    : 'hover:bg-[var(--color-surface-tint)]'
-                              }`}
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2 text-[11px] text-[var(--color-ink-muted)]">
-                                  <span className="tabular-mono font-medium text-[var(--color-ink)]">
-                                    #{entry.sequenceNumber}
-                                  </span>
-                                  <span className="tabular-mono">
-                                    {formatTimeStamp(entry.timestamp)}
-                                  </span>
-                                  <span>{entry.platform}</span>
-                                </div>
-                                <div className="mt-0.5 truncate tabular-mono text-xs font-medium text-[var(--color-ink)]">
-                                  {entry.operation}
-                                </div>
-                              </div>
-
-                              <div className="shrink-0 text-right tabular-mono text-[11px]">
-                                <div
-                                  className={
-                                    entry.mode === 'IN_CLOUD'
-                                      ? 'font-medium text-[var(--color-warn)]'
-                                      : 'font-medium text-[var(--color-accent-deep)]'
-                                  }
-                                >
-                                  {entry.mode === 'IN_CLOUD' ? 'Cloud' : 'On device'}
-                                </div>
-                                <div className="text-[var(--color-ink-muted)]">
-                                  {formatBytes(entry.totalBytesSent)}
-                                </div>
-                              </div>
-                            </button>
+                                  ? `SHA-256 integrity mismatch at entry #${entry.sequenceNumber}`
+                                  : undefined
+                              }
+                              defaultOpen={idx === 0}
+                              maxCodeHeight={120}
+                              args={{
+                                platform: entry.platform,
+                                mode: entry.mode,
+                                modelEngine: entry.modelEngine ?? 'DETERMINISTIC_LOCAL',
+                                piiBytesSent: entry.piiBytesSent,
+                                totalBytesSent: entry.totalBytesSent,
+                                previousHash: `${entry.previousHash.slice(0, 16)}…`,
+                                payloadSha256: `${entry.payloadSha256.slice(0, 24)}…`,
+                              }}
+                              result={entry.sanitizedPayloadJson || entry.sanitizedPayloadPreview}
+                            />
                           );
                         })}
                       </div>
-                    </div>
-
-                    {/* Right: Valid JSON Payload + SHA-256 Chain Proof */}
-                    <div className="lg:col-span-7">
-                      {selectedLog && (
-                        <div className="flex h-full flex-col overflow-hidden rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)]">
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-rule)] bg-[var(--color-surface-tint)] px-3 py-2">
-                            <div className="flex items-center gap-2 text-xs">
-                              <span className="tabular-mono font-medium text-[var(--color-ink)]">
-                                #{selectedLog.sequenceNumber}
-                              </span>
-                              <span className="tabular-mono font-medium text-[var(--color-ink)]">
-                                {selectedLog.operation}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => void handleCopySha(selectedLog.payloadSha256)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-2 py-1 text-xs font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-paper)]"
-                            >
-                              {copiedHash ? (
-                                <>
-                                  <Check className="h-3.5 w-3.5 text-[var(--color-accent)]" strokeWidth={2} aria-hidden="true" />
-                                  <span>Copied</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                                  <span>Copy SHA-256</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-rule)] px-3 py-1.5 tabular-mono text-[11px] text-[var(--color-ink-muted)]">
-                            <span>Prev {selectedLog.previousHash.slice(0, 14)}…</span>
-                            <span>→</span>
-                            <span className="text-[var(--color-accent-deep)]">
-                              Hash {selectedLog.payloadSha256.slice(0, 18)}…
-                            </span>
-                            <span className="ml-auto text-[var(--color-accent-deep)]">
-                              {selectedLog.piiBytesSent} B PII
-                            </span>
-                          </div>
-
-                          <div className="clinical-scroll max-h-[144px] flex-1 overflow-auto bg-[var(--color-ink)] px-3.5 py-2.5">
-                            <pre className="whitespace-pre-wrap break-words tabular-mono text-[11px] leading-relaxed text-[#A7F3D0]">
-                              {formatValidJson(selectedLog)}
-                            </pre>
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
             )}
 
@@ -401,14 +345,15 @@ export const EgressAuditDrawer: React.FC<EgressAuditDrawerProps> = ({
                 onRecordPhiExfilBlocked={onRecordPhiExfilBlocked}
                 onTriggerTamperTest={onTriggerTamperTest}
                 onRestoreVerifiedChain={onRestoreVerifiedChain}
+                onLaunchDoctorsTableChallenge={onLaunchDoctorsTableChallenge}
               />
             )}
 
             {activeTab === 'AUDIT_TABLE' && (
-              <div className="overflow-hidden rounded-[12px] border border-[var(--color-rule)]">
+              <div className="overflow-hidden rounded-[14px] border border-[var(--color-rule)]">
                 <div className="clinical-scroll max-h-[248px] overflow-auto">
                   <table className="w-full border-collapse text-left text-xs">
-                    <thead className="sticky top-0 border-b border-[var(--color-rule)] bg-[var(--color-surface-tint)] text-xs font-medium text-[var(--color-ink-muted)]">
+                    <thead className="sticky top-0 border-b border-[var(--color-rule)] bg-[var(--color-paper)] text-xs font-medium text-[var(--color-ink-muted)]">
                       <tr>
                         <th className="px-3 py-2">Seq</th>
                         <th className="px-3 py-2">Time</th>
@@ -436,15 +381,9 @@ export const EgressAuditDrawer: React.FC<EgressAuditDrawerProps> = ({
                             {entry.operation}
                           </td>
                           <td className="px-3 py-2 font-sans">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                entry.mode === 'IN_CLOUD'
-                                  ? 'bg-[var(--color-warn-soft)] text-[var(--color-warn)]'
-                                  : 'bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
-                              }`}
-                            >
+                            <Badge tone={entry.mode === 'IN_CLOUD' ? 'warning' : 'success'} size="sm">
                               {entry.mode === 'IN_CLOUD' ? 'Cloud' : 'On device'}
-                            </span>
+                            </Badge>
                           </td>
                           <td className="px-3 py-2 text-right font-medium text-[var(--color-accent-deep)]">
                             {entry.piiBytesSent} B

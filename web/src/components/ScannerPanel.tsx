@@ -4,17 +4,28 @@ import {
   Camera,
   Check,
   ChevronDown,
-  RefreshCw,
   RotateCw,
   ScanLine,
   Square,
   Trash2,
   Upload,
 } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  SegmentedControl,
+  ThinkingLoader,
+} from '@/components/affectui';
 import { Bottle3DUnwrapper } from '@/components/Bottle3DUnwrapper';
+import type { UseCaseId } from '@/components/OnboardingHub';
 import { OpticalFirewallSlider } from '@/components/OpticalFirewallSlider';
 import { CANDID_EDGE_FIXTURES } from '@/lib/hybridRouter';
-import { runLocalOpticalOcr } from '@/lib/localOcr';
+import {
+  countReadableOcrChars,
+  MIN_READABLE_OCR_CHARS,
+  runLocalOpticalOcr,
+} from '@/lib/localOcr';
 import { redactImageOnCanvas, redactTextPii } from '@/lib/piiFirewall';
 import type { FixtureCase, PiiRegion, SourceType } from '@/types/medledger';
 
@@ -28,6 +39,7 @@ export interface CustomScanPayload {
 }
 
 export interface ScannerPanelProps {
+  activeUseCase?: UseCaseId | null;
   fixtures: FixtureCase[];
   selectedFixture: FixtureCase;
   onSelectFixture: (fixture: FixtureCase) => void;
@@ -54,6 +66,12 @@ const FRIENDLY_PII_NAME: Record<string, string> = {
   RX_NUMBER: 'Rx #',
   MRN: 'Record #',
 };
+
+const SCAN_PHASES = [
+  'Hiding personal details locally',
+  'Checking WHO INN & RxNorm rules',
+  'Computing 24h daily limits',
+];
 
 function buildSyntheticClinicalCanvas(
   title: string,
@@ -134,6 +152,7 @@ function tokenizeSanitizedText(text: string): Array<{ value: string; isRedacted:
 }
 
 export const ScannerPanel: React.FC<ScannerPanelProps> = ({
+  activeUseCase = 'DISCHARGE',
   fixtures,
   selectedFixture,
   onSelectFixture,
@@ -158,7 +177,6 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
   const [showEdgeCases, setShowEdgeCases] = useState<boolean>(false);
   const [showSanitizedBuffer, setShowSanitizedBuffer] = useState<boolean>(false);
 
-  // Real local WASM OCR & Live Camera capture state (zero fake fallback)
   const [customCapture, setCustomCapture] = useState<{
     fileName: string;
     imageDataUrl: string;
@@ -168,6 +186,8 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
     manualRegions: PiiRegion[];
     ocrConfidence: number | null;
     ocrDurationMs: number | null;
+    initialOcrSnippet: string;
+    ocrTooBlurry: boolean;
   } | null>(null);
 
   const [ocrProgress, setOcrProgress] = useState<{
@@ -220,7 +240,6 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
     };
   }, [stopCamera]);
 
-  // Auto-expand difficult labels disclosure if one of the edge cases is selected
   useEffect(() => {
     if (
       selectedFixture.id === 'case-49-curved-glare' ||
@@ -229,6 +248,32 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
       setShowEdgeCases(true);
     }
   }, [selectedFixture.id]);
+
+  // Filter sample labels thoughtfully by activeUseCase for zero clutter
+  const visibleFixtures = useMemo(() => {
+    if (activeUseCase === 'TRAVEL') {
+      const preferredOrder = [
+        'fixture-bd-napa-extend',
+        'fixture-sg-panadol-cardiprin',
+        'fixture-norco-5-325',
+        'fixture-discharge-sheet',
+      ];
+      const byId = new Map(fixtures.map((f) => [f.id, f]));
+      const ordered = preferredOrder
+        .map((id) => byId.get(id))
+        .filter((f): f is FixtureCase => Boolean(f));
+      return ordered.length > 0 ? ordered : fixtures;
+    }
+
+    if (activeUseCase === 'AUDIT') {
+      return fixtures.filter(
+        (f) => f.id === 'fixture-norco-5-325' || f.id === 'fixture-tylenol-500',
+      );
+    }
+
+    // DISCHARGE & CABINET: clean US hospital discharge + home bottle samples only
+    return fixtures.filter((f) => f.region !== 'BD' && f.region !== 'SG');
+  }, [activeUseCase, fixtures]);
 
   const startCamera = async () => {
     if (
@@ -284,6 +329,8 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
       manualRegions: [],
       ocrConfidence: null,
       ocrDurationMs: null,
+      initialOcrSnippet: '',
+      ocrTooBlurry: false,
     });
 
     setOcrProgress({
@@ -303,6 +350,9 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
         });
       });
 
+      const readableCount = result.readableCharCount ?? countReadableOcrChars(result.rawText);
+      const tooBlurry = readableCount < MIN_READABLE_OCR_CHARS;
+
       setCustomCapture((prev) =>
         prev
           ? {
@@ -311,6 +361,8 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
               ocrRegions: result.piiRegions,
               ocrConfidence: result.confidence,
               ocrDurationMs: result.durationMs,
+              initialOcrSnippet: result.rawText.slice(0, 120),
+              ocrTooBlurry: tooBlurry,
             }
           : null,
       );
@@ -318,11 +370,12 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
       setOcrProgress({
         running: false,
         pct: 100,
-        status: `Read ${result.lineCount} lines on your device in ${result.durationMs} ms`,
-        error:
-          result.rawText.trim().length === 0
-            ? 'No legible text found in photo. You can type or edit the label below.'
-            : null,
+        status: tooBlurry
+          ? `Read only ${readableCount} readable character${readableCount === 1 ? '' : 's'} locally in ${result.durationMs} ms`
+          : `Read ${result.lineCount} lines on your device in ${result.durationMs} ms`,
+        error: tooBlurry
+          ? `Image too blurry to read safely (0 medications committed). Raw local OCR: "${result.rawText.trim() || '(no legible text)'}". Retake in clear lighting or edit the label text manually below.`
+          : null,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Local reader error';
@@ -432,8 +485,16 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
     onSelectFixture(fixture);
   };
 
+  const customReadableCharCount = customCapture
+    ? countReadableOcrChars(customCapture.rawOcrText)
+    : MIN_READABLE_OCR_CHARS;
+  const customCaptureTooBlurry =
+    Boolean(customCapture) &&
+    !ocrProgress.running &&
+    customReadableCharCount < MIN_READABLE_OCR_CHARS;
+
   const handleTriggerScan = () => {
-    if (!activeRawOcrText.trim()) return;
+    if (!activeRawOcrText.trim() || customCaptureTooBlurry) return;
     void onScanActiveSource({
       rawOcrText: activeRawOcrText,
       sourceType: activeSourceType,
@@ -442,66 +503,94 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
     });
   };
 
+  const renderEdgeCaseItems = () => (
+    <ul className="mt-1.5 divide-y divide-[var(--color-rule)]">
+      {CANDID_EDGE_FIXTURES.map((edgeFixture) => {
+        const isSelected = !customCapture && selectedFixture.id === edgeFixture.id;
+        const isCase49 = edgeFixture.id === 'case-49-curved-glare';
+
+        return (
+          <li key={edgeFixture.id} className="py-1.5">
+            <div
+              onClick={() => {
+                handleSelectFixtureCard(edgeFixture);
+                if (isCase49) onChangeActiveTab('CYLINDER_3D');
+              }}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleSelectFixtureCard(edgeFixture);
+                  if (isCase49) onChangeActiveTab('CYLINDER_3D');
+                }
+              }}
+              className={`flex cursor-pointer items-center justify-between gap-3 rounded-[12px] px-2.5 py-2 transition-colors ${
+                isSelected ? 'bg-[var(--color-warn-soft)]' : 'hover:bg-[var(--color-surface-tint)]'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <Badge tone="warning" size="sm">
+                    {isCase49 ? 'CASE-49' : 'CASE-50'}
+                  </Badge>
+                  <span className="truncate text-sm font-medium text-[var(--color-ink)]">
+                    {isCase49 ? 'Curved amber bottle glare' : 'Handwritten cursive directions'}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-xs text-[var(--color-ink-muted)]">
+                  {isCase49
+                    ? glareMerged
+                      ? 'Verified across 3 angles (96%)'
+                      : '58% confidence — triggers human review'
+                    : '48% confidence — refuses to guess interval'}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={isScanning}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleSelectFixtureCard(edgeFixture);
+                  void onScanFixtureCard(edgeFixture);
+                }}
+                className="font-semibold text-[var(--color-warn)]"
+              >
+                Test
+              </Button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
   return (
-    <section
-      aria-label="Scan medication"
-      className="dose-card flex min-w-0 flex-col p-5"
-    >
-      {/* Calm Header + 3-Tab Segmented Switch */}
+    <Card as="section" aria-label="Scan medication" className="p-5">
+      {/* Calm Header + AffectUI Segmented Control */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-[18px] font-bold text-[var(--color-ink)]">
           Scan medication
         </h2>
 
-        <div
-          role="tablist"
+        <SegmentedControl<ScannerStageTab>
+          variant="tray"
+          size="sm"
+          kind="tabs"
           aria-label="Scanner view"
-          className="inline-flex rounded-[12px] bg-[var(--color-surface-tint)] p-1 text-xs font-medium"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'CYLINDER_3D'}
-            onClick={() => onChangeActiveTab('CYLINDER_3D')}
-            className={`cursor-pointer rounded-[8px] px-2.5 py-1.5 transition-colors ${
-              activeTab === 'CYLINDER_3D'
-                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
-                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
-            }`}
-          >
-            3D Bottle
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'CURTAIN_SLIDER'}
-            onClick={() => onChangeActiveTab('CURTAIN_SLIDER')}
-            className={`cursor-pointer rounded-[8px] px-2.5 py-1.5 transition-colors ${
-              activeTab === 'CURTAIN_SLIDER'
-                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
-                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
-            }`}
-          >
-            Privacy Curtain
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'CAMERA_UPLOAD'}
-            onClick={() => onChangeActiveTab('CAMERA_UPLOAD')}
-            className={`cursor-pointer rounded-[8px] px-2.5 py-1.5 transition-colors ${
-              activeTab === 'CAMERA_UPLOAD'
-                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
-                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
-            }`}
-          >
-            Camera
-          </button>
-        </div>
+          value={activeTab}
+          onChange={onChangeActiveTab}
+          options={[
+            { value: 'CYLINDER_3D', label: '3D Bottle' },
+            { value: 'CURTAIN_SLIDER', label: 'Privacy Curtain' },
+            { value: 'CAMERA_UPLOAD', label: 'Camera' },
+          ]}
+        />
       </div>
 
       {/* Stage Viewport */}
-      <div className="mt-4">
+      <div>
         {activeTab === 'CYLINDER_3D' && (
           <Bottle3DUnwrapper
             title={activeTitle}
@@ -555,22 +644,23 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
                   <div className="pointer-events-none absolute inset-4 rounded-[10px] border border-dashed border-white/70" />
                 </div>
                 <div className="flex items-center gap-2 p-2.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="md"
                     onClick={handleCaptureCameraFrame}
-                    className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-accent-deep)] active:scale-[0.96]"
+                    icon={<ScanLine className="h-4 w-4" strokeWidth={1.75} />}
+                    className="flex-1"
                   >
-                    <ScanLine className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Capture &amp; read locally</span>
-                  </button>
-                  <button
-                    type="button"
+                    Capture &amp; read locally
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="md"
                     onClick={stopCamera}
-                    className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-white/25 px-3 text-sm font-medium text-white transition-colors hover:bg-white/10"
+                    icon={<Square className="h-3.5 w-3.5" strokeWidth={1.75} />}
                   >
-                    <Square className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Stop</span>
-                  </button>
+                    Stop
+                  </Button>
                 </div>
               </div>
             ) : customCapture ? (
@@ -594,7 +684,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
                 }
               />
             ) : (
-              <div className="flex flex-col items-center justify-center rounded-[12px] bg-[var(--color-surface-tint)] px-5 py-9 text-center">
+              <div className="flex flex-col items-center justify-center rounded-[12px] bg-[var(--color-paper)] px-5 py-9 text-center">
                 <Camera
                   className="h-7 w-7 text-[var(--color-accent)]"
                   strokeWidth={1.5}
@@ -607,23 +697,24 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
                   Text reading and privacy hiding happen directly inside your browser. No photo is uploaded.
                 </p>
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="md"
+                    loading={cameraState.starting}
                     disabled={cameraState.starting}
                     onClick={() => void startCamera()}
-                    className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] bg-[var(--color-accent)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-accent-deep)] active:scale-[0.96] disabled:opacity-60"
+                    icon={<Camera className="h-4 w-4" strokeWidth={1.75} />}
                   >
-                    <Camera className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{cameraState.starting ? 'Opening...' : 'Open camera'}</span>
-                  </button>
-                  <button
-                    type="button"
+                    {cameraState.starting ? 'Opening...' : 'Open camera'}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="md"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-4 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-paper)] active:scale-[0.96]"
+                    icon={<Upload className="h-4 w-4" strokeWidth={1.75} />}
                   >
-                    <Upload className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Upload photo</span>
-                  </button>
+                    Upload photo
+                  </Button>
                 </div>
               </div>
             )}
@@ -655,7 +746,17 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
                   </div>
                 )}
                 {ocrProgress.error && (
-                  <p className="mt-1.5 text-xs text-[var(--color-warn)]">{ocrProgress.error}</p>
+                  <div className="mt-2 rounded-[10px] border border-[var(--color-warn)]/30 bg-[var(--color-warn-soft)] p-2.5 text-xs text-[var(--color-warn)]">
+                    <div className="flex items-start gap-2 font-semibold">
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                      <span>
+                        {customCaptureTooBlurry
+                          ? 'Image too blurry to read safely (0 medications committed)'
+                          : 'Optical text warning'}
+                      </span>
+                    </div>
+                    <p className="mt-1 leading-relaxed">{ocrProgress.error}</p>
+                  </div>
                 )}
               </div>
             )}
@@ -666,51 +767,34 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
                   <span className="truncate text-xs font-medium text-[var(--color-ink)]">
                     {customCapture.fileName}
                   </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCustomCapture((prev) =>
-                          prev ? { ...prev, sourceType: 'BOTTLE' } : null,
-                        )
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <SegmentedControl<SourceType>
+                      variant="tray"
+                      size="sm"
+                      aria-label="Capture source type"
+                      value={customCapture.sourceType}
+                      onChange={(nextType) =>
+                        setCustomCapture((prev) => (prev ? { ...prev, sourceType: nextType } : null))
                       }
-                      className={`cursor-pointer rounded-[8px] px-2 py-1 text-xs font-medium transition-colors ${
-                        customCapture.sourceType === 'BOTTLE'
-                          ? 'bg-[var(--color-ink)] text-white'
-                          : 'bg-[var(--color-surface)] text-[var(--color-ink-muted)]'
-                      }`}
-                    >
-                      Home bottle
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCustomCapture((prev) =>
-                          prev ? { ...prev, sourceType: 'DISCHARGE' } : null,
-                        )
-                      }
-                      className={`cursor-pointer rounded-[8px] px-2 py-1 text-xs font-medium transition-colors ${
-                        customCapture.sourceType === 'DISCHARGE'
-                          ? 'bg-[var(--color-accent)] text-white'
-                          : 'bg-[var(--color-surface)] text-[var(--color-ink-muted)]'
-                      }`}
-                    >
-                      Discharge sheet
-                    </button>
-                    <button
-                      type="button"
+                      options={[
+                        { value: 'BOTTLE', label: 'Home bottle' },
+                        { value: 'DISCHARGE', label: 'Discharge sheet' },
+                      ]}
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => fileInputRef.current?.click()}
-                      className="cursor-pointer rounded-[8px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-2 py-1 text-xs font-medium text-[var(--color-ink)]"
                     >
                       Replace
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => setCustomCapture(null)}
-                      className="cursor-pointer px-1.5 py-1 text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-danger)]"
                     >
                       Close
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 <textarea
@@ -739,8 +823,21 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
         />
       </div>
 
+      {/* AffectUI Thinking Loader while scanning */}
+      {isScanning && (
+        <div>
+          <ThinkingLoader
+            size="sm"
+            variant="pill"
+            interval={850}
+            loop
+            phases={SCAN_PHASES}
+          />
+        </div>
+      )}
+
       {/* Inline Calm Privacy Proof Strip */}
-      <div className="mt-3.5 flex flex-wrap items-center gap-1.5 text-xs">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className="font-medium text-[var(--color-ink-muted)]">Hidden locally:</span>
         {scrubbedFieldTypes.length > 0 ? (
           scrubbedFieldTypes.map((field) => (
@@ -751,13 +848,19 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
               onMouseLeave={() => setHoveredField(null)}
               onFocus={() => setHoveredField(field)}
               onBlur={() => setHoveredField(null)}
-              className={`cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors ${
-                hoveredField === field
-                  ? 'bg-[var(--color-accent)] text-white'
-                  : 'bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
-              }`}
+              className="cursor-pointer rounded-full border-0 bg-transparent p-0"
             >
-              {FRIENDLY_PII_NAME[field] ?? field}
+              <Badge
+                tone={hoveredField === field ? 'info' : 'success'}
+                size="sm"
+                className={
+                  hoveredField === field
+                    ? '!bg-[var(--color-accent)] !text-white'
+                    : undefined
+                }
+              >
+                {FRIENDLY_PII_NAME[field] ?? field}
+              </Badge>
             </button>
           ))
         ) : (
@@ -765,10 +868,10 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
         )}
       </div>
 
-      {/* CASE-49 Honest Glare Recovery Banner (only when CASE-49 is active) */}
+      {/* CASE-49 Honest Glare Recovery Banner */}
       {isGlareFixture && !customCapture && (
         <div
-          className={`mt-3.5 rounded-[12px] p-3.5 ${
+          className={`rounded-[12px] p-3.5 ${
             glareMerged ? 'bg-[var(--color-accent-soft)]' : 'bg-[var(--color-warn-soft)]'
           }`}
         >
@@ -784,65 +887,87 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
                   Overhead glare hid the dose strength (58% confidence). MedLedger will not guess—rotate the bottle across 3 angles to verify.
                 </p>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="md"
                 disabled={isScanning}
                 onClick={() => void onRunMultiFrameGlareMerge(selectedFixture)}
-                className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-3 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-accent-deep)] active:scale-[0.96] disabled:opacity-60"
+                icon={<RotateCw className="h-3.5 w-3.5" strokeWidth={2} />}
+                className="w-full"
               >
-                <RotateCw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                <span>Unwrap 3 angles to verify Percocet 5/325</span>
-              </button>
+                Unwrap 3 angles to verify Percocet 5/325
+              </Button>
             </div>
           )}
         </div>
       )}
 
-      {/* Clean 2-Button Action Row + Subtle Clear */}
-      <div className="mt-4 flex items-center gap-2">
-        <button
-          type="button"
+      {/* Clean Action Row */}
+      <div className="flex items-center gap-2">
+        <Button
+          variant="primary"
+          size="lg"
+          loading={isScanning}
           onClick={handleTriggerScan}
-          disabled={isScanning || ocrProgress.running || !activeRawOcrText.trim()}
-          className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[var(--color-accent)] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[var(--color-accent-deep)] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-55"
+          disabled={
+            isScanning ||
+            ocrProgress.running ||
+            !activeRawOcrText.trim() ||
+            customCaptureTooBlurry
+          }
+          icon={<ScanLine className="h-4 w-4" strokeWidth={2} />}
+          className="flex-1"
         >
-          {isScanning ? (
-            <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2} aria-hidden="true" />
-          ) : (
-            <ScanLine className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-          )}
-          <span>{isScanning ? 'Scanning...' : 'Scan label'}</span>
-        </button>
+          {isScanning
+            ? 'Scanning...'
+            : customCaptureTooBlurry
+              ? 'Too blurry to commit'
+              : 'Scan label'}
+        </Button>
 
-        <button
-          type="button"
-          onClick={() => void onLoadAllFixtures()}
-          disabled={isScanning}
-          className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-3.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)] active:scale-[0.96] disabled:opacity-50"
-        >
-          Load all 5
-        </button>
+        {activeUseCase !== 'TRAVEL' && activeUseCase !== 'AUDIT' && (
+          <Button
+            variant="secondary"
+            size="lg"
+            onClick={() => void onLoadAllFixtures()}
+            disabled={isScanning}
+          >
+            Load all 5
+          </Button>
+        )}
 
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="lg"
           onClick={onClearLedger}
           disabled={ledgerItemCount === 0}
           aria-label="Clear medication list"
           title="Clear medication list"
-          className="inline-flex min-h-[42px] min-w-[42px] cursor-pointer items-center justify-center rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-danger)] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-35"
-        >
-          <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-        </button>
+          icon={<Trash2 className="h-4 w-4" strokeWidth={1.75} />}
+        />
       </div>
 
-      {/* Calm Hairline-Divided Sample List */}
-      <div className="mt-5 border-t border-[var(--color-rule)] pt-4">
+      {/* Filtered Sample List (Tailored per Use Case) */}
+      <div className="border-t border-[var(--color-rule)] pt-4">
+        {activeUseCase === 'AUDIT' && (
+          <div className="mb-3">
+            <h3 className="text-xs font-medium text-[var(--color-ink-muted)]">
+              Refusal &amp; glare edge cases
+            </h3>
+            {renderEdgeCaseItems()}
+          </div>
+        )}
+
         <h3 className="text-xs font-medium text-[var(--color-ink-muted)]">
-          Sample labels
+          {activeUseCase === 'TRAVEL'
+            ? 'Cross-border sample labels'
+            : activeUseCase === 'AUDIT'
+              ? 'Baseline labels'
+              : 'Sample labels'}
         </h3>
 
         <ul className="mt-2 divide-y divide-[var(--color-rule)]">
-          {fixtures.map((fixture) => {
+          {visibleFixtures.map((fixture) => {
             const isSelected = !customCapture && selectedFixture.id === fixture.id;
             const isScanned = scannedFixtureIds.has(fixture.id);
 
@@ -866,6 +991,14 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
+                      {activeUseCase === 'TRAVEL' && fixture.region && (
+                        <Badge
+                          tone={fixture.region === 'US' ? 'neutral' : 'success'}
+                          size="sm"
+                        >
+                          {fixture.region}
+                        </Badge>
+                      )}
                       <span className="truncate text-sm font-medium text-[var(--color-ink)]">
                         {fixture.title}
                       </span>
@@ -882,101 +1015,47 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
                     </p>
                   </div>
 
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     disabled={isScanning}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleSelectFixtureCard(fixture);
                       void onScanFixtureCard(fixture);
                     }}
-                    className="shrink-0 cursor-pointer rounded-[8px] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-accent)] transition-colors hover:bg-[var(--color-accent-soft)] disabled:opacity-50"
+                    className="font-semibold text-[var(--color-accent)]"
                   >
                     Scan
-                  </button>
+                  </Button>
                 </div>
               </li>
             );
           })}
         </ul>
 
-        {/* Quiet Collapsible Disclosure for Difficult Labels (CASE-49 & CASE-50) */}
-        <div className="mt-2 border-t border-[var(--color-rule)] pt-2">
-          <button
-            type="button"
-            onClick={() => setShowEdgeCases((prev) => !prev)}
-            aria-expanded={showEdgeCases}
-            className="flex min-h-[36px] w-full cursor-pointer items-center justify-between rounded-[10px] px-2 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-tint)] hover:text-[var(--color-ink)]"
-          >
-            <span>Test difficult labels (glare &amp; cursive)</span>
-            <ChevronDown
-              className={`h-4 w-4 transition-transform duration-150 ${
-                showEdgeCases ? 'rotate-180' : ''
-              }`}
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          </button>
+        {/* Quiet Collapsible Disclosure for Difficult Labels (non-AUDIT modes) */}
+        {activeUseCase !== 'AUDIT' && (
+          <div className="mt-2 border-t border-[var(--color-rule)] pt-2">
+            <button
+              type="button"
+              onClick={() => setShowEdgeCases((prev) => !prev)}
+              aria-expanded={showEdgeCases}
+              className="flex min-h-[36px] w-full cursor-pointer items-center justify-between rounded-[10px] px-2 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-tint)] hover:text-[var(--color-ink)]"
+            >
+              <span>Test difficult labels (glare &amp; cursive)</span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-150 ${
+                  showEdgeCases ? 'rotate-180' : ''
+                }`}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </button>
 
-          {showEdgeCases && (
-            <ul className="mt-1 divide-y divide-[var(--color-rule)]">
-              {CANDID_EDGE_FIXTURES.map((edgeFixture) => {
-                const isSelected = !customCapture && selectedFixture.id === edgeFixture.id;
-                const isCase49 = edgeFixture.id === 'case-49-curved-glare';
-
-                return (
-                  <li key={edgeFixture.id} className="py-1.5">
-                    <div
-                      onClick={() => {
-                        handleSelectFixtureCard(edgeFixture);
-                        if (isCase49) onChangeActiveTab('CYLINDER_3D');
-                      }}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleSelectFixtureCard(edgeFixture);
-                          if (isCase49) onChangeActiveTab('CYLINDER_3D');
-                        }
-                      }}
-                      className={`flex cursor-pointer items-center justify-between gap-3 rounded-[12px] px-2.5 py-2 transition-colors ${
-                        isSelected
-                          ? 'bg-[var(--color-warn-soft)]'
-                          : 'hover:bg-[var(--color-surface-tint)]'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium text-[var(--color-ink)]">
-                          {isCase49 ? 'Curved amber bottle glare' : 'Handwritten cursive directions'}
-                        </div>
-                        <p className="truncate text-xs text-[var(--color-ink-muted)]">
-                          {isCase49
-                            ? glareMerged
-                              ? 'Verified across 3 angles (96%)'
-                              : '58% confidence — triggers human review'
-                            : '48% confidence — refuses to guess interval'}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={isScanning}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleSelectFixtureCard(edgeFixture);
-                          void onScanFixtureCard(edgeFixture);
-                        }}
-                        className="shrink-0 cursor-pointer rounded-[8px] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-warn)] transition-colors hover:bg-[var(--color-warn-soft)] disabled:opacity-50"
-                      >
-                        Test
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+            {showEdgeCases && renderEdgeCaseItems()}
+          </div>
+        )}
 
         {/* Quiet Disclosure for Sanitized Text */}
         <div className="mt-1">
@@ -997,7 +1076,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
           </button>
 
           {showSanitizedBuffer && (
-            <div className="clinical-scroll mt-2 max-h-[140px] overflow-y-auto rounded-[12px] bg-[var(--color-surface-tint)] p-3 tabular-mono text-xs leading-relaxed text-[var(--color-ink)] whitespace-pre-wrap break-words">
+            <div className="clinical-scroll mt-2 max-h-[140px] overflow-y-auto rounded-[12px] bg-[var(--color-paper)] p-3 tabular-mono text-xs leading-relaxed text-[var(--color-ink)] whitespace-pre-wrap break-words">
               {sanitizedTokens.length > 0 ? (
                 sanitizedTokens.map((token, idx) =>
                   token.isRedacted ? (
@@ -1018,6 +1097,6 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
           )}
         </div>
       </div>
-    </section>
+    </Card>
   );
 };

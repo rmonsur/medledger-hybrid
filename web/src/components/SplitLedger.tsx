@@ -11,15 +11,23 @@ import {
   PauseCircle,
   PlayCircle,
   Printer,
-  RefreshCw,
   Share2,
   ShieldAlert,
   Smartphone,
   X,
   Zap,
 } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  NumberTicker,
+  SegmentedControl,
+  ThinkingLoader,
+} from '@/components/affectui';
 import { CaregiverAudioPlayer } from '@/components/CaregiverAudioPlayer';
 import { ConflictGraph } from '@/components/ConflictGraph';
+import type { UseCaseId } from '@/components/OnboardingHub';
 import { ToxicityTimelineChart } from '@/components/ToxicityTimelineChart';
 import type {
   CaregiverLanguage,
@@ -29,6 +37,8 @@ import type {
 } from '@/types/medledger';
 
 export interface SplitLedgerProps {
+  activeUseCase?: UseCaseId | null;
+  defaultTab?: 'OVERVIEW' | 'CONFLICT_MAP';
   items: MedicationItem[];
   alerts: ReconciliationAlert[];
   remoteConfig: RemoteConfigState;
@@ -55,6 +65,7 @@ export interface SplitLedgerProps {
   onScanDischargeFixture: () => void;
   onExportPrintableHandoff: () => void;
   onExportFhirBundle: () => void;
+  onOpenTravelLookup?: () => void;
 }
 
 function formatHostname(url: string): string {
@@ -87,8 +98,37 @@ function formatIngredientsLine(item: MedicationItem): string {
     .join(', ');
 }
 
+function formatEquivalenceLine(item: MedicationItem, showForUs: boolean): string | null {
+  const region = item.originRegion;
+  const eq = item.internationalEquivalents;
+  const isForeign = region === 'BD' || region === 'SG';
+
+  if (!isForeign && !(showForUs && (eq || region))) {
+    return null;
+  }
+
+  const inn = item.whoInnName
+    ? item.whoInnName.charAt(0).toUpperCase() + item.whoInnName.slice(1)
+    : item.genericIngredients[0]?.name
+      ? item.genericIngredients[0].name.charAt(0).toUpperCase() +
+        item.genericIngredients[0].name.slice(1)
+      : '';
+
+  const peers: string[] = [];
+  if (eq?.US && region !== 'US') peers.push(`US ${eq.US}`);
+  if (eq?.BD && region !== 'BD') peers.push(`BD ${eq.BD}`);
+  if (eq?.SG && region !== 'SG') peers.push(`SG ${eq.SG}`);
+
+  const prefix = [region, inn].filter(Boolean).join(' · ');
+  if (peers.length > 0 && prefix) {
+    return `${prefix} ≡ ${peers.join(' · ')}`;
+  }
+  return prefix || peers.join(' · ') || null;
+}
+
 interface MedicationRowProps {
   item: MedicationItem;
+  showUsEquivalence: boolean;
   conflictSeverity?: 'CRITICAL' | 'WARNING' | 'INFO';
   highlighted?: boolean;
   onToggleHeld: (id: string) => void;
@@ -97,6 +137,7 @@ interface MedicationRowProps {
 
 const MedicationRow: React.FC<MedicationRowProps> = ({
   item,
+  showUsEquivalence,
   conflictSeverity,
   highlighted = false,
   onToggleHeld,
@@ -105,6 +146,7 @@ const MedicationRow: React.FC<MedicationRowProps> = ({
   const isHeld = Boolean(item.held);
   const lowConfidence = item.confidence < 0.75 || Boolean(item.needsHumanReview);
   const hasAdversarial = Boolean(item.adversarialEvidence && item.adversarialEvidence.length > 0);
+  const equivalenceLine = formatEquivalenceLine(item, showUsEquivalence);
 
   return (
     <li
@@ -118,7 +160,7 @@ const MedicationRow: React.FC<MedicationRowProps> = ({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <h4
               className={`text-[15px] font-semibold text-[var(--color-ink)] ${
                 isHeld ? 'line-through text-[var(--color-ink-muted)]' : ''
@@ -128,38 +170,56 @@ const MedicationRow: React.FC<MedicationRowProps> = ({
             </h4>
 
             {isHeld && (
-              <span className="rounded-full bg-[var(--color-surface-tint)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+              <Badge tone="neutral" size="sm">
                 On hold
-              </span>
+              </Badge>
             )}
 
             {!isHeld && conflictSeverity === 'CRITICAL' && (
-              <span className="rounded-full bg-[var(--color-danger-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-danger)]">
+              <Badge tone="danger" size="sm">
                 Overlap
-              </span>
+              </Badge>
             )}
 
             {lowConfidence && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-warn-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-warn)]">
-                <AlertTriangle className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+              <Badge
+                tone="warning"
+                size="sm"
+                icon={<AlertTriangle className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />}
+              >
                 Needs review
-              </span>
+              </Badge>
             )}
 
             {hasAdversarial && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-danger-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-danger)]">
-                <ShieldAlert className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+              <Badge
+                tone="danger"
+                size="sm"
+                icon={<ShieldAlert className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />}
+              >
                 Override ignored
-              </span>
+              </Badge>
             )}
 
             {item.platform === 'iOS' && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-accent-deep)]">
-                <Smartphone className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+              <Badge
+                tone="success"
+                size="sm"
+                icon={<Smartphone className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />}
+              >
                 iPhone
-              </span>
+              </Badge>
             )}
           </div>
+
+          {/* Single Calm Cross-Border Equivalence Line */}
+          {equivalenceLine && (
+            <div className="mt-1">
+              <Badge tone="success" size="sm" className="max-w-full">
+                {equivalenceLine}
+              </Badge>
+            </div>
+          )}
 
           {/* Active Ingredient & Daily Total (DM Mono) */}
           <p className="mt-1 tabular-mono text-xs text-[var(--color-ink)]">
@@ -178,38 +238,35 @@ const MedicationRow: React.FC<MedicationRowProps> = ({
           )}
         </div>
 
-        {/* Clean Hold/Resume + Subtle Remove */}
+        {/* Clean AffectUI Hold/Resume + Subtle Remove */}
         <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => onToggleHeld(item.id)}
-            className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-[10px] border px-2.5 text-xs font-medium transition-colors active:scale-[0.96] ${
+            icon={
+              isHeld ? (
+                <PlayCircle className="h-3.5 w-3.5 text-[var(--color-accent)]" strokeWidth={1.75} />
+              ) : (
+                <PauseCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
+              )
+            }
+            className={
               isHeld
-                ? 'border-[var(--color-accent)]/35 bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
-                : 'border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-surface-tint)]'
-            }`}
+                ? '!bg-[var(--color-accent-soft)] !text-[var(--color-accent-deep)]'
+                : undefined
+            }
           >
-            {isHeld ? (
-              <>
-                <PlayCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>Resume</span>
-              </>
-            ) : (
-              <>
-                <PauseCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>Hold</span>
-              </>
-            )}
-          </button>
+            {isHeld ? 'Resume' : 'Hold'}
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => onRemove(item.id)}
             aria-label={`Remove ${item.brandName}`}
-            className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-[10px] text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)]"
-          >
-            <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          </button>
+            icon={<X className="h-4 w-4" strokeWidth={1.75} />}
+          />
         </div>
       </div>
     </li>
@@ -217,6 +274,8 @@ const MedicationRow: React.FC<MedicationRowProps> = ({
 };
 
 export const SplitLedger: React.FC<SplitLedgerProps> = ({
+  activeUseCase = 'DISCHARGE',
+  defaultTab = 'OVERVIEW',
   items,
   alerts,
   remoteConfig,
@@ -240,11 +299,16 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
   onScanDischargeFixture,
   onExportPrintableHandoff,
   onExportFhirBundle,
+  onOpenTravelLookup,
 }) => {
-  const [workspaceTab, setWorkspaceTab] = useState<'OVERVIEW' | 'CONFLICT_MAP'>('OVERVIEW');
+  const [workspaceTab, setWorkspaceTab] = useState<'OVERVIEW' | 'CONFLICT_MAP'>(defaultTab);
   const [focusedIngredient, setFocusedIngredient] = useState<string | null>(null);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const shareRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setWorkspaceTab(defaultTab);
+  }, [defaultTab]);
 
   useEffect(() => {
     if (!shareMenuOpen) return;
@@ -294,17 +358,38 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
     );
   };
 
-  // Warm, Unhurried Empty State — Hallmark "One Idea Per Screen"
+  const showUsEquivalence = activeUseCase === 'TRAVEL';
+
+  const unverifiedItems = useMemo(
+    () =>
+      items.filter(
+        (item) =>
+          !item.held &&
+          (Boolean(item.needsHumanReview) ||
+            item.genericIngredients.length === 0 ||
+            item.confidence < remoteConfig.minExtractionConfidence),
+      ),
+    [items, remoteConfig.minExtractionConfidence],
+  );
+
+  // Warm, Unhurried Empty State
   if (items.length === 0) {
     return (
-      <section
+      <Card
+        as="section"
         aria-label="Medication safety check"
-        className="dose-card flex min-w-0 flex-col justify-center p-8 sm:p-10"
+        className="justify-center p-8 sm:p-10"
       >
         {isScanning && (
-          <div className="mb-5 inline-flex items-center gap-2 self-start rounded-full bg-[var(--color-accent-soft)] px-3.5 py-1.5 text-xs font-medium text-[var(--color-accent-deep)]">
-            <RefreshCw className="h-3.5 w-3.5 animate-spin" strokeWidth={2} aria-hidden="true" />
-            <span>{scanningLabel || 'Hiding personal details and checking ingredients locally...'}</span>
+          <div className="mb-2">
+            <ThinkingLoader
+              size="sm"
+              variant="pill"
+              phases={[
+                scanningLabel || 'Hiding personal details and checking ingredients locally',
+                'Verifying daily safe limits',
+              ]}
+            />
           </div>
         )}
 
@@ -317,100 +402,78 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
           </p>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="lg"
               onClick={onRunFlagshipDemo}
               disabled={isScanning}
-              className="inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[var(--color-accent)] px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[var(--color-accent-deep)] active:scale-[0.96] disabled:opacity-65"
+              icon={<Zap className="h-4 w-4" strokeWidth={2} />}
             >
-              <Zap className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              <span>Run the Norco + Tylenol demo</span>
-            </button>
+              Run the Norco + Tylenol demo
+            </Button>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="md"
               onClick={onLoadAllFixtures}
               disabled={isScanning}
-              className="inline-flex min-h-[40px] cursor-pointer items-center rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-4 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)] active:scale-[0.96] disabled:opacity-60"
             >
               Load full 5-bottle cabinet
-            </button>
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="md"
               onClick={onRunCandidEdgeCases}
               disabled={isScanning}
-              className="inline-flex min-h-[40px] cursor-pointer items-center rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-4 text-sm font-medium text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-tint)] hover:text-[var(--color-ink)] active:scale-[0.96] disabled:opacity-60"
             >
               Test glare &amp; cursive refusal
-            </button>
+            </Button>
           </div>
         </div>
-      </section>
+      </Card>
     );
   }
 
   return (
-    <section
-      aria-label="Medication safety summary"
-      className="dose-card flex min-w-0 flex-col p-5"
-    >
-      {/* Clean Top Bar: Segmented View Switch + Share with Pharmacist Popover */}
+    <Card as="section" aria-label="Medication safety summary" className="p-5">
+      {/* Clean Top Bar: AffectUI Segmented Control + Share with Pharmacist Popover */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
+        <SegmentedControl<'OVERVIEW' | 'CONFLICT_MAP'>
+          variant="tray"
+          size="sm"
+          kind="tabs"
           aria-label="Safety view"
-          className="inline-flex rounded-[12px] bg-[var(--color-surface-tint)] p-1 text-xs font-medium"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={workspaceTab === 'OVERVIEW'}
-            onClick={() => setWorkspaceTab('OVERVIEW')}
-            className={`cursor-pointer rounded-[8px] px-3 py-1.5 transition-colors ${
-              workspaceTab === 'OVERVIEW'
-                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
-                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
-            }`}
-          >
-            Overview
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={workspaceTab === 'CONFLICT_MAP'}
-            onClick={() => setWorkspaceTab('CONFLICT_MAP')}
-            className={`cursor-pointer rounded-[8px] px-3 py-1.5 transition-colors ${
-              workspaceTab === 'CONFLICT_MAP'
-                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
-                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
-            }`}
-          >
-            Conflict map
-          </button>
-        </div>
+          value={workspaceTab}
+          onChange={setWorkspaceTab}
+          options={[
+            { value: 'OVERVIEW', label: 'Overview' },
+            { value: 'CONFLICT_MAP', label: 'Conflict map' },
+          ]}
+        />
 
         {/* Share with Pharmacist Menu */}
         <div ref={shareRef} className="relative">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="md"
             onClick={() => setShareMenuOpen((prev) => !prev)}
             aria-expanded={shareMenuOpen}
             aria-haspopup="menu"
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-3.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)] active:scale-[0.96]"
+            icon={<Share2 className="h-4 w-4 text-[var(--color-accent)]" strokeWidth={1.75} />}
+            iconRight={
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                  shareMenuOpen ? 'rotate-180' : ''
+                }`}
+                strokeWidth={1.75}
+              />
+            }
           >
-            <Share2 className="h-4 w-4 text-[var(--color-accent)]" strokeWidth={1.75} aria-hidden="true" />
-            <span>Share with pharmacist</span>
-            <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                shareMenuOpen ? 'rotate-180' : ''
-              }`}
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          </button>
+            Share with pharmacist
+          </Button>
 
           {shareMenuOpen && (
             <div
@@ -446,18 +509,22 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
         </div>
       </div>
 
-      {/* Transient Single-Line Scanning Status (shown ONLY while scanning) */}
+      {/* Transient Scanning Status (shown ONLY while scanning) */}
       {isScanning && (
-        <div className="mt-3 flex items-center gap-2 rounded-[12px] bg-[var(--color-accent-soft)] px-3.5 py-2 text-xs font-medium text-[var(--color-accent-deep)]">
-          <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />
-          <span>{scanningLabel || 'Hiding personal details and checking ingredients locally...'}</span>
+        <div>
+          <ThinkingLoader
+            size="sm"
+            variant="pill"
+            phases={[
+              scanningLabel || 'Hiding personal details and checking ingredients locally',
+            ]}
+          />
         </div>
       )}
 
-      <div className="mt-4 space-y-6">
+      <div className="space-y-6">
         {workspaceTab === 'CONFLICT_MAP' ? (
           <>
-            {/* Interactive Polypharmacy Conflict Graph Hero when Conflict Map tab is active */}
             {alerts.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[var(--color-danger)]/25 bg-[var(--color-danger-soft)] px-3.5 py-2.5 text-xs">
                 <div className="flex items-center gap-2 font-semibold text-[var(--color-danger)]">
@@ -467,13 +534,14 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                     {items.filter((i) => !i.held).length} medications
                   </span>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setWorkspaceTab('OVERVIEW')}
-                  className="cursor-pointer font-semibold text-[var(--color-danger)] underline-offset-4 hover:underline"
+                  className="font-semibold text-[var(--color-danger)]"
                 >
                   View alert actions
-                </button>
+                </Button>
               </div>
             )}
 
@@ -487,7 +555,7 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
           </>
         ) : (
           <>
-            {/* 1. CRITICAL ALERT HERO — First & Most Prominent Thing */}
+            {/* 1. CRITICAL ALERT HERO */}
             {alerts.length > 0 ? (
               <div className="space-y-3">
                 {alerts.map((alert) => {
@@ -497,7 +565,6 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                     alert.conflictingItemIds.includes(i.id),
                   );
 
-                  // Find the primary non-held home bottle involved so we can offer a 1-click Hold button right inside the alert!
                   const holdCandidate = conflictingItems.find(
                     (i) => i.sourceType === 'BOTTLE' && !i.held,
                   );
@@ -539,9 +606,9 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                             : 'border-[var(--color-rule)] bg-[var(--color-surface-tint)]'
                       }`}
                     >
-                      {/* Alert Headline + Clear Tabular Metric */}
+                      {/* Alert Headline + Rolling AffectUI NumberTicker Metric */}
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="flex items-start gap-2.5 min-w-0">
+                        <div className="flex min-w-0 items-start gap-2.5">
                           {isCritical ? (
                             <AlertOctagon
                               className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-danger)]"
@@ -567,8 +634,12 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                                 isCritical ? 'text-[var(--color-danger)]' : 'text-[var(--color-warn)]'
                               }`}
                             >
-                              {alert.cumulativeDailyMg.toLocaleString()} /{' '}
-                              {alert.ceilingMg.toLocaleString()} mg
+                              <NumberTicker
+                                value={alert.cumulativeDailyMg}
+                                locale="en-US"
+                                duration={550}
+                              />{' '}
+                              / {alert.ceilingMg.toLocaleString()} mg
                             </div>
                             {excessMg > 0 && (
                               <div className="text-xs font-medium text-[var(--color-danger)]">
@@ -579,38 +650,44 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                         )}
                       </div>
 
-                      {/* Plain-English 1-Sentence Explanation */}
+                      {/* Plain-English Explanation */}
                       <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-ink)]">
                         {alert.description}
                       </p>
 
                       {adversarialQuotes.length > 0 && (
-                        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-medium text-[var(--color-danger)]">
-                          <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          <span>Suspicious override text inside label was ignored.</span>
-                        </p>
+                        <div className="mt-2">
+                          <Badge
+                            tone="danger"
+                            size="md"
+                            icon={<ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
+                          >
+                            Suspicious override text inside label was ignored.
+                          </Badge>
+                        </div>
                       )}
 
-                      {/* Immediate Action Row: Quick Hold + Check FDA Guidance */}
+                      {/* Immediate Action Row: AffectUI Quick Hold + Check FDA Guidance */}
                       <div className="mt-4 flex flex-wrap items-center gap-2">
                         {holdCandidate && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="primary"
+                            size="md"
                             onClick={() => onToggleItemHeld(holdCandidate.id)}
-                            className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] bg-[var(--color-ink)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#22352F] active:scale-[0.96]"
+                            icon={<PauseCircle className="h-4 w-4 text-[#6EE7B7]" strokeWidth={1.75} />}
+                            className="!bg-[var(--color-ink)] !text-white hover:!bg-[#22352F]"
                           >
-                            <PauseCircle className="h-4 w-4 text-[#6EE7B7]" strokeWidth={1.75} aria-hidden="true" />
-                            <span>
-                              Hold {holdCandidate.brandName.split(' ')[0]}
-                              {remainingAfterHoldMg !== null
-                                ? ` (drops to ${remainingAfterHoldMg.toLocaleString()} mg)`
-                                : ''}
-                            </span>
-                          </button>
+                            Hold {holdCandidate.brandName.split(' ')[0]}
+                            {remainingAfterHoldMg !== null
+                              ? ` (drops to ${remainingAfterHoldMg.toLocaleString()} mg)`
+                              : ''}
+                          </Button>
                         )}
 
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
+                          size="md"
+                          loading={isEscalating}
                           disabled={airplaneMode || isEscalating}
                           onClick={() => void onEscalateFdaGrounding(alert)}
                           title={
@@ -618,26 +695,19 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                               ? 'Turn off offline mode to fetch live FDA guidance.'
                               : 'Checks official FDA guidance using only generic ingredient names (0 B personal data).'
                           }
-                          className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-3.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50"
+                          icon={
+                            airplaneMode ? (
+                              <CloudOff className="h-4 w-4 text-[var(--color-ink-muted)]" strokeWidth={1.75} />
+                            ) : (
+                              <Globe className="h-4 w-4 text-[var(--color-accent)]" strokeWidth={1.75} />
+                            )
+                          }
                         >
-                          {isEscalating ? (
-                            <RefreshCw
-                              className="h-4 w-4 animate-spin text-[var(--color-accent)]"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                          ) : airplaneMode ? (
-                            <CloudOff className="h-4 w-4 text-[var(--color-ink-muted)]" strokeWidth={1.75} aria-hidden="true" />
-                          ) : (
-                            <Globe className="h-4 w-4 text-[var(--color-accent)]" strokeWidth={1.75} aria-hidden="true" />
-                          )}
-                          <span>
-                            {isEscalating ? 'Checking FDA...' : 'Check FDA guidance'}
-                          </span>
-                        </button>
+                          {isEscalating ? 'Checking FDA...' : 'Check FDA guidance'}
+                        </Button>
                       </div>
 
-                      {/* Caregiver Audio Row (5 languages + live waveform) */}
+                      {/* Caregiver Audio Row */}
                       <div className="mt-3 border-t border-[var(--color-rule)]/70 pt-3">
                         <CaregiverAudioPlayer
                           alert={alert}
@@ -651,7 +721,7 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                         />
                       </div>
 
-                      {/* Clean Cited FDA Guidance Paragraph (shown once fetched or cached) */}
+                      {/* Cited FDA Guidance */}
                       {(alert.fdaGroundingSummary || alert.fdaCitationUrls.length > 0) && (
                         <div className="mt-3 border-t border-[var(--color-rule)]/70 pt-3">
                           {alert.fdaGroundingSummary && (
@@ -692,6 +762,49 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                   );
                 })}
               </div>
+            ) : unverifiedItems.length > 0 ? (
+              <div className="rounded-[16px] border border-[var(--color-warn)]/30 bg-[var(--color-warn-soft)] px-4 py-4">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle
+                    className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-warn)]"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-base font-bold text-[var(--color-ink)]">
+                        Could not verify every label safely — review required
+                      </h3>
+                      <Badge tone="warning" size="sm">
+                        {unverifiedItems.length}{' '}
+                        {unverifiedItems.length === 1 ? 'label' : 'labels'} gated
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--color-warn)]">
+                      {unverifiedItems.length}{' '}
+                      {unverifiedItems.length === 1 ? 'label has' : 'labels have'} low optical
+                      legibility, ambiguous dosing, or unrecognized active ingredients (
+                      <span className="font-semibold">
+                        {unverifiedItems.map((i) => i.brandName).join(', ')}
+                      </span>
+                      ). MedLedger never shows a green all-clear when any bottle is unverified—please
+                      confirm with a licensed pharmacist or look up foreign brands in Travel check.
+                    </p>
+                    {onOpenTravelLookup && activeUseCase !== 'TRAVEL' && (
+                      <div className="mt-2.5">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={onOpenTravelLookup}
+                          icon={<Globe className="h-3.5 w-3.5 text-[var(--color-accent)]" strokeWidth={1.75} />}
+                        >
+                          Open Travel Brand Lookup
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
             ) : (
               <div className="flex items-center gap-3 rounded-[16px] bg-[var(--color-accent-soft)] px-4 py-3.5">
                 <CheckCircle2
@@ -721,31 +834,30 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
           </>
         )}
 
-        {/* 3. Clean Hairline-Divided Medication Lists (Hospital discharge vs. Home bottles) */}
+        {/* 3. Hairline-Divided Medication Lists */}
         <div className="grid grid-cols-1 gap-6 border-t border-[var(--color-rule)] pt-5 md:grid-cols-2">
           {/* Hospital Discharge Column */}
           <div className="min-w-0">
-            <div className="flex items-baseline justify-between pb-2">
+            <div className="flex items-center justify-between pb-2">
               <h3 className="font-display text-base font-bold text-[var(--color-ink)]">
                 Hospital discharge
               </h3>
-              <span className="tabular-mono text-xs text-[var(--color-ink-muted)]">
-                {dischargeItems.length}
-              </span>
+              <Badge tone="neutral" size="sm" count={dischargeItems.length} />
             </div>
 
             {dischargeItems.length === 0 ? (
-              <div className="rounded-[12px] bg-[var(--color-surface-tint)] p-4 text-center">
+              <div className="rounded-[12px] bg-[var(--color-paper)] p-4 text-center">
                 <p className="text-xs text-[var(--color-ink-muted)]">
                   No discharge orders scanned yet.
                 </p>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={onScanDischargeFixture}
-                  className="mt-2 cursor-pointer text-xs font-semibold text-[var(--color-accent)] hover:underline"
+                  className="mt-2 font-semibold text-[var(--color-accent)]"
                 >
                   Scan discharge summary
-                </button>
+                </Button>
               </div>
             ) : (
               <ul className="divide-y divide-[var(--color-rule)] border-t border-[var(--color-rule)]">
@@ -753,6 +865,7 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                   <MedicationRow
                     key={item.id}
                     item={item}
+                    showUsEquivalence={showUsEquivalence}
                     conflictSeverity={severityByItemId.get(item.id)}
                     highlighted={itemMatchesFocus(item)}
                     onToggleHeld={onToggleItemHeld}
@@ -765,17 +878,15 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
 
           {/* Home Bottles Column */}
           <div className="min-w-0">
-            <div className="flex items-baseline justify-between pb-2">
+            <div className="flex items-center justify-between pb-2">
               <h3 className="font-display text-base font-bold text-[var(--color-ink)]">
-                Home bottles
+                {activeUseCase === 'TRAVEL' ? 'Travel & home packs' : 'Home bottles'}
               </h3>
-              <span className="tabular-mono text-xs text-[var(--color-ink-muted)]">
-                {bottleItems.length}
-              </span>
+              <Badge tone="neutral" size="sm" count={bottleItems.length} />
             </div>
 
             {bottleItems.length === 0 ? (
-              <div className="rounded-[12px] bg-[var(--color-surface-tint)] p-4 text-center">
+              <div className="rounded-[12px] bg-[var(--color-paper)] p-4 text-center">
                 <p className="text-xs text-[var(--color-ink-muted)]">
                   No home pill bottles scanned yet.
                 </p>
@@ -786,6 +897,7 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                   <MedicationRow
                     key={item.id}
                     item={item}
+                    showUsEquivalence={showUsEquivalence}
                     conflictSeverity={severityByItemId.get(item.id)}
                     highlighted={itemMatchesFocus(item)}
                     onToggleHeld={onToggleItemHeld}
@@ -797,6 +909,6 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
           </div>
         </div>
       </div>
-    </section>
+    </Card>
   );
 };

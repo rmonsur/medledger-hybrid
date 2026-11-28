@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { RefreshCw, Square, Volume2 } from 'lucide-react';
+import { Square, Volume2 } from 'lucide-react';
+import { Badge, Button, SegmentedControl } from '@/components/affectui';
 import { CAREGIVER_LANGUAGES, localizeCaregiverWarning } from '@/lib/hybridRouter';
 import type { CaregiverLanguage, ReconciliationAlert } from '@/types/medledger';
 
@@ -40,86 +41,76 @@ export const CaregiverAudioPlayer: React.FC<CaregiverAudioPlayerProps> = ({
   const activeLangMeta =
     CAREGIVER_LANGUAGES.find((l) => l.code === selectedLanguage) ?? CAREGIVER_LANGUAGES[0];
 
+  const languageOptions = useMemo(
+    () =>
+      CAREGIVER_LANGUAGES.map((lang) => ({
+        value: lang.code,
+        label:
+          lang.code === 'zh-CN' ? '中文' : lang.code === 'bn-BD' ? 'বাংলা' : lang.shortTag,
+        ariaLabel: lang.label,
+      })),
+    [],
+  );
+
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center gap-2">
         {isPlaying ? (
-          <button
-            type="button"
+          <Button
+            variant="destructive"
+            size="md"
             onClick={onStop}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-[var(--color-danger)]/35 bg-[var(--color-danger-soft)] px-3.5 text-sm font-semibold text-[var(--color-danger)] transition-colors active:scale-[0.96]"
+            icon={<Square className="h-3.5 w-3.5 fill-current" />}
+            iconRight={
+              <span className="flex h-3.5 items-end gap-[2px]" aria-hidden="true">
+                {WAVEFORM_DELAYS.map((delay, idx) => (
+                  <span
+                    key={idx}
+                    style={{ animationDelay: delay }}
+                    className="animate-waveform-bar h-3.5 w-[2px] rounded-full bg-[var(--color-danger)]"
+                  />
+                ))}
+              </span>
+            }
           >
-            <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-            <span>Stop</span>
-            <span className="flex h-3.5 items-end gap-[2px] pl-0.5" aria-hidden="true">
-              {WAVEFORM_DELAYS.map((delay, idx) => (
-                <span
-                  key={idx}
-                  style={{ animationDelay: delay }}
-                  className="animate-waveform-bar h-3.5 w-[2px] rounded-full bg-[var(--color-danger)]"
-                />
-              ))}
-            </span>
-          </button>
+            Stop
+          </Button>
         ) : (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="md"
+            loading={isLoading}
             disabled={isLoading}
             onClick={() => void onPlay(alert, selectedLanguage)}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-3.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)] active:scale-[0.96] disabled:cursor-wait disabled:opacity-70"
+            icon={<Volume2 className="h-4 w-4 text-[var(--color-accent)]" strokeWidth={1.75} />}
           >
-            {isLoading ? (
-              <RefreshCw className="h-4 w-4 animate-spin text-[var(--color-accent)]" strokeWidth={1.75} aria-hidden="true" />
-            ) : (
-              <Volume2 className="h-4 w-4 text-[var(--color-accent)]" strokeWidth={1.75} aria-hidden="true" />
-            )}
-            <span>{isLoading ? 'Preparing voice...' : 'Listen'}</span>
-          </button>
+            {isLoading ? 'Preparing voice...' : 'Listen'}
+          </Button>
         )}
 
-        {/* Calm 5-Language Selector Pills */}
-        <div
-          role="group"
+        {/* Calm AffectUI 5-Language Segmented Selector */}
+        <SegmentedControl<CaregiverLanguage>
+          variant="tray"
+          size="sm"
           aria-label="Audio language"
-          className="inline-flex rounded-[12px] bg-[var(--color-surface-tint)] p-1"
-        >
-          {CAREGIVER_LANGUAGES.map((lang) => {
-            const active = lang.code === selectedLanguage;
-            return (
-              <button
-                key={lang.code}
-                type="button"
-                onClick={() => onChangeLanguage(lang.code)}
-                title={lang.label}
-                className={`min-h-[30px] cursor-pointer rounded-[8px] px-2 text-xs font-medium transition-colors ${
-                  active
-                    ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
-                    : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
-                }`}
-              >
-                {lang.code === 'zh-CN'
-                  ? '中文'
-                  : lang.code === 'bn-BD'
-                    ? 'বাংলা'
-                    : lang.shortTag}
-              </button>
-            );
-          })}
-        </div>
+          value={selectedLanguage}
+          onChange={onChangeLanguage}
+          options={languageOptions}
+        />
 
         {playbackMode && isPlaying && (
-          <span className="text-xs text-[var(--color-ink-muted)]">
+          <Badge tone="success" size="sm" live>
             {playbackMode === 'CLOUD_GEMINI_TTS' ? 'Gemini voice' : 'Device voice'}
-          </span>
+          </Badge>
         )}
       </div>
 
       {/* Synchronized Plain-Language Caption when playing or non-English selected */}
       {(selectedLanguage !== 'en-US' || isPlaying) && (
-        <p className="rounded-[12px] bg-[var(--color-surface-tint)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--color-ink)]">
-          <span className="mr-2 rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-xs font-medium text-[var(--color-accent-deep)]">
+        <p className="rounded-[12px] bg-[var(--color-paper)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--color-ink)]">
+          <Badge tone="success" size="sm" className="mr-2 align-baseline">
             {activeLangMeta.nativeLabel}
-          </span>
+          </Badge>
           {localizedCaption}
         </p>
       )}

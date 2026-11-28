@@ -20,6 +20,7 @@ import {
   disableNetwork,
   doc,
   enableNetwork,
+  getDocs,
   getDocsFromServer,
   onSnapshot,
   orderBy,
@@ -148,6 +149,7 @@ export class MedLedgerStore {
   private syncRoom: SyncRoomState;
   private syncState: LedgerSyncState;
   private unsubscribers: Unsubscribe[] = [];
+  private scenarioLockUntil = 0;
 
   constructor(ledgerId: string = DEFAULT_LEDGER_ID) {
     this.ledgerId = ledgerId;
@@ -305,6 +307,9 @@ export class MedLedgerStore {
     const unsubItems = onSnapshot(
       query(itemsCol, orderBy('createdAt', 'desc')),
       (snapshot) => {
+        if (Date.now() < this.scenarioLockUntil) {
+          return;
+        }
         const rawRemoteItems = snapshot.docs.map((d) => d.data() as MedicationItem);
         // Deduplicate by (sourceType + canonical brandName) keeping newest entry
         const seenKeys = new Set<string>();
@@ -761,6 +766,7 @@ export class MedLedgerStore {
    * and user ledger so switching scenarios (e.g., Run Demo vs. Load All 5) starts cleanly.
    */
   public async clearLedgerAll(): Promise<void> {
+    this.scenarioLockUntil = Date.now() + 4000;
     this.clearLocalLedger();
 
     const { db, configured } = getFirebaseServices();
@@ -780,33 +786,37 @@ export class MedLedgerStore {
       return;
     }
 
-    try {
-      const collectionsToClear = [
-        collection(db, 'users', this.uid, 'ledgers', this.ledgerId, 'items'),
-        collection(db, 'users', this.uid, 'ledgers', this.ledgerId, 'alerts'),
-      ];
-      if (SYNC_ROOM_CODE_REGEX.test(this.syncRoom.roomCode)) {
-        collectionsToClear.push(
-          collection(db, 'syncRooms', this.syncRoom.roomCode, 'items'),
-          collection(db, 'syncRooms', this.syncRoom.roomCode, 'alerts'),
-        );
-      }
-
-      const batch = writeBatch(db);
-      let deleteCount = 0;
-      for (const colRef of collectionsToClear) {
-        const snap = await getDocsFromServer(colRef);
-        for (const docSnap of snap.docs) {
-          batch.delete(docSnap.ref);
-          deleteCount += 1;
-        }
-      }
-      if (deleteCount > 0) {
-        await batch.commit();
-      }
-    } catch {
-      // Non-fatal offline/transient clear error
+    const collectionsToClear = [
+      collection(db, 'users', this.uid, 'ledgers', this.ledgerId, 'items'),
+      collection(db, 'users', this.uid, 'ledgers', this.ledgerId, 'alerts'),
+    ];
+    if (SYNC_ROOM_CODE_REGEX.test(this.syncRoom.roomCode)) {
+      collectionsToClear.push(
+        collection(db, 'syncRooms', this.syncRoom.roomCode, 'items'),
+        collection(db, 'syncRooms', this.syncRoom.roomCode, 'alerts'),
+      );
     }
+
+    for (const colRef of collectionsToClear) {
+      try {
+        let snap;
+        try {
+          snap = await getDocsFromServer(colRef);
+        } catch {
+          snap = await getDocs(colRef);
+        }
+        if (snap.docs.length > 0) {
+          const batch = writeBatch(db);
+          for (const docSnap of snap.docs) {
+            batch.delete(docSnap.ref);
+          }
+          await batch.commit();
+        }
+      } catch {
+        // Non-fatal offline/transient clear error for an individual collection
+      }
+    }
+    this.scenarioLockUntil = Date.now() + 1500;
   }
 
   public clearAuditLogs(): void {

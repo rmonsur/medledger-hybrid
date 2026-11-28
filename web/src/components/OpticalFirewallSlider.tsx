@@ -1,6 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { Lock, MoveHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { Badge, Button, SegmentedControl } from '@/components/affectui';
 import type { PiiRegion } from '@/types/medledger';
+
+type CurtainPreset = 'HIDDEN' | 'SPLIT' | 'ORIGINAL';
 
 export interface OpticalFirewallSliderProps {
   title: string;
@@ -134,83 +137,56 @@ export const OpticalFirewallSlider: React.FC<OpticalFirewallSliderProps> = ({
   };
 
   const redactedCoveragePct = Math.round(100 - splitPct);
+  const currentPreset: CurtainPreset =
+    splitPct <= 2 ? 'HIDDEN' : splitPct >= 98 ? 'ORIGINAL' : 'SPLIT';
+
+  const handlePresetChange = (preset: CurtainPreset) => {
+    setBrushMode(false);
+    if (preset === 'HIDDEN') setSplitPct(0);
+    else if (preset === 'ORIGINAL') setSplitPct(100);
+    else setSplitPct(38);
+  };
 
   return (
     <div className="space-y-2.5">
-      {/* Calm View Presets & Optional Manual Redaction Brush */}
+      {/* Calm AffectUI View Presets & Optional Manual Redaction Brush */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-[12px] bg-[var(--color-surface-tint)] p-1 text-xs font-medium">
-          <button
-            type="button"
-            onClick={() => {
-              setBrushMode(false);
-              setSplitPct(0);
-            }}
-            className={`cursor-pointer rounded-[8px] px-2.5 py-1 transition-colors ${
-              !brushMode && splitPct <= 2
-                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
-                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
-            }`}
-          >
-            All hidden
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setBrushMode(false);
-              setSplitPct(38);
-            }}
-            className={`cursor-pointer rounded-[8px] px-2.5 py-1 transition-colors ${
-              !brushMode && splitPct > 2 && splitPct < 98
-                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
-                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
-            }`}
-          >
-            Split curtain
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setBrushMode(false);
-              setSplitPct(100);
-            }}
-            className={`cursor-pointer rounded-[8px] px-2.5 py-1 transition-colors ${
-              !brushMode && splitPct >= 98
-                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-2xs'
-                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
-            }`}
-          >
-            Original photo
-          </button>
-        </div>
+        <SegmentedControl<CurtainPreset>
+          variant="tray"
+          size="sm"
+          aria-label="Privacy curtain view"
+          value={currentPreset}
+          onChange={handlePresetChange}
+          options={[
+            { value: 'HIDDEN', label: 'All hidden' },
+            { value: 'SPLIT', label: 'Split curtain' },
+            { value: 'ORIGINAL', label: 'Original photo' },
+          ]}
+        />
 
         {allowManualBrush && (
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
+            <Button
+              variant={brushMode ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => {
                 setBrushMode((prev) => !prev);
                 setSplitPct(0);
               }}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border px-2.5 py-1 text-xs font-medium transition-colors ${
-                brushMode
-                  ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white'
-                  : 'border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-surface-tint)]'
-              }`}
+              icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
             >
-              <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>{brushMode ? 'Draw box on photo' : 'Hide extra area'}</span>
-            </button>
+              {brushMode ? 'Draw box on photo' : 'Hide extra area'}
+            </Button>
             {manualRegionCount > 0 && onClearManualRegions && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={onClearManualRegions}
                 aria-label="Clear manually hidden areas"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-2 py-1 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-danger)]"
+                icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
               >
-                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span className="tabular-mono">{manualRegionCount}</span>
-              </button>
+                {manualRegionCount}
+              </Button>
             )}
           </div>
         )}
@@ -327,17 +303,25 @@ export const OpticalFirewallSlider: React.FC<OpticalFirewallSliderProps> = ({
           </div>
         )}
 
-        {/* Calm Sentence-Case Corner Labels */}
+        {/* Calm AffectUI Corner Badges */}
         {!brushMode && splitPct > 20 && (
-          <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 rounded-full bg-[var(--color-ink)]/80 px-2.5 py-0.5 text-[11px] font-medium text-white">
+          <Badge
+            tone="neutral"
+            size="sm"
+            className="pointer-events-none absolute top-2.5 left-2.5 z-10 !bg-[var(--color-ink)]/82 !text-white"
+          >
             Original photo
-          </span>
+          </Badge>
         )}
         {redactedCoveragePct > 20 && (
-          <span className="pointer-events-none absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-[var(--color-accent)]/95 px-2.5 py-0.5 text-[11px] font-medium text-white">
-            <Lock className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+          <Badge
+            tone="success"
+            size="sm"
+            icon={<Lock className="h-3 w-3" strokeWidth={2} aria-hidden="true" />}
+            className="pointer-events-none absolute top-2.5 right-2.5 z-10 !bg-[var(--color-accent)] !text-white"
+          >
             Private info hidden
-          </span>
+          </Badge>
         )}
 
         {/* Laser Sweep during active scan */}
