@@ -8,7 +8,7 @@ The user interface incorporates and adapts selected self-contained components fr
 ## 1. AffectUI (React Components — MIT License)
 
 - **Repository:** https://github.com/flohoeller/affectui
-- **Components Adapted (`web/src/components/affectui/`):** `SegmentedControl` (`segmented-control-clean.tsx`), `NumberTicker` (`number-ticker.tsx`), `ThinkingLoader` (`thinking-loader-clean.tsx`)
+- **Components Adapted (`web/src/components/affectui/`):** `Button` (`button-clean.tsx`), `Badge` (`badge-clean.tsx`), `Card` (`card-clean.tsx`), `Switch` (`switch-clean.tsx`), `SegmentedControl` (`segmented-control-clean.tsx`), `NumberTicker` (`number-ticker.tsx`), `ThinkingLoader` (`thinking-loader-clean.tsx`), `ToolCallCard` (`tool-call-card-clean.tsx`), `ProgressTracker` (`progress-tracker-clean.tsx`)
 - **License:** MIT License
 
 ```text
@@ -40,7 +40,7 @@ SOFTWARE.
 ## 2. SwiftPieces (SwiftUI Components — MIT + Commons Clause License Condition v1.0)
 
 - **Repository:** https://github.com/Saivion/SwiftPieces
-- **Components Adapted (`ios/MedLedgerHybrid/Views/SwiftPieces/`):** `MotionCard.swift`, `GlassSegments.swift`, `ElasticButton.swift`, `Odometer.swift`, `StatusMorph.swift`
+- **Components Adapted (`ios/MedLedgerHybrid/Views/SwiftPieces/`):** `MotionCard.swift`, `GlassSegments.swift`, `ElasticButton.swift`, `Odometer.swift`, `StatusMorph.swift`, `LiquidSwitch.swift`, `LiveStat.swift`, `SwipeActionRow.swift`, `StatusTimeline.swift`, `GlassSurface.swift`
 - **License:** MIT + Commons Clause License Condition v1.0 *(used strictly as part of the MedLedger Hybrid application, in full compliance with the Commons Clause restriction against standalone component redistribution)*
 
 ```text

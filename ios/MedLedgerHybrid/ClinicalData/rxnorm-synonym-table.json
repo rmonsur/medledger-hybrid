@@ -373,7 +373,7 @@
       "riskCategory": "HYPERKALEMIA_HYPOTENSION",
       "fdaReference": "FDA Potassium Chloride Labeling: 1,500 mg = 20 mEq KCl; Hyperkalemia Reference Ceiling 3,000 mg/day (40 mEq) Without Lab Monitoring",
       "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=potassium+chloride",
-      "synonyms": ["potassium chloride", "kcl", "klor-con", "k-dur", "potassium"]
+      "synonyms": ["potassium chloride", "kcl", "klor-con", "k-dur", "k-tab", "potassium supplement", "potassium citrate", "potassium gluconate"]
     },
     {
       "rxcui": "9997",

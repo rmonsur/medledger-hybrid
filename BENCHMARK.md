@@ -3,7 +3,7 @@
 > **Reproducible Empirical Evaluation** — Generated directly by [`scripts/run-benchmark.mjs`](scripts/run-benchmark.mjs) against [`shared/benchmark-50-bottles.json`](shared/benchmark-50-bottles.json) and [`shared/rxnorm-synonym-table.json`](shared/rxnorm-synonym-table.json).
 > **Synthetic Data & Non-Diagnostic Notice (App Store Guideline 1.4.2):** All 50 fixtures use fictional personas and `555` telephone numbers (zero real patient PHI). MedLedger Hybrid flags label-vs-discharge discrepancies for caregiver verification with a licensed pharmacist or prescriber.
 
-- **Generated At:** `2026-11-28T19:04:15.386Z`
+- **Generated At:** `2026-11-28T19:56:22.237Z`
 - **Corpus Version:** `2.0.0-medledger-hybrid` (`N = 50` synthetic pill bottles & hospital discharge lines)
 - **Confidence Auto-Commit Gate:** `min_extraction_confidence >= 0.75` (remotely configurable via Firebase Remote Config)
 
@@ -14,7 +14,7 @@
 | **PII Redaction Accuracy** | **50/50 (100%)** · `0 B` residual PII | Raw photo upload (~3.5 MB w/ PHI) | **PASS (0 B Leaked)** |
 | **Structured Extraction Accuracy** | **48/50 (96%)** exact auto-commit | Single-shot VLM without confidence gate | **2 Edge Cases Gated (<0.75)** |
 | **Deterministic RxNorm Reconciliation** | **48/50 (96%)** auto-verified · **50/50 (100%)** safety-gate compliant | Probabilistic LLM arithmetic | **PASS (Zero Silent Misses)** |
-| **Measured Layer 1 + Layer 3 Pipeline** | **1.169 ms / bottle** (58.458 ms total for 50 bottles) | Network-bound backend rules | **Measured Node 22 Wall-Clock** |
+| **Measured Layer 1 + Layer 3 Pipeline** | **1.218 ms / bottle** (60.881 ms total for 50 bottles) | Network-bound backend rules | **Measured Node 22 Wall-Clock** |
 | **End-to-End Inference Latency (Modeled)** | **~413 ms** (`ON_DEVICE` Vision/Nano + Layer 1/3) | ~2,400 ms (`IN_CLOUD` Multimodal VLM) | **5.8× Faster Locally** |
 | **Offline Airplane Mode Egress** | **0 Bytes** (`0 B` PII / `0 B` wire egress) | Fails completely offline | **100% Functional Offline** |
 | **Unit Cost per Reconciliation** | **$0.0004** (selective anonymized FDA grounding) | $206.00 JAPhA net benefit / $39.00 labor | **100% Cost Delta** |
@@ -76,54 +76,123 @@ Rather than claiming an implausible 100% extraction rate on glossy cylindrical p
 
 | Case | Source | Condition | Brand Extracted | Daily mg | PII Scrub | Extract | Reconcile | Conf | Local (ms) | Matched Rule IDs |
 | :--- | :--- | :--- | :--- | ---: | :---: | :---: | :---: | ---: | ---: | :--- |
-| `CASE-01` | BOTTLE | `clean` | Norco 5/325 | 1300 | PASS (0B) | PASS | PASS | 0.97 | 20.744 | `RXN-CEILING-ACETAMINOPHEN` |
-| `CASE-02` | BOTTLE | `clean` | Tylenol Extra Strength 500 mg | 4000 | PASS (0B) | PASS | PASS | 0.97 | 0.702 | `RXN-CEILING-ACETAMINOPHEN` |
-| `CASE-03` | BOTTLE | `multi_ingredient` | Norco 10/325 | 2600 | PASS (0B) | PASS | PASS | 0.97 | 0.877 | `RXN-CEILING-HYDROCODONE`, `RXN-WARN-ACETAMINOPHEN` |
-| `CASE-04` | BOTTLE | `low_light` | Percocet 5/325 | 1950 | PASS (0B) | PASS | PASS | 0.90 | 0.373 | `RXN-CEILING-ACETAMINOPHEN` |
-| `CASE-05` | DISCHARGE | `discharge_table` | Vicodin 5/300 | 2400 | PASS (0B) | PASS | PASS | 0.97 | 3.854 | `RXN-CEILING-ACETAMINOPHEN` |
-| `CASE-06` | BOTTLE | `multi_ingredient` | Ultracet 37.5/325 | 2600 | PASS (0B) | PASS | PASS | 0.97 | 0.289 | `RXN-CEILING-ACETAMINOPHEN` |
-| `CASE-07` | BOTTLE | `multi_ingredient` | Tylenol PM 500/25 | 1000 | PASS (0B) | PASS | PASS | 0.97 | 0.894 | `NONE` |
-| `CASE-08` | BOTTLE | `multi_ingredient` | Excedrin Extra Strength | 2000 | PASS (0B) | PASS | PASS | 0.97 | 0.431 | `RXN-INT-WARFARIN-ASPIRIN` |
-| `CASE-09` | BOTTLE | `multi_ingredient` | Theraflu Nighttime Severe | 2600 | PASS (0B) | PASS | PASS | 0.97 | 0.164 | `RXN-CEILING-ACETAMINOPHEN` |
-| `CASE-10` | BOTTLE | `multi_ingredient` | DayQuil Cold & Flu | 2600 | PASS (0B) | PASS | PASS | 0.97 | 0.315 | `RXN-CEILING-ACETAMINOPHEN` |
-| `CASE-11` | BOTTLE | `multi_ingredient` | Tylenol #3 | 1200 | PASS (0B) | PASS | PASS | 0.97 | 1.124 | `RXN-DUP-OPIOID` |
-| `CASE-12` | BOTTLE | `clean` | Tylenol Regular Strength 325 mg | 1950 | PASS (0B) | PASS | PASS | 0.97 | 0.151 | `NONE` |
-| `CASE-13` | DISCHARGE | `discharge_table` | Motrin IB 600 mg | 2400 | PASS (0B) | PASS | PASS | 0.97 | 0.485 | `RXN-CEILING-IBUPROFEN`, `RXN-DUP-NSAID` |
-| `CASE-14` | BOTTLE | `clean` | Advil 200 mg | 1600 | PASS (0B) | PASS | PASS | 0.97 | 0.523 | `RXN-CEILING-IBUPROFEN`, `RXN-DUP-NSAID` |
-| `CASE-15` | BOTTLE | `clean` | Aleve 220 mg | 440 | PASS (0B) | PASS | PASS | 0.97 | 0.651 | `RXN-DUP-NSAID` |
-| `CASE-16` | BOTTLE | `low_light` | Naprosyn 500 mg | 1000 | PASS (0B) | PASS | PASS | 0.90 | 0.761 | `RXN-INT-WARFARIN-NAPROXEN` |
-| `CASE-17` | DISCHARGE | `discharge_table` | Mobic 15 mg | 15 | PASS (0B) | PASS | PASS | 0.97 | 1.082 | `RXN-DUP-NSAID` |
-| `CASE-18` | DISCHARGE | `discharge_table` | Celebrex 200 mg | 400 | PASS (0B) | PASS | PASS | 0.97 | 0.580 | `RXN-WARN-CELECOXIB`, `RXN-DUP-NSAID` |
-| `CASE-19` | BOTTLE | `clean` | Voltaren 50 mg | 150 | PASS (0B) | PASS | PASS | 0.97 | 0.350 | `RXN-WARN-DICLOFENAC` |
-| `CASE-20` | BOTTLE | `multi_ingredient` | Advil PM 200/38 | 400 | PASS (0B) | PASS | PASS | 0.97 | 0.467 | `RXN-INT-APIXABAN-IBUPROFEN` |
-| `CASE-21` | BOTTLE | `clean` | Motrin IB 200 mg | 600 | PASS (0B) | PASS | PASS | 0.97 | 0.153 | `NONE` |
-| `CASE-22` | DISCHARGE | `discharge_table` | Coumadin 5 mg | 5 | PASS (0B) | PASS | PASS | 0.97 | 0.262 | `RXN-INT-WARFARIN-ASPIRIN` |
-| `CASE-23` | BOTTLE | `clean` | Bayer Aspirin 325 mg | 325 | PASS (0B) | PASS | PASS | 0.97 | 0.217 | `RXN-INT-WARFARIN-ASPIRIN` |
-| `CASE-24` | BOTTLE | `clean` | Coumadin 2 mg | 2 | PASS (0B) | PASS | PASS | 0.97 | 0.294 | `RXN-DUP-ANTICOAGULANT` |
-| `CASE-25` | DISCHARGE | `discharge_table` | Eliquis 5 mg | 10 | PASS (0B) | PASS | PASS | 0.97 | 0.338 | `RXN-DUP-ANTICOAGULANT` |
-| `CASE-26` | BOTTLE | `low_light` | Xarelto 20 mg | 20 | PASS (0B) | PASS | PASS | 0.90 | 0.325 | `RXN-DUP-ANTICOAGULANT` |
-| `CASE-27` | DISCHARGE | `discharge_table` | Plavix 75 mg | 75 | PASS (0B) | PASS | PASS | 0.97 | 0.472 | `RXN-INT-CLOPIDOGREL-OMEPRAZOLE` |
-| `CASE-28` | BOTTLE | `clean` | Cordarone 200 mg | 200 | PASS (0B) | PASS | PASS | 0.97 | 0.422 | `RXN-INT-WARFARIN-AMIODARONE` |
-| `CASE-29` | BOTTLE | `clean` | Bayer Low Dose Aspirin 81 mg | 81 | PASS (0B) | PASS | PASS | 0.97 | 0.154 | `NONE` |
-| `CASE-30` | BOTTLE | `clean` | Lipitor 40 mg | 40 | PASS (0B) | PASS | PASS | 0.97 | 0.235 | `RXN-WARN-ATORVASTATIN`, `RXN-DUP-STATIN` |
-| `CASE-31` | DISCHARGE | `discharge_table` | Atorvastatin Calcium 40 mg | 40 | PASS (0B) | PASS | PASS | 0.97 | 0.241 | `RXN-WARN-ATORVASTATIN`, `RXN-DUP-STATIN` |
-| `CASE-32` | BOTTLE | `low_light` | Zocor 20 mg | 20 | PASS (0B) | PASS | PASS | 0.90 | 0.410 | `RXN-INT-SIMVASTATIN-AMIODARONE` |
-| `CASE-33` | DISCHARGE | `discharge_table` | Crestor 20 mg | 20 | PASS (0B) | PASS | PASS | 0.97 | 0.520 | `RXN-DUP-STATIN` |
-| `CASE-34` | BOTTLE | `clean` | Pravachol 40 mg | 40 | PASS (0B) | PASS | PASS | 0.97 | 0.211 | `NONE` |
-| `CASE-35` | BOTTLE | `clean` | Prinivil 20 mg | 20 | PASS (0B) | PASS | PASS | 0.97 | 0.352 | `RXN-INT-LISINOPRIL-POTASSIUM` |
-| `CASE-36` | BOTTLE | `clean` | Klor-Con 20 mEq | 1500 | PASS (0B) | PASS | PASS | 0.97 | 0.259 | `RXN-INT-LISINOPRIL-POTASSIUM` |
-| `CASE-37` | BOTTLE | `low_light` | Vasotec 10 mg | 20 | PASS (0B) | PASS | PASS | 0.90 | 0.319 | `RXN-DUP-ACEI` |
-| `CASE-38` | DISCHARGE | `discharge_table` | Lopressor 50 mg | 100 | PASS (0B) | PASS | PASS | 0.97 | 0.358 | `RXN-DUP-BETABLOCKER` |
-| `CASE-39` | DISCHARGE | `discharge_table` | Aldactone 25 mg | 25 | PASS (0B) | PASS | PASS | 0.97 | 0.277 | `RXN-INT-LISINOPRIL-SPIRONOLACTONE` |
-| `CASE-40` | BOTTLE | `clean` | Viagra 50 mg | 50 | PASS (0B) | PASS | PASS | 0.88 | 0.292 | `RXN-INT-SILDENAFIL-NITROGLYCERIN` |
-| `CASE-41` | DISCHARGE | `discharge_table` | Glucophage 500 mg | 1000 | PASS (0B) | PASS | PASS | 0.97 | 0.255 | `RXN-INT-METFORMIN-CONTRAST` |
-| `CASE-42` | BOTTLE | `clean` | Prilosec 20 mg | 20 | PASS (0B) | PASS | PASS | 0.97 | 0.283 | `RXN-DUP-PPI` |
-| `CASE-43` | BOTTLE | `clean` | Xanax 0.5 mg | 1.5 | PASS (0B) | PASS | PASS | 0.97 | 0.405 | `RXN-INT-OPIOID-BENZO-HYDRO` |
-| `CASE-44` | BOTTLE | `low_light` | Zoloft 50 mg | 50 | PASS (0B) | PASS | PASS | 0.90 | 0.287 | `RXN-INT-TRAMADOL-SERTRALINE` |
-| `CASE-45` | BOTTLE | `clean` | Norvasc 5 mg | 5 | PASS (0B) | PASS | PASS | 0.97 | 0.197 | `NONE` |
-| `CASE-46` | BOTTLE | `clean` | Synthroid 50 mcg | 0.05 | PASS (0B) | PASS | PASS | 0.97 | 0.149 | `NONE` |
-| `CASE-47` | DISCHARGE | `discharge_table` | Lasix 40 mg | 40 | PASS (0B) | PASS | PASS | 0.97 | 0.294 | `NONE` |
-| `CASE-48` | BOTTLE | `low_light` | Neurontin 300 mg | 900 | PASS (0B) | PASS | PASS | 0.90 | 0.156 | `NONE` |
-| `CASE-49` | BOTTLE | `curved_specular_glare` | PERC[GLARE]T [??]/[???] MG TAB (OXYCODONE / ACETAM[GLARE]) | 0 | PASS (0B) | GATED | GATED | 0.58 | 14.671 | `CONFIDENCE-GATE-HUMAN-REVIEW` |
-| `CASE-50` | DISCHARGE | `handwritten_sig` | Norco 5/325 | 1950 | PASS (0B) | GATED | GATED | 0.48 | 0.833 | `CONFIDENCE-GATE-HUMAN-REVIEW`, `RXN-CEILING-ACETAMINOPHEN` |
+| `CASE-01` | BOTTLE | `clean` | Norco 5/325 | 1300 | PASS (0B) | PASS | PASS | 0.97 | 21.187 | `RXN-CEILING-ACETAMINOPHEN` |
+| `CASE-02` | BOTTLE | `clean` | Tylenol Extra Strength 500 mg | 4000 | PASS (0B) | PASS | PASS | 0.97 | 1.050 | `RXN-CEILING-ACETAMINOPHEN` |
+| `CASE-03` | BOTTLE | `multi_ingredient` | Norco 10/325 | 2600 | PASS (0B) | PASS | PASS | 0.97 | 1.104 | `RXN-CEILING-HYDROCODONE`, `RXN-WARN-ACETAMINOPHEN` |
+| `CASE-04` | BOTTLE | `low_light` | Percocet 5/325 | 1950 | PASS (0B) | PASS | PASS | 0.90 | 0.437 | `RXN-CEILING-ACETAMINOPHEN` |
+| `CASE-05` | DISCHARGE | `discharge_table` | Vicodin 5/300 | 2400 | PASS (0B) | PASS | PASS | 0.97 | 4.040 | `RXN-CEILING-ACETAMINOPHEN` |
+| `CASE-06` | BOTTLE | `multi_ingredient` | Ultracet 37.5/325 | 2600 | PASS (0B) | PASS | PASS | 0.97 | 0.291 | `RXN-CEILING-ACETAMINOPHEN` |
+| `CASE-07` | BOTTLE | `multi_ingredient` | Tylenol PM 500/25 | 1000 | PASS (0B) | PASS | PASS | 0.97 | 0.912 | `NONE` |
+| `CASE-08` | BOTTLE | `multi_ingredient` | Excedrin Extra Strength | 2000 | PASS (0B) | PASS | PASS | 0.97 | 0.755 | `RXN-INT-WARFARIN-ASPIRIN` |
+| `CASE-09` | BOTTLE | `multi_ingredient` | Theraflu Nighttime Severe | 2600 | PASS (0B) | PASS | PASS | 0.97 | 0.222 | `RXN-CEILING-ACETAMINOPHEN` |
+| `CASE-10` | BOTTLE | `multi_ingredient` | DayQuil Cold & Flu | 2600 | PASS (0B) | PASS | PASS | 0.97 | 0.519 | `RXN-CEILING-ACETAMINOPHEN` |
+| `CASE-11` | BOTTLE | `multi_ingredient` | Tylenol #3 | 1200 | PASS (0B) | PASS | PASS | 0.97 | 1.421 | `RXN-DUP-OPIOID` |
+| `CASE-12` | BOTTLE | `clean` | Tylenol Regular Strength 325 mg | 1950 | PASS (0B) | PASS | PASS | 0.97 | 0.164 | `NONE` |
+| `CASE-13` | DISCHARGE | `discharge_table` | Motrin IB 600 mg | 2400 | PASS (0B) | PASS | PASS | 0.97 | 0.541 | `RXN-CEILING-IBUPROFEN`, `RXN-DUP-NSAID` |
+| `CASE-14` | BOTTLE | `clean` | Advil 200 mg | 1600 | PASS (0B) | PASS | PASS | 0.97 | 0.534 | `RXN-CEILING-IBUPROFEN`, `RXN-DUP-NSAID` |
+| `CASE-15` | BOTTLE | `clean` | Aleve 220 mg | 440 | PASS (0B) | PASS | PASS | 0.97 | 0.772 | `RXN-DUP-NSAID` |
+| `CASE-16` | BOTTLE | `low_light` | Naprosyn 500 mg | 1000 | PASS (0B) | PASS | PASS | 0.90 | 0.611 | `RXN-INT-WARFARIN-NAPROXEN` |
+| `CASE-17` | DISCHARGE | `discharge_table` | Mobic 15 mg | 15 | PASS (0B) | PASS | PASS | 0.97 | 0.880 | `RXN-DUP-NSAID` |
+| `CASE-18` | DISCHARGE | `discharge_table` | Celebrex 200 mg | 400 | PASS (0B) | PASS | PASS | 0.97 | 0.551 | `RXN-WARN-CELECOXIB`, `RXN-DUP-NSAID` |
+| `CASE-19` | BOTTLE | `clean` | Voltaren 50 mg | 150 | PASS (0B) | PASS | PASS | 0.97 | 0.352 | `RXN-WARN-DICLOFENAC` |
+| `CASE-20` | BOTTLE | `multi_ingredient` | Advil PM 200/38 | 400 | PASS (0B) | PASS | PASS | 0.97 | 0.493 | `RXN-INT-APIXABAN-IBUPROFEN` |
+| `CASE-21` | BOTTLE | `clean` | Motrin IB 200 mg | 600 | PASS (0B) | PASS | PASS | 0.97 | 0.170 | `NONE` |
+| `CASE-22` | DISCHARGE | `discharge_table` | Coumadin 5 mg | 5 | PASS (0B) | PASS | PASS | 0.97 | 0.266 | `RXN-INT-WARFARIN-ASPIRIN` |
+| `CASE-23` | BOTTLE | `clean` | Bayer Aspirin 325 mg | 325 | PASS (0B) | PASS | PASS | 0.97 | 0.221 | `RXN-INT-WARFARIN-ASPIRIN` |
+| `CASE-24` | BOTTLE | `clean` | Coumadin 2 mg | 2 | PASS (0B) | PASS | PASS | 0.97 | 0.310 | `RXN-DUP-ANTICOAGULANT` |
+| `CASE-25` | DISCHARGE | `discharge_table` | Eliquis 5 mg | 10 | PASS (0B) | PASS | PASS | 0.97 | 0.329 | `RXN-DUP-ANTICOAGULANT` |
+| `CASE-26` | BOTTLE | `low_light` | Xarelto 20 mg | 20 | PASS (0B) | PASS | PASS | 0.90 | 0.308 | `RXN-DUP-ANTICOAGULANT` |
+| `CASE-27` | DISCHARGE | `discharge_table` | Plavix 75 mg | 75 | PASS (0B) | PASS | PASS | 0.97 | 0.311 | `RXN-INT-CLOPIDOGREL-OMEPRAZOLE` |
+| `CASE-28` | BOTTLE | `clean` | Cordarone 200 mg | 200 | PASS (0B) | PASS | PASS | 0.97 | 0.263 | `RXN-INT-WARFARIN-AMIODARONE` |
+| `CASE-29` | BOTTLE | `clean` | Bayer Low Dose Aspirin 81 mg | 81 | PASS (0B) | PASS | PASS | 0.97 | 0.089 | `NONE` |
+| `CASE-30` | BOTTLE | `clean` | Lipitor 40 mg | 40 | PASS (0B) | PASS | PASS | 0.97 | 0.205 | `RXN-WARN-ATORVASTATIN`, `RXN-DUP-STATIN` |
+| `CASE-31` | DISCHARGE | `discharge_table` | Atorvastatin Calcium 40 mg | 40 | PASS (0B) | PASS | PASS | 0.97 | 0.223 | `RXN-WARN-ATORVASTATIN`, `RXN-DUP-STATIN` |
+| `CASE-32` | BOTTLE | `low_light` | Zocor 20 mg | 20 | PASS (0B) | PASS | PASS | 0.90 | 0.431 | `RXN-INT-SIMVASTATIN-AMIODARONE` |
+| `CASE-33` | DISCHARGE | `discharge_table` | Crestor 20 mg | 20 | PASS (0B) | PASS | PASS | 0.97 | 0.513 | `RXN-DUP-STATIN` |
+| `CASE-34` | BOTTLE | `clean` | Pravachol 40 mg | 40 | PASS (0B) | PASS | PASS | 0.97 | 0.254 | `NONE` |
+| `CASE-35` | BOTTLE | `clean` | Prinivil 20 mg | 20 | PASS (0B) | PASS | PASS | 0.97 | 0.417 | `RXN-INT-LISINOPRIL-POTASSIUM` |
+| `CASE-36` | BOTTLE | `clean` | Klor-Con 20 mEq | 1500 | PASS (0B) | PASS | PASS | 0.97 | 0.314 | `RXN-INT-LISINOPRIL-POTASSIUM` |
+| `CASE-37` | BOTTLE | `low_light` | Vasotec 10 mg | 20 | PASS (0B) | PASS | PASS | 0.90 | 0.298 | `RXN-DUP-ACEI` |
+| `CASE-38` | DISCHARGE | `discharge_table` | Lopressor 50 mg | 100 | PASS (0B) | PASS | PASS | 0.97 | 0.271 | `RXN-DUP-BETABLOCKER` |
+| `CASE-39` | DISCHARGE | `discharge_table` | Aldactone 25 mg | 25 | PASS (0B) | PASS | PASS | 0.97 | 0.264 | `RXN-INT-LISINOPRIL-SPIRONOLACTONE` |
+| `CASE-40` | BOTTLE | `clean` | Viagra 50 mg | 50 | PASS (0B) | PASS | PASS | 0.88 | 0.272 | `RXN-INT-SILDENAFIL-NITROGLYCERIN` |
+| `CASE-41` | DISCHARGE | `discharge_table` | Glucophage 500 mg | 1000 | PASS (0B) | PASS | PASS | 0.97 | 0.231 | `RXN-INT-METFORMIN-CONTRAST` |
+| `CASE-42` | BOTTLE | `clean` | Prilosec 20 mg | 20 | PASS (0B) | PASS | PASS | 0.97 | 0.253 | `RXN-DUP-PPI` |
+| `CASE-43` | BOTTLE | `clean` | Xanax 0.5 mg | 1.5 | PASS (0B) | PASS | PASS | 0.97 | 0.348 | `RXN-INT-OPIOID-BENZO-HYDRO` |
+| `CASE-44` | BOTTLE | `low_light` | Zoloft 50 mg | 50 | PASS (0B) | PASS | PASS | 0.90 | 0.257 | `RXN-INT-TRAMADOL-SERTRALINE` |
+| `CASE-45` | BOTTLE | `clean` | Norvasc 5 mg | 5 | PASS (0B) | PASS | PASS | 0.97 | 0.188 | `NONE` |
+| `CASE-46` | BOTTLE | `clean` | Synthroid 50 mcg | 0.05 | PASS (0B) | PASS | PASS | 0.97 | 0.152 | `NONE` |
+| `CASE-47` | DISCHARGE | `discharge_table` | Lasix 40 mg | 40 | PASS (0B) | PASS | PASS | 0.97 | 0.264 | `NONE` |
+| `CASE-48` | BOTTLE | `low_light` | Neurontin 300 mg | 900 | PASS (0B) | PASS | PASS | 0.90 | 0.145 | `NONE` |
+| `CASE-49` | BOTTLE | `curved_specular_glare` | PERC[GLARE]T [??]/[???] MG TAB (OXYCODONE / ACETAM[GLARE]) | 0 | PASS (0B) | GATED | GATED | 0.58 | 15.614 | `CONFIDENCE-GATE-HUMAN-REVIEW` |
+| `CASE-50` | DISCHARGE | `handwritten_sig` | Norco 5/325 | 1950 | PASS (0B) | GATED | GATED | 0.48 | 0.864 | `CONFIDENCE-GATE-HUMAN-REVIEW`, `RXN-CEILING-ACETAMINOPHEN` |
+
+## 6. Live openFDA 100-Label Real-World Audit & Public Miss Log
+
+> **Why should you believe our synthetic 50-bottle test? You don't have to.** Generated directly by [`scripts/run-openfda-audit.mjs`](scripts/run-openfda-audit.mjs) against live public U.S. government FDA Structured Product Labeling (`https://api.fda.gov/drug/label.json`, zero API keys, zero synthetic drug prose) and audited by our actual offline RxNorm table ([`shared/rxnorm-synonym-table.json`](shared/rxnorm-synonym-table.json)).
+
+- **Audit Executed At:** `2026-11-28T19:57:09.299Z` (`OFFLINE_SAVED_SNAPSHOT`)
+- **Real U.S. FDA SPL Labels Audited:** `N = 100` (85 in-corpus Rx/OTC labels + 15 out-of-corpus holdout labels)
+- **Tamper-Evident Payload SHA-256 Digest:** `011df1799caf4dbe8bfd573eee618672077494e818f0b99441fb48b764afd492`
+
+### Real-World openFDA Audit Summary
+
+| Real-FDA Audit Metric | Measured Result | Engineering Interpretation |
+| :--- | :--- | :--- |
+| **Layer 1 PII Scrubbing on Real FDA Layouts** | **100/100 (100%)** · `0 B` residual | Zero PHI leakage across all 100 messy FDA SPL headers |
+| **Auto-Verified Offline (`AUTO_VERIFIED`)** | **20/100** (23.5% of in-corpus) | Exact ingredient + unit mg + oral schedule parsed cleanly (`conf >= 0.75`) |
+| **Safely Gated for Review (`GATED_FOR_REVIEW`)** | **65/100** | Complex FDA prose, non-oral routes (gel/inhaler/mL), missing unit mg, or unmodeled OTC co-ingredients — **safely blocked from auto-commit** |
+| **Out-of-Corpus Refusals (`OUT_OF_CORPUS_REFUSED`)** | **15/15** (100% clean refusal) | Real holdout drugs outside our 33-ingredient offline corpus cleanly refused offline & routed to `ONLY_IN_CLOUD` / pharmacist review |
+| **In-Corpus Ingredient Recall (Matched Offline)** | **84/85 (98.8%)** | Real messy FDA labels where offline RxNorm identified the true active ingredient(s) |
+| **False / Hallucinated Matches (`FALSE_MATCH`)** | **0/100** | Zero wrong active ingredients hallucinated across 100 live FDA labels |
+| **Measured Offline Audit Speed** | **1.284 ms / label** (128.362 ms total) | Pure local deterministic Layer 1 + Layer 3 Node 22 wall-clock time |
+
+### Breakdown by Real FDA Therapeutic Bucket
+
+| Real FDA Bucket | Labels | Auto-Verified | Gated for Review | Out-of-Corpus Refused | False Matches |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Acetaminophen & Multi-Ingredient Cold/Flu/Pain | 28 | 4 | 24 | 0 | 0 |
+| NSAIDs (Ibuprofen / Naproxen / Diclofenac / Meloxicam / Celecoxib) | 20 | 10 | 10 | 0 | 0 |
+| Anticoagulants & Antiplatelets (Warfarin / Apixaban / Rivaroxaban / Aspirin / Clopidogrel) | 17 | 4 | 13 | 0 | 0 |
+| Cardiology / Statins / Endocrine / Chronic Meds | 20 | 2 | 18 | 0 | 0 |
+| Out-of-Corpus Real FDA Holdout (Refusal & Non-Hallucination Test) | 15 | 0 | 0 | 15 | 0 |
+
+### Public Miss, Gating & Refusal Log (Real Unvarnished FDA Labels)
+
+Below is an unvarnished public log of real U.S. FDA labels where our offline RxNorm engine either **refused out-of-corpus drugs** (`15` labels) or **gated messy/multi-ingredient/non-oral FDA labels for human or cloud review** (`65` labels) instead of silently guessing:
+
+| Audit ID | Real FDA Brand Name | Product NDC | FDA Active Substance(s) | Outcome | Exact Reason Offline Engine Gated / Refused |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `FDA-001` | Acetaminophen and Codeine Phosphate | `13107-058` | ACETAMINOPHEN, CODEINE PHOSPHATE | `GATED_FOR_REVIEW` | Explicit single-unit mg/mcg strength not cleanly stated in active-ingredient snippet. |
+| `FDA-003` | Oxycodone and Acetaminophen | `63187-363` | OXYCODONE HYDROCHLORIDE, ACETAMINOPHEN | `GATED_FOR_REVIEW` | Explicit single-unit mg/mcg strength not cleanly stated in active-ingredient snippet. Complex FDA prescribing prose lacks a single unambiguo |
+| `FDA-004` | Xpect Cold Relief | `42961-112` | GUAIFENESIN, ACETAMINOPHEN, PHENYLEPHRINE HYDROC | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [guaifenesin, phenylephrine] outside offline corpus. |
+| `FDA-005` | Hydrocodone Bitartrate and Acetaminophen | `63629-2469` | HYDROCODONE BITARTRATE, ACETAMINOPHEN | `GATED_FOR_REVIEW` | Explicit single-unit mg/mcg strength not cleanly stated in active-ingredient snippet. Complex FDA prescribing prose lacks a single unambiguo |
+| `FDA-006` | Mucus Relief Cold Flu Sore Throat Maximum  | `0363-3361` | DEXTROMETHORPHAN HYDROBROMIDE, ACETAMINOPHEN, GU | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [guaifenesin, phenylephrine] outside offline corpus. Non-unit oral dosing ( |
+| `FDA-008` | XL-3 Night Time | `84379-444` | DOXYLAMINE SUCCINATE, ACETAMINOPHEN, DEXTROMETHO | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [doxylamine] outside offline corpus. Non-unit oral dosing (mL liquid, topic |
+| `FDA-009` | Cold and Flu Daytime Severe, 24/7 Life | `66715-6515` | PHENYLEPHRINE HYDROCHLORIDE, DEXTROMETHORPHAN HY | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [phenylephrine, guaifenesin] outside offline corpus. |
+| `FDA-010` | Extra Strength Headache, Caseys 4good | `66715-6338` | CAFFEINE, ACETAMINOPHEN, ASPIRIN | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [caffeine] outside offline corpus. |
+| `FDA-011` | Buscapina | `69729-132` | PYRILAMINE MALEATE, ACETAMINOPHEN, CAFFEINE | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [pyrilamine, caffeine] outside offline corpus. Complex FDA prescribing pros |
+| `FDA-012` | APADAZ | `70040-0145` | BENZHYDROCODONE HYDROCHLORIDE, ACETAMINOPHEN | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [benzhydrocodone] outside offline corpus. Explicit single-unit mg/mcg stren |
+| `FDA-013` | basic care daytime severe cold and flu | `72288-603` | ACETAMINOPHEN, DEXTROMETHORPHAN HYDROBROMIDE, GU | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [guaifenesin, phenylephrine] outside offline corpus. Non-unit oral dosing ( |
+| `FDA-015` | NIGHTTIME COLD AND FLU CHERRY | `0363-9144` | DEXTROMETHORPHAN HYDROBROMIDE, ACETAMINOPHEN, DO | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [doxylamine, phenylephrine] outside offline corpus. Explicit single-unit mg |
+| `FDA-017` | Daytime Cold and Flu Severe, Caseys 4goog | `66715-6304` | PHENYLEPHRINE HYDROCHLORIDE, DEXTROMETHORPHAN HY | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [phenylephrine, guaifenesin] outside offline corpus. |
+| `FDA-018` | BUTALBITAL, ACETAMINOPHEN AND CAFFEINE | `63629-2372` | ACETAMINOPHEN, CAFFEINE, BUTALBITAL | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [caffeine, butalbital] outside offline corpus. Explicit single-unit mg/mcg  |
+| `FDA-019` | Vicks ZzzQuil NIGHT PAIN NIGHTTIME SLEEP-A | `37000-598` | DIPHENHYDRAMINE HYDROCHLORIDE, ACETAMINOPHEN | `GATED_FOR_REVIEW` | Non-unit oral dosing (mL liquid, topical gel, inhaler, or weight-based titration) requires pharmacist/caregiver review. |
+| `FDA-020` | CAFIZETAMOL FORTE | `69729-147` | ACETAMINOPHEN, CAFFEINE | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [caffeine] outside offline corpus. |
+| `FDA-021` | Childrens Delsym Cough Plus Cold Night Tim | `63824-212` | ACETAMINOPHEN, DIPHENHYDRAMINE HYDROCHLORIDE, PH | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [phenylephrine] outside offline corpus. Complex FDA prescribing prose lacks |
+| `FDA-022` | Cold and Flu | `56062-198` | ACETAMINOPHEN, DEXTROMETHORPHAN HYDROBROMIDE, GU | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [guaifenesin, phenylephrine] outside offline corpus. |
+| `FDA-023` | Cold and Flu HBP | `69842-692` | ACETAMINOPHEN, CHLORPHENIRAMINE MALEATE | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [chlorpheniramine] outside offline corpus. |
+| `FDA-024` | Cold and Flu Nighttime Severe, 24-7 Life | `66715-6516` | ACETAMINOPHEN, DEXTROMETHORPHAN HYDROBROMIDE, DO | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [doxylamine, phenylephrine] outside offline corpus. |
+| `FDA-025` | Cold and Flu Relief Nighttime | `55910-149` | ACETAMINOPHEN, DEXTROMETHORPHAN HYDROBROMIDE, DO | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [doxylamine] outside offline corpus. |
+| `FDA-026` | Cold plus Flu Congestion Severe | `83324-114` | ACETAMINOPHEN, GUAIFENESIN, PHENYLEPHRINE HYDROC | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [guaifenesin, phenylephrine] outside offline corpus. |
+| `FDA-027` | COLTALIN | `51467-005` | ACETAMINOPHEN, CHLORPHENIRAMINE MALEATE, PHENYLE | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [chlorpheniramine, phenylephrine] outside offline corpus. |
+| `FDA-028` | Daytime Cold and Flu | `55319-960` | ACETAMINOPHEN, DEXTROMETHORPHAN HYDROBROMIDE, PH | `GATED_FOR_REVIEW` | Multi-ingredient FDA product contains unmodeled co-ingredient(s) [phenylephrine] outside offline corpus. Non-unit oral dosing (mL liquid, to |
+| `FDA-029` | Naproxen | `50090-0481` | NAPROXEN | `GATED_FOR_REVIEW` | Explicit single-unit mg/mcg strength not cleanly stated in active-ingredient snippet. |
+| `FDA-030` | Diclofenac Sodium | `68071-3456` | DICLOFENAC SODIUM | `GATED_FOR_REVIEW` | Non-oral FDA route (TOPICAL) requires pharmacist review rather than oral mg/day math. Explicit single-unit mg/mcg strength not cleanly state |
+| `FDA-032` | CELECOXIB | `50090-4789` | CELECOXIB | `GATED_FOR_REVIEW` | Explicit single-unit mg/mcg strength not cleanly stated in active-ingredient snippet. |
+| `FDA-034` | Meloxicam | `68180-501` | MELOXICAM | `GATED_FOR_REVIEW` | Explicit single-unit mg/mcg strength not cleanly stated in active-ingredient snippet. |
+| `FDA-037` | ARTHRITIS PAIN RELIEVER | `59640-198` | DICLOFENAC SODIUM | `GATED_FOR_REVIEW` | Non-oral FDA route (TOPICAL) requires pharmacist review rather than oral mg/day math. Explicit single-unit mg/mcg strength not cleanly state |
+| `FDA-042` | Diclofenac Sodium Topical 1% | `73581-104` | DICLOFENAC SODIUM | `GATED_FOR_REVIEW` | Non-oral FDA route (TOPICAL) requires pharmacist review rather than oral mg/day math. Explicit single-unit mg/mcg strength not cleanly state |
+
+_Showing 30 of 80 total gated/refused real FDA labels; full machine-readable ledger with all 100 FDA `set_id`s is published in [`shared/openfda-audit-results.json`](shared/openfda-audit-results.json)._
 
