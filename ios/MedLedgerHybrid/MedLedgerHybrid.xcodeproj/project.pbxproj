@@ -23,7 +23,7 @@
 		AA02000E0000000000000001 /* LiveARScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01000E0000000000000001 /* LiveARScannerView.swift */; };
 		AA02000F0000000000000001 /* ToxicityTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01000F0000000000000001 /* ToxicityTimelineView.swift */; };
 		AA0200120000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0100120000000000000001 /* Assets.xcassets */; };
-		AA0200130000000000000001 /* Resources in Resources */ = {isa = PBXBuildFile; fileRef = AA0100130000000000000001 /* Resources */; };
+		AA0200130000000000000001 /* ClinicalData in Resources */ = {isa = PBXBuildFile; fileRef = AA0100130000000000000001 /* ClinicalData */; };
 		AA0201010000000000000001 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0800010000000000000001 /* FirebaseCore */; };
 		AA0201020000000000000001 /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = AA0800020000000000000001 /* FirebaseAILogic */; };
 		AA0201030000000000000001 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = AA0800030000000000000001 /* FirebaseAppCheck */; };
@@ -51,7 +51,7 @@
 		AA0100100000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0100110000000000000001 /* GoogleService-Info.plist.example */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "GoogleService-Info.plist.example"; sourceTree = "<group>"; };
 		AA0100120000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		AA0100130000000000000001 /* Resources */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources; sourceTree = "<group>"; };
+		AA0100130000000000000001 /* ClinicalData */ = {isa = PBXFileReference; lastKnownFileType = folder; path = ClinicalData; sourceTree = "<group>"; };
 		AA0100FF0000000000000001 /* MedLedgerHybrid.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MedLedgerHybrid.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -81,7 +81,7 @@
 				AA0300040000000000000001 /* ViewModels */,
 				AA0300050000000000000001 /* Views */,
 				AA0100120000000000000001 /* Assets.xcassets */,
-				AA0100130000000000000001 /* Resources */,
+				AA0100130000000000000001 /* ClinicalData */,
 				AA0100100000000000000001 /* Info.plist */,
 				AA0100110000000000000001 /* GoogleService-Info.plist.example */,
 				AA0300FF0000000000000001 /* Products */,
@@ -208,7 +208,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0200120000000000000001 /* Assets.xcassets in Resources */,
-				AA0200130000000000000001 /* Resources in Resources */,
+				AA0200130000000000000001 /* ClinicalData in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

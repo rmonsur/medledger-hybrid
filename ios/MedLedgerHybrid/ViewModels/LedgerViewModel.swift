@@ -676,7 +676,7 @@ public final class LedgerViewModel {
             : (fixture.imageName as NSString).pathExtension
 
         let candidateURLs: [URL?] = [
-            Bundle.main.url(forResource: baseName, withExtension: ext, subdirectory: "Resources/Fixtures"),
+            Bundle.main.url(forResource: baseName, withExtension: ext, subdirectory: "ClinicalData/Fixtures"),
             Bundle.main.url(forResource: baseName, withExtension: ext, subdirectory: "Fixtures"),
             Bundle.main.url(forResource: baseName, withExtension: ext)
         ]
@@ -705,7 +705,7 @@ public final class LedgerViewModel {
 
     private static func loadBundledFixtures() -> [BundledFixture] {
         let candidateURLs: [URL?] = [
-            Bundle.main.url(forResource: "fixtures-manifest", withExtension: "json", subdirectory: "Resources"),
+            Bundle.main.url(forResource: "fixtures-manifest", withExtension: "json", subdirectory: "ClinicalData"),
             Bundle.main.url(forResource: "fixtures-manifest", withExtension: "json")
         ]
 
@@ -727,9 +727,9 @@ public final class LedgerViewModel {
 
     private static func loadBundledBenchmarkReport() -> BenchmarkSuiteReport {
         let candidateURLs: [URL?] = [
-            Bundle.main.url(forResource: "benchmark-results", withExtension: "json", subdirectory: "Resources"),
+            Bundle.main.url(forResource: "benchmark-results", withExtension: "json", subdirectory: "ClinicalData"),
             Bundle.main.url(forResource: "benchmark-results", withExtension: "json"),
-            Bundle.main.url(forResource: "benchmark-50-bottles", withExtension: "json", subdirectory: "Resources"),
+            Bundle.main.url(forResource: "benchmark-50-bottles", withExtension: "json", subdirectory: "ClinicalData"),
             Bundle.main.url(forResource: "benchmark-50-bottles", withExtension: "json")
         ]
 

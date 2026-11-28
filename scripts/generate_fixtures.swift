@@ -994,7 +994,7 @@ TAKE 1 TABLET BY MOUTH ONCE DAILY AT BEDTIME
 let rootDir = "/Users/reshadmonsur/Documents/Git/hackathon/medledger-hybrid"
 let outputDirs = [
     "\(rootDir)/web/public/fixtures",
-    "\(rootDir)/ios/MedLedgerHybrid/Resources/Fixtures"
+    "\(rootDir)/ios/MedLedgerHybrid/ClinicalData/Fixtures"
 ]
 
 do {
@@ -1011,13 +1011,13 @@ do {
     let jsonData = try encoder.encode(entries)
 
     let sharedManifestPath = "\(rootDir)/shared/fixtures-manifest.json"
-    let iosManifestPath = "\(rootDir)/ios/MedLedgerHybrid/Resources/fixtures-manifest.json"
+    let iosManifestPath = "\(rootDir)/ios/MedLedgerHybrid/ClinicalData/fixtures-manifest.json"
     let sharedRxNormPath = "\(rootDir)/shared/rxnorm-synonym-table.json"
-    let iosRxNormPath = "\(rootDir)/ios/MedLedgerHybrid/Resources/rxnorm-synonym-table.json"
+    let iosRxNormPath = "\(rootDir)/ios/MedLedgerHybrid/ClinicalData/rxnorm-synonym-table.json"
 
     let fm = FileManager.default
     try fm.createDirectory(atPath: "\(rootDir)/shared", withIntermediateDirectories: true)
-    try fm.createDirectory(atPath: "\(rootDir)/ios/MedLedgerHybrid/Resources", withIntermediateDirectories: true)
+    try fm.createDirectory(atPath: "\(rootDir)/ios/MedLedgerHybrid/ClinicalData", withIntermediateDirectories: true)
 
     try jsonData.write(to: URL(fileURLWithPath: sharedManifestPath))
     try jsonData.write(to: URL(fileURLWithPath: iosManifestPath))

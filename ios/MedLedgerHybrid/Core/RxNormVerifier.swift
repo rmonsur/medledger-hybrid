@@ -86,7 +86,7 @@ public final class RxNormVerifier: Sendable {
 
     private static func loadBundledOrFallbackTable() -> [RxNormEntry] {
         let candidateURLs: [URL?] = [
-            Bundle.main.url(forResource: "rxnorm-synonym-table", withExtension: "json", subdirectory: "Resources"),
+            Bundle.main.url(forResource: "rxnorm-synonym-table", withExtension: "json", subdirectory: "ClinicalData"),
             Bundle.main.url(forResource: "rxnorm-synonym-table", withExtension: "json")
         ]
 
