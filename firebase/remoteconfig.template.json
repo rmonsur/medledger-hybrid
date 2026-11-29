@@ -70,6 +70,13 @@
       },
       "description": "Enables progressive generateContentStream FDA safety summary streaming via Firebase AI Logic (firebase-ai-logic-basics).",
       "valueType": "BOOLEAN"
+    },
+    "minimum_supported_app_version": {
+      "defaultValue": {
+        "value": "1.0.0"
+      },
+      "description": "Minimum supported MedLedger Hybrid client version per Firebase Launch Checklist graceful deprecation guidance.",
+      "valueType": "STRING"
     }
   },
   "version": {

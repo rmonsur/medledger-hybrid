@@ -15,9 +15,12 @@
 
 ---
 
-## The Kitchen-Table & Global Travel Problem (Before vs. After)
+## The Unifying Story: Different Labels, Same Molecule (Hospital Doorway ↔ Global Border)
 
-**Before:** You bring your 77-year-old mom home after knee surgery. On the counter sit her hospital discharge printout—**Norco 5/325**, taken 1 tablet every 6 hours (`1,300 mg/day` of hidden acetaminophen)—next to her cabinet bottle of **Extra Strength Tylenol 500 mg** (`4,000 mg/day`). Or you're traveling across **India, the UK, Europe, China, Bangladesh, or Singapore** with U.S. **Norco 5/325** and **Coumadin 5 mg**, and a local pharmacy hands you **Dolo 650 + Combiflam** (India), **Co-codamol 8/500** (UK — hidden codeine + paracetamol), **Doliprane 1000 mg + Aspirin Protect** (EU), **泰诺 650 mg + 999感冒灵颗粒** (China — hidden paracetamol inside herbal cold sachets), **Napa Extend 665 mg** (Bangladesh), or **Panadol Extra + Cardiprin 100** (Singapore). None of those foreign packs say "Tylenol." Combined, they hit **`5,200–5,800 mg/day` of acetaminophen**, trigger **Dual Opioid** respiratory risk, or cause a **Warfarin + Aspirin** hemorrhage.
+**One problem wearing two disguises:** Whether your 77-year-old mom just walked through a **hospital doorway** with a new discharge printout, or you just walked up to a **foreign pharmacy counter** in India, the UK, Europe, China, Bangladesh, or Singapore, the exact same lethal failure happens: **two packages sit side-by-side carrying completely different brand names—yet hiding the exact same active chemical molecule.**
+
+- **Across a hospital doorway:** A discharge order for **Norco 5/325** (*1 tab q6h = `1,300 mg/day` hidden acetaminophen*) never prints *"Tylenol"* on the label—yet sitting beside home **Extra Strength Tylenol 500 mg** (`4,000 mg/day`), it hits **`5,300 mg/day`** (crossing the FDA's `4,000 mg/day` liver limit).
+- **Across 7 countries (`US · IN · UK · EU · CN · BD · SG`):** **Dolo 650 + Combiflam** (India), **Co-codamol 8/500** (UK — hidden codeine + paracetamol), **Doliprane 1000 mg + Aspirin Protect** (EU), **泰诺 650 mg + 999感冒灵颗粒** (China — hidden paracetamol inside herbal cold sachets), **Napa Extend 665 mg** (Bangladesh), and **Panadol Extra + Cardiprin 100** (Singapore) never print *"Tylenol"* either. Combined with U.S. **Norco 5/325** or **Coumadin 5 mg**, they hit **`5,200–5,800 mg/day`**, trigger **Dual Opioid** respiratory risk, or cause a **Warfarin + Aspirin** hemorrhage.
 
 Upload a pill bottle photo to a typical cloud chatbot and you just leaked full name, DOB, address, phone, NHS/NRIC/UHID/MRN, doctor, and Rx number to an external server. Lose roaming data on a flight or in a hospital basement and a cloud-only tool disappears completely.
 
@@ -88,6 +91,44 @@ node tests/ocr-pipeline/run-ocr-stress-test.mjs
 | :---: |
 | ![Native iOS SwiftUI 1-Page Onboarding with SwiftPieces MotionCards and StatusMorph](docs/assets/04-ios-simulator-workspace.png) |
 | *Native iOS app (`xcodebuild` clean, zero warnings) featuring 1-page `OnboardingView`, `TravelModeView` (`US · BD · SG`), live AR optical PII shielding, Apple Foundation Models, Break-It-Yourself sandbox, and zero-PII `MED-2026` sync.* |
+
+---
+
+## Foundational Hybrid AI Eligibility: Models, Primary Routing & Per-Model Roles
+
+MedLedger Hybrid conforms directly to the [Firebase AI Logic](https://firebase.google.com/products/firebase-ai-logic) hybrid specification and [iOS Hybrid Configuration Options](https://firebase.google.com/docs/ai-logic/hybrid/ios/configuration-options?hl=en):
+
+- **Primary Inference Plane — ON-DEVICE IS PRIMARY (Cloud Is Strictly Secondary / Selective Escalation):**
+  - **iOS (`FirebaseAILogic` v12.19.3, [`HybridAIRouter.swift`](ios/MedLedgerHybrid/Core/HybridAIRouter.swift)):** Uses **`HybridModel(primary: FirebaseAI.SystemLanguageModel.default, secondary: cloudModel)`** (explicitly placing the on-device Apple Foundation Model as **`primary`** and Cloud Gemini as **`secondary`**), configures per-plane parameters via **`options: .hybrid(gemini: ..., foundationModels: ...)`**, verifies the executed plane via `response.rawResponse.modelVersion`, and uses strict on-device `ai.generativeModelSession(model: FirebaseAI.SystemLanguageModel.default)` (`0 B` cloud egress, zero tools) whenever Apple Intelligence is ready.
+  - **Web (`firebase/ai`, [`hybridRouter.ts`](web/src/lib/hybridRouter.ts)):** Uses **`InferenceMode.ONLY_ON_DEVICE`** (when offline or `strictPiiRedaction == true`) and **`InferenceMode.PREFER_ON_DEVICE`** (on-device primary, cloud secondary) behind a 3-layer fail-open guard checking `window.LanguageModel.availability()` and post-response `response.inferenceSource`.
+- **Exact Models Used & Task Breakdown:**
+
+| Plane & Priority | Exact Model / Engine | Specific Task in MedLedger Hybrid | Why It Matters for Caregivers & Travelers | Personal Data Sent |
+| :--- | :--- | :--- | :--- | :---: |
+| **Local (Primary — Vision & Firewall)** | **Apple Vision** (`VNRecognizeTextRequest` Fast Bilingual Latin/EU → `zh-Hans`/`zh-Hant`) + CoreGraphics (iOS) · **`tesseract.js` WASM** + HTML5 Canvas (Web) | Reads curved vials, metallic foil strips, discharge sheets, and Chinese/EU cartons (`232 ms/photo` avg), masks 7-region personal identifiers in hardware memory, and enforces `< 15`/`< 12`-char blur & loose-pill refusals. | Destroys names, DOBs, Rx #, and UK NHS / SG NRIC / IN UHID / CN 门诊号 **before any LLM runs**; refuses blurry or loose-pill guesses. | **`0 B`** |
+| **Local (Primary — On-Device LLM)** | **Apple Foundation Models** (`FirebaseAI.SystemLanguageModel.default`, `temperature: 0.1`) on iOS 26+ · **Chrome Built-in AI Gemini Nano** (`window.LanguageModel`) on Web | Converts messy, pre-redacted OCR text from discharge papers and pharmacy boxes into structured medication JSON drafts (`brandName`, `genericIngredients`, `sigRaw`, `dosesPerDay`, `confidence`). | Works at **`0 B` egress** in Airplane Mode, on international flights, and in hospital basements with zero network latency. | **`0 B`** |
+| **Local (Deterministic Commit Oracle)** | Byte-identical TypeScript & Swift **WHO INN + NLM RxNorm Engine** (`44` ingredients, `121` brands, `16` FDA/EMA pairs, 21 CFR 201.66 state machine) | Verifies LLM drafts against canonical active molecules across `US · IN · UK · EU · CN · BD · SG`, isolates Drug Facts warning blocks, blocks pack-count traps (`27/27`), computes exact 24h milligram totals, and quarantines label prompt injections. | LLMs never own life-safety math or override refusal gates; guarantees deterministic accuracy and prompt-injection immunity in `< 1 ms`. | **`0 B`** |
+| **Cloud (Secondary / Selective Escalation)** | **`gemini-3.5-flash-lite`** via `GoogleAIBackend` (`InferenceMode.ONLY_IN_CLOUD`, `generateContentStream`, `Schema.object`/`Schema.array`, `maxOutputTokens` capped, `SafetySetting`, optional `googleSearch`) | (1) Streams live **FDA / DailyMed** safety summaries & official citations; (2) resolves unknown **long-tail foreign brands** outside our 121-brand offline table (`FOREIGN_BRAND_SCHEMA`); (3) provides schema-enforced PII-scrubbed fallback for legacy hardware (iPhone SE iOS 17–25 / non-Nano browsers). | Supplies fresh post-cutoff FDA safety guidance and global long-tail brand coverage that static on-device weights cannot store. | **`0 B` PHI** *(generic names / scrubbed brand only)* |
+| **Cloud (Selective Multilingual Voice)** | **`gemini-3.8-flash-tts`** via `GoogleAIBackend` (`ONLY_IN_CLOUD`, `ResponseModality.AUDIO`, `Kore` voice, `[Audio Profile]` directives, 44-byte RIFF/WAV normalizer) + offline `AVSpeech` / Web Speech fallback | Reads plain-language safety alerts aloud in **5 caregiver languages (`EN · ES · 中文 · বাংলা · VI`)** with calm pharmacist pacing. | Lowers cognitive load for older adults and multilingual families deciphering fine-print warnings without a custom TTS backend. | **`0 B` PHI** *(generic script only)* |
+
+---
+
+## Firebase Production & Launch Readiness Checklist (Applicable Items)
+
+Audited against both the [Firebase AI Logic Production Checklist](https://firebase.google.com/docs/ai-logic/production-checklist) and the [Firebase Launch Checklist](https://firebase.google.com/support/guides/launch-checklist), scoped strictly to items applicable to a zero-login, zero-tracking healthcare workspace:
+
+| Checklist Domain | Applicability | Current Verified Status in `medledger-hybrid-bbef6` |
+| :--- | :---: | :--- |
+| **App Check + Replay Protection** (`ai-logic/production-checklist`) | **Applicable** | **Implemented:** `ReCaptchaEnterpriseProvider` (Google Cloud Fraud Defense) on Web + `AppAttestProvider` on iOS + `useLimitedUseAppCheckTokens: true` on all `getAI`/`FirebaseAI` clients; `0` committed debug UUIDs (CI Gate 2). *Console ops:* keep App Check enforcement enabled on AI Logic & Firestore. |
+| **Token & Cost Caps / Spark Plan Guardrails** (`ai-logic/production-checklist`) | **Applicable** | **Implemented:** Running on **Firebase Spark (`$0/mo` hard ceiling)** with explicit `maxOutputTokens` caps (`1024` JSON extraction/brand lookup, `512` FDA grounding) across Web & iOS to prevent runaway token spend. Set `$5/$20` budget alerts if upgrading to Blaze. |
+| **Stable Model Versions & Remote Config Governance** (`ai-logic/production-checklist` & `launch-checklist`) | **Applicable** | **Implemented:** Calls stable Gemini 3.x (`gemini-3.5-flash-lite`, `gemini-3.8-flash-tts` — zero Gemini 1.x/2.x models), governed via Remote Config v3 (`cloud_model_name`, `tts_model_name`, safety ceilings, `minimum_supported_app_version: "1.0.0"`), plist defaults (`RemoteConfigDefaults.plist`), and real-time `addOnConfigUpdateListener` on iOS. |
+| **Firestore Security Rules & Indexes** (`launch-checklist`) | **Applicable** | **Implemented (`5/5` Red-Team Audited):** 30-key 7-jurisdiction PHI denylist, strict `hasOnlyAllowedFields` allowlists & size bounds, `data.piiBytesSent == 0`, append-only `isAuditChainImmutable()`, zero wildcard subcollections, composite indexes deployed, verified via `--dry-run` and live release. |
+| **API Key Restrictions & Monitoring** (`ai-logic/production-checklist`) | **Applicable (Console)** | **Zero keys in Git (`0` `AIza...` hits, CI Gate 3).** *Console ops:* lock Web key to `medledger-hybrid-bbef6.web.app` HTTP referrer & iOS key to `com.medledger.hybrid` bundle ID with API allowlist; monitor `401/403/429` & token latency in Firebase AI Logic Monitoring. |
+| **Hosting Security Headers & Cache Policy** (`launch-checklist`) | **Applicable** | **Implemented:** `cleanUrls: true`, `trailingSlash: false`, strict CSP/HSTS/`X-Frame-Options: DENY`/`Permissions-Policy`, `/index.html` `no-cache`, immutable `/assets/**`, and `stale-while-revalidate` on live benchmark JSONs. |
+| **Firebase Auth Login / Account Linking** (`launch-checklist`) | **N/A (By Design)** | Intentionally zero-login for emergency caregiver & judge access; silent **Anonymous Auth** enforces `request.auth != null` on Firestore without storing emails or passwords (`0 B` PII). |
+| **Google Analytics / Ad Attribution / Crashlytics** (`launch-checklist`) | **N/A (Privacy Choice)** | Behavioral analytics beacons (`app-measurement.com`) deliberately withheld to preserve strict `0 B` zero-tracking verification in DevTools & Airplane Mode; `FirebaseAppDelegateProxyEnabled = false` and `FirebaseAutomaticScreenReportingEnabled = false` set in `Info.plist`. |
+| **Vertex AI Model Location** (`ai-logic/production-checklist`) | **N/A** | Applies to Vertex AI (`VertexAIBackend`); MedLedger uses Gemini Developer API (`GoogleAIBackend`) for Spark-tier accessibility. |
+| **Separate Dev / Staging / Prod Projects** (`launch-checklist`) | **Post-Hackathon** | Single Spark project `medledger-hybrid-bbef6` for hackathon demo + offline/unit test isolation; split into `medledger-dev` / `medledger-prod` before broad public clinical launch. |
 
 ---
 

@@ -71,6 +71,7 @@ export const DEFAULT_REMOTE_CONFIG_STATE: RemoteConfigState = {
   supportedJurisdictions: 'US,IN,UK,EU,CN,BD,SG',
   minReadableOcrChars: 15,
   enableFdaStreaming: true,
+  minimumSupportedAppVersion: '1.0.0',
   source: 'default',
   fetchedAt: new Date(0).toISOString(),
 };
@@ -163,6 +164,7 @@ function initRemoteConfigSafe(app: FirebaseApp): RemoteConfig | null {
       supported_jurisdictions: DEFAULT_REMOTE_CONFIG_STATE.supportedJurisdictions ?? 'US,IN,UK,EU,CN,BD,SG',
       min_readable_ocr_chars: DEFAULT_REMOTE_CONFIG_STATE.minReadableOcrChars ?? 15,
       enable_fda_streaming: DEFAULT_REMOTE_CONFIG_STATE.enableFdaStreaming ?? true,
+      minimum_supported_app_version: DEFAULT_REMOTE_CONFIG_STATE.minimumSupportedAppVersion ?? '1.0.0',
     };
     return rc;
   } catch {
@@ -307,6 +309,10 @@ export async function loadRemoteConfigState(airplaneMode = false): Promise<Remot
     enableFdaStreaming: readBool(
       'enable_fda_streaming',
       DEFAULT_REMOTE_CONFIG_STATE.enableFdaStreaming ?? true,
+    ),
+    minimumSupportedAppVersion: readString(
+      'minimum_supported_app_version',
+      DEFAULT_REMOTE_CONFIG_STATE.minimumSupportedAppVersion ?? '1.0.0',
     ),
     source: activatedRemote ? 'remote' : 'cached',
     fetchedAt: nowIso,

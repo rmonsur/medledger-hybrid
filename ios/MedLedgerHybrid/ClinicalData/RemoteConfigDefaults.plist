@@ -22,5 +22,7 @@
 	<integer>15</integer>
 	<key>enable_fda_streaming</key>
 	<true/>
+	<key>minimum_supported_app_version</key>
+	<string>1.0.0</string>
 </dict>
 </plist>

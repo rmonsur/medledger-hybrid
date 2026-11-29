@@ -223,6 +223,8 @@ export interface RemoteConfigState {
   minReadableOcrChars?: number;
   /** Feature flag enabling progressive `generateContentStream` FDA safety summaries */
   enableFdaStreaming?: boolean;
+  /** Minimum supported client version per Firebase Launch Checklist */
+  minimumSupportedAppVersion?: string;
   source: 'remote' | 'default' | 'cached';
   fetchedAt: string;
 }

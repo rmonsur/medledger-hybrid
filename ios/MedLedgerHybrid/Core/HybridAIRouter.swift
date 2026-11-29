@@ -556,7 +556,10 @@ public final class HybridAIRouter: NSObject {
     ) async throws -> String? {
         guard #available(iOS 26.0, *) else { return nil }
         let session = ai.generativeModelSession(model: FirebaseAI.SystemLanguageModel.default)
-        let response = try await session.respond(to: prompt)
+        let response = try await session.respond(
+            to: prompt,
+            options: FirebaseAI.GenerationOptions(temperature: 0.1)
+        )
         return response.content
     }
 
@@ -586,14 +589,23 @@ public final class HybridAIRouter: NSObject {
         )
     )
 
-    /// Hybrid inference session:
-    /// - iOS 26+ / iOS 27: `HybridModel(primary: SystemLanguageModel.default, secondary: cloudModel)` via Firebase AI Logic.
-    /// - iOS 17–25 (e.g., iPhone SE 3rd Gen on iOS 17/18): schema-enforced PII-scrubbed Cloud Gemini via `ai.generativeModel(modelName:generationConfig:safetySettings:)`.
+    /// Hybrid inference session (On-Device Primary, Cloud Secondary):
+    /// - iOS 26+ / iOS 27: `HybridModel(primary: SystemLanguageModel.default, secondary: cloudModel)` with
+    ///   per-plane `.hybrid(gemini:foundationModels:)` options per Firebase AI Logic iOS Configuration Options.
+    /// - iOS 17–25 (e.g., iPhone SE 3rd Gen on iOS 17/18): schema-enforced PII-scrubbed Cloud Gemini via
+    ///   `ai.generativeModel(modelName:generationConfig:safetySettings:)` with `maxOutputTokens` cap.
     private func runHybridSession(
         ai: FirebaseAI,
         prompt: String,
         cloudModelName: String
     ) async throws -> (text: String?, inferenceSource: InferenceSource) {
+        let structuredConfig = GenerationConfig(
+            temperature: 0.1,
+            maxOutputTokens: 1024,
+            responseMIMEType: "application/json",
+            responseSchema: Self.medicationExtractionResponseSchema
+        )
+
         if #available(iOS 26.0, *) {
             let cloudModel = ai.geminiModel(name: cloudModelName)
             let hybridModel = HybridModel(
@@ -601,7 +613,13 @@ public final class HybridAIRouter: NSObject {
                 secondary: cloudModel
             )
             let session = ai.generativeModelSession(model: hybridModel)
-            let response = try await session.respond(to: prompt)
+            let response = try await session.respond(
+                to: prompt,
+                options: .hybrid(
+                    gemini: structuredConfig,
+                    foundationModels: FirebaseAI.GenerationOptions(temperature: 0.1)
+                )
+            )
             let modelVersion = response.rawResponse.modelVersion.lowercased()
             let source: InferenceSource
             if modelVersion.contains("gemini") {
@@ -614,11 +632,6 @@ public final class HybridAIRouter: NSObject {
             return (response.content, source)
         }
 
-        let structuredConfig = GenerationConfig(
-            temperature: 0.1,
-            responseMIMEType: "application/json",
-            responseSchema: Self.medicationExtractionResponseSchema
-        )
         let legacyCloudModel = ai.generativeModel(
             modelName: cloudModelName,
             generationConfig: structuredConfig,
@@ -651,6 +664,7 @@ public final class HybridAIRouter: NSObject {
     ) async throws -> (summary: String, citations: [String]) {
         let groundingModel = ai.generativeModel(
             modelName: cloudModelName,
+            generationConfig: GenerationConfig(temperature: 0.2, maxOutputTokens: 512),
             safetySettings: Self.cloudSafetySettings,
             tools: [.googleSearch()]
         )

@@ -978,6 +978,7 @@ export async function extractMedicationHybrid(
                 model: remoteConfig.cloudModelName,
                 generationConfig: {
                   temperature: 0.1,
+                  maxOutputTokens: 1024,
                   responseMimeType: 'application/json',
                   responseSchema: MEDICATION_EXTRACTION_SCHEMA,
                 },
@@ -1091,6 +1092,7 @@ export async function extractMedicationHybrid(
           model: remoteConfig.cloudModelName,
           generationConfig: {
             temperature: 0.1,
+            maxOutputTokens: 1024,
             responseMimeType: 'application/json',
             responseSchema: MEDICATION_EXTRACTION_SCHEMA,
           },
@@ -1296,6 +1298,7 @@ export async function escalateFdaGroundingCloud(
           ...(withSearchTool ? { tools: [{ googleSearch: {} }] } : {}),
           generationConfig: {
             temperature: 0.2,
+            maxOutputTokens: 512,
           },
         },
       });
@@ -1798,6 +1801,7 @@ export async function resolveInternationalBrandHybrid(
           model: remoteConfig.cloudModelName,
           generationConfig: {
             temperature: 0.1,
+            maxOutputTokens: 1024,
             responseMimeType: 'application/json',
             responseSchema: FOREIGN_BRAND_SCHEMA,
           },
