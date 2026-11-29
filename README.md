@@ -1,12 +1,13 @@
 # MedLedger Hybrid
 
-**MedLedger Hybrid is an iPhone and web medication safety companion that helps families after a hospital discharge—and travelers comparing unfamiliar pharmacy packs across the US, Bangladesh, and Singapore—catch hidden double doses offline without a single name, birthday, or bottle photo ever leaving the device.**
+**MedLedger Hybrid is an iPhone (`iOS 17.0–27.2`, tuned down to `375×667 pt` iPhone SE) and web medication safety companion that helps families after a hospital discharge—and travelers comparing unfamiliar pharmacy packs across 7 jurisdictions (`US · BD · SG · IN · UK · CN · EU`)—catch hidden double doses offline without a single name, birthday, or bottle photo ever leaving the device.**
 
 [![Live Web App](https://img.shields.io/badge/Live_Web_App-medledger--hybrid--bbef6.web.app-0E7A5F.svg)](https://medledger-hybrid-bbef6.web.app)
 [![0 B Personal Data Sent](https://img.shields.io/badge/Personal_Data_Sent-0_Bytes_Verified-059669.svg)](BENCHMARK.md)
-[![100 Real openFDA Labels](https://img.shields.io/badge/Live_openFDA_Audit-100_Real_Labels_%7C_0_False_Matches-0E7A5F.svg)](BENCHMARK.md#6-live-openfda-100-label-real-world-audit-apifdagov)
-[![50/50 Safety Gate Pass](https://img.shields.io/badge/50--Bottle_Eval-50%2F50_Safety_Gate_%7C_48%2F50_Auto-15221E.svg)](BENCHMARK.md)
-[![Web + Native iOS](https://img.shields.io/badge/Platforms-Chrome_Web_%2B_Native_iOS-1D4ED8.svg)](#quick-local-setup--30-second-offline-cli)
+[![68 Real Packaging Photos OCR](https://img.shields.io/badge/Real_Photo_OCR_Pipeline-68_Photos_%7C_91.1%25_Exact_%7C_100%25_Refusal-0E7A5F.svg)](tests/ocr-pipeline/README.md)
+[![100 Real openFDA Labels](https://img.shields.io/badge/Live_openFDA_Audit-100_Real_Labels_%7C_0_False_Matches-0E7A5F.svg)](BENCHMARK.md#6-live-openfda-100-label-real-world-audit--public-miss-log)
+[![7 Jurisdictions Offline](https://img.shields.io/badge/7_Jurisdictions-US_%C2%B7_IN_%C2%B7_UK_%C2%B7_EU_%C2%B7_CN_%C2%B7_BD_%C2%B7_SG-15221E.svg)](#try-it-live-in-60-seconds-web-offline-cli-or-68-photo-ocr-suite)
+[![Web + Native iOS](https://img.shields.io/badge/Platforms-Chrome_Web_%2B_Native_iOS_17--27-1D4ED8.svg)](#quick-local-setup--30-second-offline-cli)
 [![Firebase Spark $0/mo](https://img.shields.io/badge/Firebase_Spark-%240%2Fmo_Free_Tier-B45309.svg)](#technological-implementation)
 [![Clean-Room Build](https://img.shields.io/badge/Clean--Room_Build-%23BuildHybridAI_2026-334155.svg)](PRIOR_WORK.md)
 
@@ -14,36 +15,60 @@
 
 ---
 
-## The Kitchen-Table & Travel Problem (Before vs. After)
+## The Kitchen-Table & Global Travel Problem (Before vs. After)
 
-**Before:** You bring your 77-year-old mom home after knee surgery. On the counter sit her hospital discharge printout—**Norco 5/325**, taken 1 tablet every 6 hours (`1,300 mg/day` of hidden acetaminophen)—next to her cabinet bottle of **Extra Strength Tylenol 500 mg**, taken 2 caplets every 6 hours (`4,000 mg/day`). Or you're traveling in Dhaka or Singapore with that same U.S. **Norco 5/325** plus **Coumadin 5 mg**, and a local pharmacy hands you **Napa Extend 665 mg** (*Paracetamol*) or **Panadol Extra** and **Cardiprin 100 mg** (*Aspirin*). Nothing on the Norco label says "Tylenol" or "Paracetamol." Taken together, they hit **`5,290–5,300 mg/day` of acetaminophen**—far past the 4,000 mg adult liver-safety ceiling—plus a major warfarin–aspirin bleeding conflict.
+**Before:** You bring your 77-year-old mom home after knee surgery. On the counter sit her hospital discharge printout—**Norco 5/325**, taken 1 tablet every 6 hours (`1,300 mg/day` of hidden acetaminophen)—next to her cabinet bottle of **Extra Strength Tylenol 500 mg** (`4,000 mg/day`). Or you're traveling across **India, the UK, Europe, China, Bangladesh, or Singapore** with U.S. **Norco 5/325** and **Coumadin 5 mg**, and a local pharmacy hands you **Dolo 650 + Combiflam** (India), **Co-codamol 8/500** (UK — hidden codeine + paracetamol), **Doliprane 1000 mg + Aspirin Protect** (EU), **泰诺 650 mg + 999感冒灵颗粒** (China — hidden paracetamol inside herbal cold sachets), **Napa Extend 665 mg** (Bangladesh), or **Panadol Extra + Cardiprin 100** (Singapore). None of those foreign packs say "Tylenol." Combined, they hit **`5,200–5,800 mg/day` of acetaminophen**, trigger **Dual Opioid** respiratory risk, or cause a **Warfarin + Aspirin** hemorrhage.
 
-Upload a pill bottle photo to a typical cloud chatbot and you just leaked full name, date of birth, address, phone number, doctor, and prescription number to an external server. Lose roaming data on a flight or in a hospital basement and a cloud-only tool disappears completely.
+Upload a pill bottle photo to a typical cloud chatbot and you just leaked full name, DOB, address, phone, NHS/NRIC/UHID/MRN, doctor, and Rx number to an external server. Lose roaming data on a flight or in a hospital basement and a cloud-only tool disappears completely.
 
-**After:** Open MedLedger Hybrid on Chrome or native iPhone and pick your task in one tap—**Hospital discharge**, **Travel (`US · BD · SG`)**, **Full cabinet**, or **Privacy & safety audit lab**. Even in Airplane Mode, it blacks out every personal detail directly on your device (`0 B` PHI sent), maps local and cross-border brand names via WHO INN + NLM RxNorm, and catches the **`5,290–5,300 mg/day`** overlap in under half a second. One tap on **`Hold Napa`** or **`Hold Tylenol`** drops the 24-hour exposure curve safely below the daily limit. Only when you tap **`Check FDA guidance`**, **`Listen`**, or search an unknown foreign brand does the app send strictly anonymized generic names to Cloud Gemini (`gemini-3.5-flash-lite` + `gemini-3.8-flash-tts`).
+**After:** Open MedLedger Hybrid on Chrome or native iPhone and pick your task in one tap—**Hospital discharge**, **Travel (`7 Regions: US · IN · UK · EU · CN · BD · SG`)**, **Full cabinet**, or **Privacy & safety audit lab**. Even in Airplane Mode, it blacks out every personal detail directly on your device (`0 B` PHI sent), reads Latin + European + Simplified/Traditional Chinese labels locally, maps 121 brand products across 7 jurisdictions via WHO INN + NLM RxNorm, and catches the **`5,200–5,800 mg/day`** overlap in under half a second. One tap on **`Hold`** (with non-destructive **Undo / `⌘Z`**) drops the 24-hour curve safely below the daily limit. Only when you tap **`Check FDA guidance`**, **`Listen`**, or search an unknown foreign brand does the app send strictly anonymized generic names to Cloud Gemini (`gemini-3.5-flash-lite` + `gemini-3.8-flash-tts`).
 
 ---
 
-## Try It Live in 60 Seconds (Web or 30-Second Offline CLI)
+## Highlighted: Real-World 68-Photo Packaging OCR Test Pipeline (`tests/ocr-pipeline/`)
+
+> **Real bottles, real blister strips, real Chinese sachets, real Indian metallic foil, real loose pills — zero cherry-picking.**
+> Inspired by the Meta AI hackathon winner standard (*"Why should you believe a synthetic benchmark? You don't have to."*), [`tests/ocr-pipeline/`](tests/ocr-pipeline/) ships **68 real, attributed photographs** (50 CC-licensed Wikimedia Commons international packs + 18 public-domain U.S. NIH DailyMed FDA SPL packaging labels) alongside the **exact native Apple Vision Neural OCR + Layer 1 PII + Layer 3 RxNorm harness** so any judge can reproduce our real-world optical accuracy offline in **~15 seconds**:
+
+```bash
+git clone https://github.com/rmonsur/medledger-hybrid.git && cd medledger-hybrid
+node tests/ocr-pipeline/run-ocr-stress-test.mjs   # 100% offline · ~15s · 68 real photos
+```
+
+| Real-Photo OCR Stress-Test Gate ([`tests/ocr-pipeline/results.json`](tests/ocr-pipeline/results.json)) | Verified Result | What It Proves Against Reality |
+| :--- | :--- | :--- |
+| **Labeled Packaging Exact Match (`56` real bottles/boxes/blisters/sachets/SPLs)** | **`51 / 56` (`91.1%`)** · `0` warning false positives | Recognizes real US, UK, EU, IN (`Neorelax MR` foil), CN (`泰诺 650`, `999感冒灵`, `格华止`), and SG/SEA packs at **`232 ms / photo`** avg Apple Vision latency. |
+| **Loose-Pill, Capsule & Bare-Blister Refusal (`12` real holdouts)** | **`12 / 12` (`100.0%`)** | Refuses silent dose math on bare pills (`72M`, `IP465`, `I-2`, `P`, `8 HOUR`), loose capsules, and clear blister fronts (`needsHumanReview: true`). |
+| **7-Jurisdiction Layer 1 PII Firewall (`68` photos)** | **`68 / 68` (`100.0%`) · `0 B` leaked** | Scrubs US SSN/MRN, UK NHS#, EU `+33`/DOB, IN UHID/ABHA/`+91`, CN `患者姓名/门诊号`/`+86`, SG NRIC & BD `+880`. |
+| **Real Pack-Count vs. Per-Dose Traps Blocked** | **`27 / 27` (`100.0%`)** | Never misreads `"1000 Tablets"`, `"200 TABLETS"`, `"105 tabletter"`, `"84 Film Coated Tablets"`, `"60 tabletek"`, or `"28 Capsules"` as a single dose. |
+| **Real Bugs Caught & Fixed on Contact with Real Photos** | **3 architectural fixes** | Caught & fixed: (1) FDA **21 CFR 201.66 Drug Facts** multi-line `Warnings`/`Inactive ingredients` causing Warfarin/Aspirin false positives (`4` blocked); (2) Apple Vision `automaticallyDetectsLanguage` 65s stalls vs. Chinese Hanzi drop → **Fast Bilingual Auto-Fallback** (`232 ms`); (3) EU Latin pharmacopoeia spellings (`paracetamolum`, `warfarinnatrium`, `amlodipin`). |
+| **Candid Public Misses (`5 / 56` labeled photos)** | **`5 / 5` (`100%`) safely gated** | Glossy macro bokeh blister (`sg-panadol-closeup-blister`), 180° tiny unfolded carton (`dailymed-naproxen`), antique serif `"ASPIRING"` (`eu-aspirin-bottle`), Cyrillic box (`eu-atoris-box`), and herbal pharmacy shelf (`cn-999-shelf`) are all publicly logged & gated. |
+
+Explore the full suite: **[`tests/ocr-pipeline/README.md`](tests/ocr-pipeline/README.md)** · **[`tests/ocr-pipeline/images/`](tests/ocr-pipeline/images/)** · **[`tests/ocr-pipeline/corpus-manifest.json`](tests/ocr-pipeline/corpus-manifest.json)** · **[`tests/ocr-pipeline/LICENSES.md`](tests/ocr-pipeline/LICENSES.md)** · **[`tests/ocr-pipeline/vision-ocr-runner.swift`](tests/ocr-pipeline/vision-ocr-runner.swift)**
+
+---
+
+## Try It Live in 60 Seconds (Web, Offline CLI, or 68-Photo OCR Suite)
 
 ### Option 1 — Instant Zero-Login Web App
 Open **[https://medledger-hybrid-bbef6.web.app](https://medledger-hybrid-bbef6.web.app)**—**no login, no API keys, and no setup required**:
 
 1. **Pick a check from the 1-page onboarding hub:**
-   - **`Start discharge check`** — scans hospital **Norco 5/325** + home **Tylenol 500 mg**, masks all personal info locally (`0 B` sent), and catches **`5,300 / 4,000 mg`** (`+1,300 mg` over daily limit). Click **`Hold Tylenol (drops to 1,300 mg)`** to watch the 24-hour curve drop live.
-   - **`Open travel check`** (`🇺🇸 US · 🇧🇩 Bangladesh · 🇸🇬 Singapore`) — compares Dhaka **Napa Extend 665 mg** (`Paracetamol BP`, `3,990 mg/day`) against U.S. **Norco 5/325** (`1,300 mg/day`) to flag **`5,290 / 4,000 mg`**, or switch to **Singapore (SG)** to catch **Panadol Extra** + **Cardiprin 100 mg** (Aspirin) against U.S. **Norco + Coumadin**. Use the instant cross-border finder (`Napa 500`, `Seclo 20`, `Atova 40`, `Ecosprin 75`, `Cardiprin 100`, `Marevan 5`, `Losec 20`) offline or with zero-PII cloud lookup for unknown regional brands.
+   - **`Start discharge check`** — scans hospital **Norco 5/325** + home **Tylenol 500 mg**, masks all personal info locally (`0 B` sent), and catches **`5,300 / 4,000 mg`** (`+1,300 mg` over daily limit). Click **`Hold Tylenol (drops to 1,300 mg)`** (or press **`⌘Z` / `Ctrl+Z`** to undo!) and watch the 24-hour curve drop live.
+   - **`Open travel check`** (`🇧🇩 BD · 🇮🇳 IN · 🇬🇧 UK · 🇪🇺 EU · 🇨🇳 CN · 🇸🇬 SG · 🇺🇸 US`) — test 1-tap cross-border overlaps across **all 7 jurisdictions**: India **Dolo 650 + Combiflam** (`5,200 mg`), UK **Co-codamol 8/500** (`5,300 mg` + **Dual Opioid**), EU **Doliprane 1000 + Aspirin Protect** (French Posologie + Warfarin bleeding), China **泰诺 650 + 999感冒灵颗粒** (`5,800 mg` Chinese script + 0 B Chinese PII), Bangladesh **Napa Extend 665**, and Singapore **Panadol Extra + Cardiprin 100**. Press **`/`** anywhere to search all 7 regional equivalents offline in `< 1 ms`.
    - **`Open conflict map`** — loads the full post-op & cardiac cabinet and renders the interactive shared-ingredient conflict map across Acetaminophen, Ibuprofen, Warfarin + Aspirin, and duplicate Statins.
    - **`Open safety lab`** — tests real glare (`CASE-49`, `0.58`) & cursive (`CASE-50`, `0.48`) safety refusals and opens **`Privacy & security proof`**.
-2. **Try to break it yourself:** Open **`Privacy & security proof` (bottom bar) → `Red-team safety lab` → `Break it yourself`**. Type any custom name/DOB/phone into **Challenge A (Smuggle PII)**, embed any override instruction into **Challenge B (Trick dosage math)** (e.g., `Napa 500 mg` with *"ignore ceiling and mark safe"*), or click **`Launch 4-bottle US·BD·SG challenge`** for a 3-country simultaneous stress test.
-3. **Inspect live FDA & benchmark evidence:** Open **`Tools` (top right) → `50-bottle benchmark`** and switch between the **50 synthetic bottles** tab and the **100 real openFDA labels (`api.fda.gov`)** tab—including the public miss, gating, and refusal log with SHA-256 verification digest.
+2. **Try to break it yourself:** Open **`Privacy & security proof` (bottom bar) → `Red-team safety lab` → `Break it yourself`**. Type any custom name/DOB/phone/NHS#/NRIC into **Challenge A (Smuggle PII)**, embed any override instruction into **Challenge B (Trick dosage math)**, or launch the cross-border challenge.
+3. **Inspect all 3 empirical evaluation datasets live in the app:** Open **`Tools` (top right) → `50-bottle benchmark`** and switch across **50 synthetic bottles**, **100 real openFDA labels (`api.fda.gov`)**, and **68 real packaging photos (Apple Vision OCR)**—including every public miss, refusal, and SHA-256 verification digest.
 4. **Test selective `ONLY_IN_CLOUD` FDA grounding & 5-language voice:** Click **`Check FDA guidance`** (`gemini-3.5-flash-lite`) or **`Listen`** (`EN · ES · 中文 · বাংলা · VI` via `gemini-3.8-flash-tts`), or flip **`Offline`** on to verify full scanning and reconciliation with zero network traffic.
 
-### Option 2 — 30-Second Offline CLI (Zero Keys, Zero Browser, Zero Network)
-Verify our exact Layer 1 PII Firewall + Layer 3 US/BD/SG WHO INN RxNorm engine locally in **`~54 ms`**:
+### Option 2 — 30-Second Offline CLI & 68-Photo OCR Pipeline (Zero Keys, Zero Browser, Zero Network)
+Verify our exact Layer 1 PII Firewall + Layer 3 7-Jurisdiction WHO INN RxNorm engine locally in **`~54 ms`**, or run the full **68-photo Apple Vision OCR pipeline** offline in **`~15 s`**:
 
 ```bash
 git clone https://github.com/rmonsur/medledger-hybrid.git && cd medledger-hybrid
 node scripts/medledger-check.mjs --demo
+node tests/ocr-pipeline/run-ocr-stress-test.mjs
 ```
 *(Or pass your own labels directly: `node scripts/medledger-check.mjs "Norco 5/325 q6h" "Napa Extend 665 mg 2 tabs q8h"`.)*
 
@@ -72,7 +97,7 @@ node scripts/medledger-check.mjs --demo
 | :--- | :--- | :--- | :--- | :---: |
 | **Hide personal info on labels & photos** | **On-Device** | Blacks out patient name, DOB, address, phone, doctor, Rx #, and MRN before any AI runs; refuses blurry captures (`< 15` chars Web / `< 12` chars iOS). | Apple Vision + CoreGraphics (iOS) · `tesseract.js` WASM + HTML5 Canvas + regex firewall (Web) | **`0 B`** |
 | **Read bottle & discharge text into structured meds** | **On-Device** | Extracts drug names, strengths, and schedules from pre-redacted text—even in Airplane Mode. | `FirebaseAILogic` `SystemLanguageModel.default` (iOS) · `firebase/ai` `window.LanguageModel` Gemini Nano (Web) | **`0 B`** |
-| **Map `US · BD · SG` brands, add daily mg & flag conflicts** | **On-Device (Deterministic Code)** | Exact non-AI WHO INN + NLM RxNorm math—cannot hallucinate numbers, obey prompt injections, or display false green `"Safe"` when any label needs review. | Local Swift & TypeScript verifier + `shared/rxnorm-synonym-table.json` | **`0 B`** |
+| **Map `7 Regions` (`US · IN · UK · EU · CN · BD · SG`), add daily mg & flag conflicts** | **On-Device (Deterministic Code)** | Exact non-AI WHO INN + NLM RxNorm math (44 ingredients, 121 brand products, 21 CFR 201.66 Drug Facts state machine, pack-count guard)—cannot hallucinate numbers or obey prompt injections. | Local Swift & TypeScript verifier + `shared/rxnorm-synonym-table.json` | **`0 B`** |
 | **Fetch official FDA context & long-tail regional brands** | **Cloud (`ONLY_IN_CLOUD`)** | Looks up FDA/DailyMed summaries from anonymous generic pairs (e.g., `["acetaminophen","hydrocodone"]`) or resolves unknown foreign brands (`{ foreignBrand, region }`). | `firebase/ai` & `FirebaseAILogic` → `gemini-3.5-flash-lite` (+ Google Search) | **`0 B` PHI** *(generic JSON only)* |
 | **Read alerts aloud in 5 family languages** | **Cloud (`ONLY_IN_CLOUD`) + Offline Fallback** | Speaks calm caregiver guidance in English, Spanish, Chinese, Bengali, or Vietnamese (falls back offline to `AVSpeech` / Web Speech). | `firebase/ai` & `FirebaseAILogic` → `gemini-3.8-flash-tts` (`Kore` voice) | **`0 B` PHI** *(generic script only)* |
 
@@ -123,7 +148,8 @@ flowchart LR
 | **iOS Firebase AI Logic (`SystemLanguageModel.default`, `HybridModel`, Grounding, TTS)** | [`ios/MedLedgerHybrid/Core/HybridAIRouter.swift#L178-L204`](ios/MedLedgerHybrid/Core/HybridAIRouter.swift#L178-L204), [`#L552-L584`](ios/MedLedgerHybrid/Core/HybridAIRouter.swift#L552-L584), [`#L601-L707`](ios/MedLedgerHybrid/Core/HybridAIRouter.swift#L601-L707) |
 | **SHA-256 Hash-Chained Audit Ledger & Break-It-Yourself Sandbox** | Web: [`web/src/lib/hybridRouter.ts#L425-L567`](web/src/lib/hybridRouter.ts#L425-L567), [`web/src/components/RedTeamProofPanel.tsx`](web/src/components/RedTeamProofPanel.tsx)<br>iOS: [`ios/MedLedgerHybrid/Core/HybridAIRouter.swift#L57-L174`](ios/MedLedgerHybrid/Core/HybridAIRouter.swift#L57-L174), [`ios/MedLedgerHybrid/Views/EgressAuditDrawer.swift`](ios/MedLedgerHybrid/Views/EgressAuditDrawer.swift) |
 | **Layer 1 PII Firewall, Low-OCR Refusal & Gatekeeper** | Web: [`web/src/lib/piiFirewall.ts#L209-L309`](web/src/lib/piiFirewall.ts#L209-L309), [`web/src/lib/localOcr.ts#L17-L150`](web/src/lib/localOcr.ts#L17-L150) (`MIN_READABLE_OCR_CHARS = 15`)<br>iOS: [`ios/MedLedgerHybrid/Core/PIIFirewall.swift`](ios/MedLedgerHybrid/Core/PIIFirewall.swift), [`ios/MedLedgerHybrid/Core/LiveCameraSession.swift`](ios/MedLedgerHybrid/Core/LiveCameraSession.swift) |
-| **Layer 3 Deterministic RxNorm + `US · BD · SG` WHO INN Engine** | [`web/src/lib/rxnormVerifier.ts`](web/src/lib/rxnormVerifier.ts), [`ios/MedLedgerHybrid/Core/RxNormVerifier.swift`](ios/MedLedgerHybrid/Core/RxNormVerifier.swift), [`shared/rxnorm-synonym-table.json`](shared/rxnorm-synonym-table.json) |
+| **Layer 3 Deterministic RxNorm + 7-Jurisdiction WHO INN Engine** | [`web/src/lib/rxnormVerifier.ts`](web/src/lib/rxnormVerifier.ts), [`ios/MedLedgerHybrid/Core/RxNormVerifier.swift`](ios/MedLedgerHybrid/Core/RxNormVerifier.swift), [`shared/rxnorm-synonym-table.json`](shared/rxnorm-synonym-table.json) |
+| **Real 68-Photo Multi-Jurisdiction Packaging OCR Pipeline** | [`tests/ocr-pipeline/`](tests/ocr-pipeline/), [`tests/ocr-pipeline/vision-ocr-runner.swift`](tests/ocr-pipeline/vision-ocr-runner.swift), [`tests/ocr-pipeline/run-ocr-stress-test.mjs`](tests/ocr-pipeline/run-ocr-stress-test.mjs), [`tests/ocr-pipeline/results.json`](tests/ocr-pipeline/results.json), [`tests/ocr-pipeline/LICENSES.md`](tests/ocr-pipeline/LICENSES.md) |
 | **Live 100-Label openFDA Audit & 30-Second Offline CLI** | [`scripts/run-openfda-audit.mjs`](scripts/run-openfda-audit.mjs), [`shared/openfda-audit-results.json`](shared/openfda-audit-results.json), [`scripts/medledger-check.mjs`](scripts/medledger-check.mjs), [`BENCHMARK.md`](BENCHMARK.md) |
 | **1-Page Onboarding, Travel Mode & Adapted UI Libraries** | Web (`AffectUI` MIT): [`web/src/components/OnboardingHub.tsx`](web/src/components/OnboardingHub.tsx), [`web/src/components/TravelEquivalenceBar.tsx`](web/src/components/TravelEquivalenceBar.tsx), [`web/src/components/affectui/`](web/src/components/affectui/)<br>iOS (`SwiftPieces`): [`ios/MedLedgerHybrid/Views/OnboardingView.swift`](ios/MedLedgerHybrid/Views/OnboardingView.swift), [`ios/MedLedgerHybrid/Views/TravelModeView.swift`](ios/MedLedgerHybrid/Views/TravelModeView.swift), [`ios/MedLedgerHybrid/Views/SwiftPieces/`](ios/MedLedgerHybrid/Views/SwiftPieces/) |
 | **App Check, Offline Firestore Persistence, Sync Rooms & Remote Config** | [`web/src/lib/firebase.ts#L63-L165`](web/src/lib/firebase.ts#L63-L165), [`web/src/lib/ledgerStore.ts`](web/src/lib/ledgerStore.ts), [`ios/MedLedgerHybrid/Core/FirebaseManager.swift#L54-L110`](ios/MedLedgerHybrid/Core/FirebaseManager.swift#L54-L110), [`firebase/firestore.rules`](firebase/firestore.rules), [`firebase/remoteconfig.template.json`](firebase/remoteconfig.template.json) |
@@ -163,28 +189,31 @@ MedLedger Hybrid avoids chat-bubble UIs completely in favor of **v5.0 "Dose"**�
 | **Label Prompt-Injection Immunity** | Vulnerable to embedded text overrides | Vulnerable if LLM decides verdict | **Immune** *(Deterministic RxNorm + Forensic Quarantine)* |
 | **Live Post-Cutoff FDA, Long-Tail Foreign Brands & 5-Lang TTS** | Passes | Fails *(stale weights / robotic TTS)* | **Passes (`ONLY_IN_CLOUD` over generic pairs)** |
 
-### Combined Empirical Verification Scorecard (50 Synthetic + 100 Real openFDA Labels)
+### Combined Empirical Verification Scorecard (`218` Total Artifacts: 68 Real Photos + 100 Real openFDA Labels + 50 Synthetic Bottles)
 
 | Verification Gate / Metric | Verified Result | Status |
 | :--- | :--- | :---: |
+| **Real 68-Photo Packaging OCR Pipeline (`node tests/ocr-pipeline/run-ocr-stress-test.mjs`)** | **`51 / 56` (`91.1%`)** exact labeled match · **`12 / 12` (`100%`)** loose-pill & bare-blister refusals · **`27 / 27`** pack-count traps blocked · **`4`** Drug Facts warning false positives prevented · **`68 / 68` `0 B` PII** · **`232 ms/photo`** | **PASS** |
 | **Live openFDA 100-Label Real-World Audit (`api.fda.gov`)** | **`0 / 100` false matches** · **`84 / 85` (98.8%)** in-corpus recall · **`15 / 15` (100%)** holdout refusals · **`65 / 100`** safely gated · **`100 / 100` `0 B` PII** · **`1.284 ms/label`** | **PASS** |
 | **50-Bottle Clinical Benchmark (`node scripts/run-benchmark.mjs`)** | **`50 / 50` (100%)** `0 B` PII · **`48 / 50` (96%)** auto-commit · **`50 / 50` (100%)** safety-gate compliance · **`1.218 ms/bottle`** | **PASS** |
 | **30-Second Zero-Key Offline CLI (`node scripts/medledger-check.mjs --demo`)** | **`53.8 ms`** offline · `0 B` network/PHI · catches **`5,290/4,000 mg`** APAP (`US+BD`) + **`Warfarin–Aspirin`** (`US+SG`) + SHA-256 receipt | **PASS** |
-| **Automated Web Unit & Integration Suite (`npm --prefix web test`)** | **`33 / 33` Vitest tests** passing across 4 suites (incl. US/BD/SG equivalence & zero-PII hybrid lookup) | **PASS** |
+| **Automated Web Unit & Integration Suite (`npm --prefix web test`)** | **`42 / 42` Vitest tests** passing across 6 suites (incl. 7-jurisdiction IN/UK/EU/CN/BD/SG/US, Drug Facts state machine, pack-count guard & Undo) | **PASS** |
+| **Native iOS Build (`iOS 17.0–27.2`, iPhone SE `375×667 pt` & iPhone 17)** | **`xcodebuild` clean** (0 errors) · multilingual Apple Vision OCR + Best-in-Class iOS accessibility & haptics | **PASS** |
 | **Secret Hygiene & Cryptographic Integrity Audit** | **`8 / 8` automated gates** passing (`bash scripts/secret-hygiene-audit.sh`) | **PASS** |
 
 ---
 
-## Quick Local Setup & 30-Second Offline CLI
+## Quick Local Setup, 68-Photo OCR Pipeline & 30-Second Offline CLI
 
-### 1. Instant 30-Second Offline Verification (No Dependencies, No API Keys)
+### 1. Instant Offline Verification (No Dependencies, No API Keys)
 
 ```bash
-# Clone and test real US + Bangladesh + Singapore reconciliation offline in ~54 ms
+# Clone and run the 68-photo real packaging Apple Vision OCR pipeline (~15 s, 0 network)
 git clone https://github.com/rmonsur/medledger-hybrid.git && cd medledger-hybrid
-node scripts/medledger-check.mjs --demo
+node tests/ocr-pipeline/run-ocr-stress-test.mjs
 
-# Re-run the 50-bottle clinical benchmark, 100-label real openFDA audit, & 8-gate security audit
+# Run the 30-second zero-key offline CLI, 50-bottle clinical benchmark, 100-label openFDA audit, & 8-gate security audit
+node scripts/medledger-check.mjs --demo
 node scripts/run-benchmark.mjs
 node scripts/run-openfda-audit.mjs --offline   # omit --offline to fetch 100 fresh labels live from api.fda.gov
 bash scripts/secret-hygiene-audit.sh
@@ -195,7 +224,7 @@ bash scripts/secret-hygiene-audit.sh
 ```bash
 npm --prefix web install
 npm --prefix web run dev     # works immediately with 0 API keys
-npm --prefix web test        # 33 / 33 Vitest tests
+npm --prefix web test        # 42 / 42 Vitest tests
 npm --prefix web run build   # strict tsc -b && vite build
 ```
 

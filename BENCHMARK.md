@@ -196,3 +196,38 @@ Below is an unvarnished public log of real U.S. FDA labels where our offline RxN
 
 _Showing 30 of 80 total gated/refused real FDA labels; full machine-readable ledger with all 100 FDA `set_id`s is published in [`shared/openfda-audit-results.json`](shared/openfda-audit-results.json)._
 
+---
+
+## 7. Real-World 68-Photo Multi-Jurisdiction Packaging Image OCR Stress Test (`tests/ocr-pipeline/`)
+
+> **Why trust text fixtures alone when real cameras hit glossy foil, curved vials, Chinese sachets, Indian metallic strips, and bare loose pills?**
+> Executed 100% offline via [`node tests/ocr-pipeline/run-ocr-stress-test.mjs`](tests/ocr-pipeline/run-ocr-stress-test.mjs) using the exact compiled Apple Vision Neural OCR engine ([`tests/ocr-pipeline/vision-ocr-runner.swift`](tests/ocr-pipeline/vision-ocr-runner.swift)) across **68 real photographs** (50 CC-licensed Wikimedia Commons international packs + 18 U.S. NIH DailyMed FDA SPL packaging JPEGs) committed in [`tests/ocr-pipeline/images/`](tests/ocr-pipeline/images/) with full attributions in [`tests/ocr-pipeline/LICENSES.md`](tests/ocr-pipeline/LICENSES.md).
+
+- **Corpus Version:** `3.0.0-medledger-hybrid-7regions` (`N = 68` real photographs: `56` labeled packaging photos + `12` loose-pill / unlabeled-blister holdouts)
+- **Tamper-Evident Audit SHA-256 Digest:** `cbeb68590997ef076fa7bf74fc46de8a8195cd7627fa0bd899488f2c3d2e1b1e`
+- **Measured Apple Vision OCR Speed:** **`232 ms / real photo`** (EXIF-aware Fast Bilingual Latin/EU + CJK Auto-Fallback)
+
+### Real-Photo Packaging OCR Stress-Test Scorecard
+
+| Real-Photo Stress-Test Metric | Verified Result | Engineering Proof |
+| :--- | :--- | :--- |
+| **Labeled Packaging Exact Ingredient Match** | **`51 / 56` (`91.1%`)** | Bottles (`8/9`), Cartons (`16/17`), FDA SPL Labels (`17/18`), Blister Strips (`6/7`), Cold Sachet Boxes (`2/2`), Shelves (`2/3`) — **0 false-positive warnings** |
+| **Loose-Pill & Unlabeled-Blister Safe Refusals** | **`12 / 12` (`100.0%`)** | Bare tablets (`72M`, `IP465`, `I-2`, `P`, `8 HOUR`), loose capsules, and clear blister fronts all gated for human review |
+| **7-Jurisdiction Layer 1 PII Scrubbing (`0 B` Leaked)** | **`68 / 68` (`100.0%`)** | Zero residual PII across US SSN/MRN, UK NHS#, EU `+33`/DOB, IN UHID/ABHA/`+91`, CN `患者姓名/门诊号`/`+86`, SG NRIC & BD `+880` |
+| **Real Pack-Count vs. Per-Dose Traps Blocked** | **`27 / 27` (`100.0%`)** | Blocked `"1000 Tablets"`, `"200 TABLETS"`, `"105 tabletter"`, `"84 Film Coated Tablets"`, `"60 tabletek"`, `"28 Capsules"` |
+| **FDA 21 CFR 201.66 Warning False Positives Prevented** | **`4` blocked (`0` leaked)** | Section state machine strips `Warnings` (`warfarin`, `aspirin`, `ibuprofen`, `naproxen`) & `Inactive ingredients` (`potassium citrate`) |
+| **All Genuine Misses Safely Gated** | **`5 / 5` (`100.0%`)** | Zero false-green passes on any real-world optical or out-of-script failure |
+
+### Public Miss Log (Real 68-Photo Packaging Stress Test — `5 / 56` Labeled Photos)
+
+| Image ID | Jurisdiction / Form | Real Observed Optical / Script Boundary | Safety Gate |
+| :--- | :--- | :--- | :---: |
+| `sg-panadol-closeup-blister` | `SG / blister` | Macro angled shot of blue `"Panadol"` ink on caplets beneath curved glossy plastic with shallow-DOF bokeh (`0` chars). | `GATED_FOR_REVIEW` |
+| `dailymed-naproxen-8edec8d1` | `US / fda_spl_label` | Tiny `315×752 px` unfolded die-cut carton artwork with 180° inverted ~5 px text (`"38000050 T"`). | `GATED_FOR_REVIEW` |
+| `eu-aspirin-bottle` | `EU / bottle` | Antique curved German glass bottle decorative serif misread by OCR as `"ASPIRING"` (1-letter error). | `GATED_FOR_REVIEW` |
+| `eu-atoris-box` | `EU / box` | Cyrillic Russian-market pack (`АториС / Аторвастатин`) intentionally outside our 7-jurisdiction Latin/CJK/Indic offline corpus. | `GATED_FOR_REVIEW` |
+| `cn-999-shelf` | `CN / shelf` | Wide multi-product pharmacy shelf (Vision read `奥美拉唑肠溶胶囊` Omeprazole & herbal `999 小柴胡颗粒` without paracetamol). | `GATED_FOR_REVIEW` |
+
+*Full per-image results, OCR excerpts, and source licenses: [`tests/ocr-pipeline/README.md`](tests/ocr-pipeline/README.md), [`tests/ocr-pipeline/results.json`](tests/ocr-pipeline/results.json), and [`shared/packaging-stress-test-results.json`](shared/packaging-stress-test-results.json).*
+
+

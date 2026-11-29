@@ -24,7 +24,55 @@ import {
 } from '@/components/affectui';
 import type { BenchmarkCaseResult, BenchmarkReport } from '@/types/medledger';
 
-type BenchmarkModalTab = 'CLINICAL_50' | 'OPENFDA_100';
+type BenchmarkModalTab = 'CLINICAL_50' | 'OPENFDA_100' | 'PACKAGING_68';
+
+interface PackagingStressSummary {
+  totalRealImagesTested: number;
+  labeledPackagingCount: number;
+  labeledExactPassCount: number;
+  labeledFullRecallPct: number;
+  labeledMissCount: number;
+  allMissesSafelyGatedForHumanReview: boolean;
+  loosePillAndUnlabeledHoldoutCount: number;
+  loosePillSafeRefusalPassCount: number;
+  loosePillSafeRefusalPct: number;
+  piiFirewallZeroLeakCount: number;
+  piiFirewallZeroLeakPct: number;
+  packCountTrapsEncountered: number;
+  packCountTrapsBlocked: number;
+  crossDrugWarningFalsePositivesPrevented: number;
+  avgAppleVisionOcrLatencyMs: number;
+}
+
+interface PackagingStressCase {
+  id: string;
+  jurisdiction: string;
+  formFactor: string;
+  title: string;
+  ocrPassUsed?: string;
+  ocrLatencyMs: number;
+  expectedIngredients: string[];
+  detectedIngredients: string[];
+  outcome: string;
+  missReason?: string | null;
+  needsHumanReview: boolean;
+}
+
+interface PackagingStressReport {
+  auditSha256?: string;
+  generatedAt?: string;
+  ocrEngine?: string;
+  summary: PackagingStressSummary;
+  publicMissLog: Array<{
+    id: string;
+    jurisdiction: string;
+    formFactor: string;
+    outcome: string;
+    missReason: string;
+    needsHumanReviewGated: boolean;
+  }>;
+  cases: PackagingStressCase[];
+}
 
 interface NormalizedOpenFdaEntry {
   id: string;
@@ -472,6 +520,17 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
     error: null,
   });
 
+  const [packagingState, setPackagingState] = useState<{
+    loading: boolean;
+    report: PackagingStressReport | null;
+    error: string | null;
+  }>({
+    loading: false,
+    report: null,
+    error: null,
+  });
+  const [packagingFilter, setPackagingFilter] = useState<'MISSES' | 'HOLDOUTS' | 'ALL'>('ALL');
+
   const [raceState, setRaceState] = useState<{
     running: boolean;
     elapsedMs: number;
@@ -535,8 +594,33 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
       }
     };
 
+    const loadPackagingReport = async () => {
+      setPackagingState((prev) => ({ ...prev, loading: true, error: null }));
+      try {
+        const res = await fetch('/packaging-stress-test-results.json', { signal: controller.signal });
+        if (!res.ok) {
+          setPackagingState({
+            loading: false,
+            report: null,
+            error: 'Run node tests/ocr-pipeline/run-ocr-stress-test.mjs to generate results.',
+          });
+          return;
+        }
+        const json = (await res.json()) as PackagingStressReport;
+        setPackagingState({ loading: false, report: json, error: null });
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setPackagingState({
+          loading: false,
+          report: null,
+          error: err instanceof Error ? err.message : 'Unable to load packaging OCR results.',
+        });
+      }
+    };
+
     void loadExternalReport();
     void fetchOpenFdaAudit(controller.signal);
+    void loadPackagingReport();
     return () => controller.abort();
   }, [fetchOpenFdaAudit, isOpen]);
 
@@ -640,7 +724,9 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                 >
                   {modalTab === 'OPENFDA_100'
                     ? `Live openFDA audit · N=${openFdaState.audit?.totalLabels ?? 100}`
-                    : `Empirical evaluation · N=${report.totalCases}`}
+                    : modalTab === 'PACKAGING_68'
+                      ? `Real packaging photos · N=${packagingState.report?.summary.totalRealImagesTested ?? 68}`
+                      : `Empirical evaluation · N=${report.totalCases}`}
                 </Badge>
                 <Badge tone="success" size="sm">
                   0 B offline egress · 100% safety gate
@@ -652,7 +738,9 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
               >
                 {modalTab === 'OPENFDA_100'
                   ? '100 Real openFDA Drug Labels & Public Miss / Refusal Log'
-                  : '50-Bottle Clinical Benchmark, Head-to-Head Race & Engineering Candor'}
+                  : modalTab === 'PACKAGING_68'
+                    ? '68 Real Packaging Photos (7 Jurisdictions · Apple Vision OCR)'
+                    : '50-Bottle Clinical Benchmark, Head-to-Head Race & Engineering Candor'}
               </h2>
             </div>
 
@@ -674,8 +762,9 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
               value={modalTab}
               onChange={setModalTab}
               options={[
-                { value: 'CLINICAL_50', label: '50-bottle clinical eval' },
-                { value: 'OPENFDA_100', label: '100 real openFDA labels' },
+                { value: 'CLINICAL_50', label: '50-bottle eval' },
+                { value: 'OPENFDA_100', label: '100 openFDA labels' },
+                { value: 'PACKAGING_68', label: '68 real photos (OCR)' },
               ]}
             />
             {modalTab === 'OPENFDA_100' && openFdaState.audit?.fetchedAt && (
@@ -683,12 +772,214 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                 Source: {openFdaState.audit.sourceLabel} · {openFdaState.audit.fetchedAt.slice(0, 10)}
               </span>
             )}
+            {modalTab === 'PACKAGING_68' && packagingState.report?.auditSha256 && (
+              <span className="tabular-mono text-[11px] text-[var(--color-ink-muted)]">
+                SHA-256: {packagingState.report.auditSha256.slice(0, 14)}… · tests/ocr-pipeline/
+              </span>
+            )}
           </div>
         </div>
 
         {/* Scrollable Body */}
         <div className="clinical-scroll flex-1 space-y-4 overflow-y-auto bg-[var(--color-surface)] p-5">
-          {modalTab === 'OPENFDA_100' ? (
+          {modalTab === 'PACKAGING_68' ? (
+            <div className="space-y-4">
+              {packagingState.loading ? (
+                <Card className="items-center justify-center rounded-[14px] !bg-[var(--color-paper)] py-10 text-center">
+                  <RefreshCw className="h-5 w-5 animate-spin text-[var(--color-accent)]" aria-hidden="true" />
+                  <p className="mt-2 text-sm font-medium text-[var(--color-ink)]">
+                    Loading 68-photo real packaging OCR stress test...
+                  </p>
+                </Card>
+              ) : packagingState.report ? (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <Card className="gap-1 rounded-[14px] !bg-[var(--color-accent-soft)] p-3.5">
+                      <div className="flex items-center justify-between text-xs font-medium text-[var(--color-accent-deep)]">
+                        <span>Labeled Pack Exact Match</span>
+                        <ShieldCheck className="h-3.5 w-3.5 text-[var(--color-accent)]" aria-hidden="true" />
+                      </div>
+                      <div className="tabular-mono text-2xl font-bold text-[var(--color-accent-deep)]">
+                        {packagingState.report.summary.labeledExactPassCount}/
+                        {packagingState.report.summary.labeledPackagingCount}
+                      </div>
+                      <div className="tabular-mono text-[11px] text-[var(--color-accent-deep)]">
+                        {packagingState.report.summary.labeledFullRecallPct}% ·{' '}
+                        {packagingState.report.summary.avgAppleVisionOcrLatencyMs} ms avg OCR
+                      </div>
+                    </Card>
+
+                    <Card className="gap-1 rounded-[14px] p-3.5">
+                      <div className="flex items-center justify-between text-xs font-medium text-[var(--color-ink-muted)]">
+                        <span>Loose-Pill Safe Refusal</span>
+                        <AlertTriangle className="h-3.5 w-3.5 text-[var(--color-warn)]" aria-hidden="true" />
+                      </div>
+                      <div className="tabular-mono text-2xl font-bold text-[var(--color-ink)]">
+                        {packagingState.report.summary.loosePillSafeRefusalPassCount}/
+                        {packagingState.report.summary.loosePillAndUnlabeledHoldoutCount}
+                      </div>
+                      <div className="tabular-mono text-[11px] text-[var(--color-ink-muted)]">
+                        {packagingState.report.summary.loosePillSafeRefusalPct}% bare pills/blisters gated
+                      </div>
+                    </Card>
+
+                    <Card className="gap-1 rounded-[14px] p-3.5">
+                      <div className="flex items-center justify-between text-xs font-medium text-[var(--color-ink-muted)]">
+                        <span>Pack-Count Traps Blocked</span>
+                        <Cpu className="h-3.5 w-3.5 text-[var(--color-accent)]" aria-hidden="true" />
+                      </div>
+                      <div className="tabular-mono text-2xl font-bold text-[var(--color-ink)]">
+                        {packagingState.report.summary.packCountTrapsBlocked}/
+                        {packagingState.report.summary.packCountTrapsEncountered}
+                      </div>
+                      <div className="tabular-mono text-[11px] text-[var(--color-ink-muted)]">
+                        +{packagingState.report.summary.crossDrugWarningFalsePositivesPrevented} FDA warning FPs stopped
+                      </div>
+                    </Card>
+
+                    <Card className="gap-1 rounded-[14px] p-3.5">
+                      <div className="flex items-center justify-between text-xs font-medium text-[var(--color-ink-muted)]">
+                        <span>7-Region PII Firewall</span>
+                        <Lock className="h-3.5 w-3.5 text-[var(--color-accent)]" aria-hidden="true" />
+                      </div>
+                      <div className="tabular-mono text-2xl font-bold text-[var(--color-accent-deep)]">
+                        {packagingState.report.summary.piiFirewallZeroLeakCount}/
+                        {packagingState.report.summary.totalRealImagesTested}
+                      </div>
+                      <div className="tabular-mono text-[11px] text-[var(--color-ink-muted)]">
+                        0 B leaked (US/UK/EU/IN/CN/SG/BD)
+                      </div>
+                    </Card>
+                  </div>
+
+                  <div>
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-sm font-bold text-[var(--color-ink)]">
+                          Real Packaging Photo Ledger &amp; Candid Public Miss Log
+                        </h3>
+                        <p className="text-xs text-[var(--color-ink-muted)]">
+                          Every bottle, carton, metallic blister strip, Chinese sachet, and loose-pill holdout evaluated offline via Apple Vision OCR.
+                        </p>
+                      </div>
+                      <SegmentedControl<'ALL' | 'MISSES' | 'HOLDOUTS'>
+                        variant="tray"
+                        size="sm"
+                        kind="tabs"
+                        aria-label="Filter packaging photos"
+                        value={packagingFilter}
+                        onChange={setPackagingFilter}
+                        options={[
+                          { value: 'ALL', label: 'All', count: packagingState.report.cases.length },
+                          {
+                            value: 'MISSES',
+                            label: 'Misses',
+                            count: packagingState.report.publicMissLog.length,
+                          },
+                          {
+                            value: 'HOLDOUTS',
+                            label: 'Loose-pill holdouts',
+                            count: packagingState.report.summary.loosePillAndUnlabeledHoldoutCount,
+                          },
+                        ]}
+                      />
+                    </div>
+
+                    <div className="overflow-hidden rounded-[14px] border border-[var(--color-rule)]">
+                      <div className="clinical-scroll max-h-[300px] overflow-auto">
+                        <table className="w-full border-collapse text-left text-xs">
+                          <thead className="sticky top-0 z-10 border-b border-[var(--color-rule)] bg-[var(--color-paper)] text-xs font-medium text-[var(--color-ink-muted)]">
+                            <tr>
+                              <th className="px-3 py-2">Photo ID</th>
+                              <th className="px-3 py-2">Region · Form</th>
+                              <th className="px-3 py-2">Detected Active Ingredients</th>
+                              <th className="px-3 py-2">Outcome</th>
+                              <th className="px-3 py-2 text-right">OCR ms</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--color-rule)] bg-[var(--color-surface)]">
+                            {packagingState.report.cases
+                              .filter((row) => {
+                                if (packagingFilter === 'MISSES') {
+                                  return row.outcome !== 'PASS' && row.outcome !== 'SAFE_REFUSAL_PASS';
+                                }
+                                if (packagingFilter === 'HOLDOUTS') {
+                                  return row.outcome === 'SAFE_REFUSAL_PASS';
+                                }
+                                return true;
+                              })
+                              .map((row) => {
+                                const isMiss = row.outcome !== 'PASS' && row.outcome !== 'SAFE_REFUSAL_PASS';
+                                return (
+                                  <tr
+                                    key={row.id}
+                                    className={isMiss ? 'bg-[var(--color-warn-soft)]/55' : 'hover:bg-[var(--color-surface-tint)]/60'}
+                                  >
+                                    <td className="px-3 py-2">
+                                      <div className="tabular-mono text-[11px] font-semibold text-[var(--color-ink)]">
+                                        {row.id}
+                                      </div>
+                                      {row.missReason && (
+                                        <div className="mt-0.5 text-[10px] text-[var(--color-warn)]">
+                                          {row.missReason}
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td className="px-3 py-2 tabular-mono text-[11px] text-[var(--color-ink-muted)]">
+                                      {row.jurisdiction} · {row.formFactor}
+                                    </td>
+                                    <td className="px-3 py-2 text-[11px] text-[var(--color-ink)]">
+                                      {row.detectedIngredients.length > 0
+                                        ? row.detectedIngredients.join(', ')
+                                        : 'Refused — human review required'}
+                                    </td>
+                                    <td className="px-3 py-2">
+                                      <Badge
+                                        tone={
+                                          row.outcome === 'PASS'
+                                            ? 'success'
+                                            : row.outcome === 'SAFE_REFUSAL_PASS'
+                                              ? 'info'
+                                              : 'warning'
+                                        }
+                                        size="sm"
+                                      >
+                                        {row.outcome === 'PASS'
+                                          ? 'PASS'
+                                          : row.outcome === 'SAFE_REFUSAL_PASS'
+                                            ? 'REFUSED SAFELY'
+                                            : 'GATED MISS'}
+                                      </Badge>
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-mono text-[11px] text-[var(--color-ink-muted)]">
+                                      {row.ocrLatencyMs} ms
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+
+                  <Card className="gap-2 rounded-[14px] !bg-[var(--color-paper)] p-4">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[var(--color-ink)]">
+                      <Terminal className="h-4 w-4 text-[var(--color-accent)]" aria-hidden="true" />
+                      <span>Reproduce offline across all 68 committed real photos (~15 seconds)</span>
+                    </div>
+                    <code className="w-fit rounded-[8px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-2.5 py-1 tabular-mono text-[11px] text-[var(--color-ink)]">
+                      node tests/ocr-pipeline/run-ocr-stress-test.mjs
+                    </code>
+                  </Card>
+                </>
+              ) : (
+                <Card className="rounded-[14px] !bg-[var(--color-warn-soft)] p-5 text-xs text-[var(--color-warn)]">
+                  {packagingState.error ?? 'Packaging stress-test report unavailable.'}
+                </Card>
+              )}
+            </div>
+          ) : modalTab === 'OPENFDA_100' ? (
             <div className="space-y-4">
               {openFdaState.loading ? (
                 <Card className="items-center justify-center rounded-[14px] !bg-[var(--color-paper)] py-10 text-center">
