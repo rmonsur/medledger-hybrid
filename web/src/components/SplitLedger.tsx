@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertOctagon,
   AlertTriangle,
+  Check,
   CheckCircle2,
   ChevronDown,
   CloudOff,
+  Copy,
   Download,
   ExternalLink,
   Globe,
@@ -147,6 +149,18 @@ const MedicationRow: React.FC<MedicationRowProps> = ({
   const lowConfidence = item.confidence < 0.75 || Boolean(item.needsHumanReview);
   const hasAdversarial = Boolean(item.adversarialEvidence && item.adversarialEvidence.length > 0);
   const equivalenceLine = formatEquivalenceLine(item, showUsEquivalence);
+  const [copiedSafe, setCopiedSafe] = useState(false);
+
+  const handleCopySafeIngredients = async () => {
+    const safeSummary = `${item.brandName} — ${formatIngredientsLine(item)} (${item.sigRaw}) · Shared with 0 B personal data`;
+    try {
+      await navigator.clipboard.writeText(safeSummary);
+      setCopiedSafe(true);
+      window.setTimeout(() => setCopiedSafe(false), 1800);
+    } catch {
+      // Ignore clipboard permission restrictions
+    }
+  };
 
   return (
     <li
@@ -170,13 +184,21 @@ const MedicationRow: React.FC<MedicationRowProps> = ({
             </h4>
 
             {isHeld && (
-              <Badge tone="neutral" size="sm">
+              <Badge
+                tone="neutral"
+                size="sm"
+                icon={<PauseCircle className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />}
+              >
                 On hold
               </Badge>
             )}
 
             {!isHeld && conflictSeverity === 'CRITICAL' && (
-              <Badge tone="danger" size="sm">
+              <Badge
+                tone="danger"
+                size="sm"
+                icon={<AlertOctagon className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />}
+              >
                 Overlap
               </Badge>
             )}
@@ -238,7 +260,7 @@ const MedicationRow: React.FC<MedicationRowProps> = ({
           )}
         </div>
 
-        {/* Clean AffectUI Hold/Resume + Subtle Remove */}
+        {/* Clean AffectUI Hold/Resume + Zero-PII Copy + Subtle Remove */}
         <div className="flex shrink-0 items-center gap-1">
           <Button
             variant="secondary"
@@ -259,6 +281,25 @@ const MedicationRow: React.FC<MedicationRowProps> = ({
           >
             {isHeld ? 'Resume' : 'Hold'}
           </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void handleCopySafeIngredients()}
+            aria-label={`Copy active ingredients for ${item.brandName} without personal data`}
+            title={
+              copiedSafe
+                ? 'Copied active ingredients (0 B personal data)'
+                : 'Copy active ingredients (0 B personal data)'
+            }
+            icon={
+              copiedSafe ? (
+                <Check className="h-3.5 w-3.5 text-[var(--color-accent)]" strokeWidth={2} />
+              ) : (
+                <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+              )
+            }
+          />
 
           <Button
             variant="ghost"

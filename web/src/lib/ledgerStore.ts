@@ -819,6 +819,35 @@ export class MedLedgerStore {
     this.scenarioLockUntil = Date.now() + 1500;
   }
 
+  /**
+   * Restores a prior medication & alert snapshot for non-destructive Undo
+   * (Best-in-Class Feedback & Reinforcement). Asserts 0 B PII before writing.
+   */
+  public async restoreSnapshot(
+    items: MedicationItem[],
+    alerts: ReconciliationAlert[],
+  ): Promise<LedgerSyncState> {
+    for (const item of items) {
+      assertZeroPii(JSON.stringify(item));
+    }
+    for (const alert of alerts) {
+      assertZeroPii(JSON.stringify(alert));
+    }
+
+    this.scenarioLockUntil = Date.now() + 2500;
+    this.saveItemsLocally(items);
+    this.saveAlertsLocally(alerts);
+
+    let latestState = this.getSyncState();
+    for (const item of items) {
+      latestState = await this.persistMedicationItem(item);
+    }
+    // Preserve exact snapshot order locally after persistence
+    this.saveItemsLocally(items);
+    latestState = await this.persistAlerts(alerts);
+    return latestState;
+  }
+
   public clearAuditLogs(): void {
     this.saveAuditLogsLocally([]);
     resetAuditChain();

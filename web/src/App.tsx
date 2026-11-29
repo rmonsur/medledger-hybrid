@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Info, ShieldAlert, ShieldCheck, X } from 'lucide-react';
+import { CheckCircle2, Info, ShieldAlert, ShieldCheck, Undo2, X } from 'lucide-react';
+import { Button } from '@/components/affectui';
 import { ArchitectureModal } from '@/components/ArchitectureModal';
 import { BenchmarkModal } from '@/components/BenchmarkModal';
 import { DeviceSyncModal } from '@/components/DeviceSyncModal';
@@ -60,6 +61,13 @@ interface StatusBanner {
   id: string;
   tone: 'emerald' | 'amber' | 'cobalt';
   message: string;
+}
+
+interface UndoSnapshot {
+  id: string;
+  message: string;
+  previousItems: MedicationItem[];
+  previousAlerts: ReconciliationAlert[];
 }
 
 const FALLBACK_FIXTURE: FixtureCase = {
@@ -140,9 +148,58 @@ export function App(): React.ReactElement {
   const [lastInjectionEvidence, setLastInjectionEvidence] = useState<string[]>([]);
 
   const [statusBanner, setStatusBanner] = useState<StatusBanner | null>(null);
+  const [undoToast, setUndoToast] = useState<UndoSnapshot | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+  const [liveAnnouncement, setLiveAnnouncement] = useState<string>('');
 
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const activeAudioUrlRef = useRef<string | null>(null);
+
+  // Best-in-Class Privacy Hygiene: browser tab title never exposes patient medications
+  useEffect(() => {
+    document.title = 'MedLedger — Medication Safety Check';
+  }, []);
+
+  const announceClinically = useCallback((message: string) => {
+    setLiveAnnouncement('');
+    window.requestAnimationFrame(() => {
+      setLiveAnnouncement(message);
+    });
+  }, []);
+
+  const dismissUndoToast = useCallback(() => {
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setUndoToast(null);
+  }, []);
+
+  const scheduleUndoToast = useCallback(
+    (snapshot: Omit<UndoSnapshot, 'id'>) => {
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+      const next: UndoSnapshot = {
+        ...snapshot,
+        id: `undo-${Date.now()}`,
+      };
+      setUndoToast(next);
+      undoTimerRef.current = window.setTimeout(() => {
+        setUndoToast((current) => (current?.id === next.id ? null : current));
+        undoTimerRef.current = null;
+      }, 7000);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     remoteConfigRef.current = remoteConfig;
@@ -1081,45 +1138,153 @@ export function App(): React.ReactElement {
     }
   };
 
-  const handleToggleItemHeld = async (itemId: string) => {
-    const result = await ledgerStore.toggleItemHeld(itemId);
-    const nextAlerts = runDeterministicReconcile(
-      result.items,
-      alerts,
+  const handleUndoLastAction = useCallback(async () => {
+    if (!undoToast) return;
+    const { previousItems, previousAlerts } = undoToast;
+    dismissUndoToast();
+
+    const restoredAlerts = runDeterministicReconcile(
+      previousItems,
+      previousAlerts,
       remoteConfigRef.current,
     );
-    setItems(result.items);
-    setAlerts(nextAlerts);
-    setSyncState(result.syncState);
-    await ledgerStore.persistAlerts(nextAlerts);
+    setItems(previousItems);
+    setAlerts(restoredAlerts);
+    const nextSync = await ledgerStore.restoreSnapshot(previousItems, restoredAlerts);
+    setSyncState(nextSync);
+    pushStatusBanner('emerald', 'Undid last change — medication list restored.');
+    announceClinically('Undid last change. Medication list restored.');
+  }, [announceClinically, dismissUndoToast, pushStatusBanner, runDeterministicReconcile, undoToast]);
 
-    if (result.toggledItem) {
-      pushStatusBanner(
-        result.toggledItem.held ? 'emerald' : 'amber',
-        result.toggledItem.held
-          ? `Placed ${result.toggledItem.brandName} on hold. Daily totals updated.`
-          : `Resumed ${result.toggledItem.brandName} in daily totals.`,
+  // Best-in-Class Keyboard Power: Cmd/Ctrl+Z to Undo, Escape to dismiss floating Undo toast
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isEditingField = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable),
       );
+
+      if (
+        !isEditingField &&
+        undoToast &&
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'z'
+      ) {
+        event.preventDefault();
+        void handleUndoLastAction();
+        return;
+      }
+
+      if (event.key === 'Escape' && undoToast) {
+        dismissUndoToast();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [dismissUndoToast, handleUndoLastAction, undoToast]);
+
+  const handleToggleItemHeld = async (itemId: string) => {
+    const target = items.find((i) => i.id === itemId);
+    if (!target) return;
+
+    const previousItems = items;
+    const previousAlerts = alerts;
+    const previousCritical = alerts.filter((a) => a.severity === 'CRITICAL').length;
+
+    // Best-in-Class Responsiveness: apply Hold/Resume optimistically (<16ms) before Firestore sync
+    const toggledItem: MedicationItem = {
+      ...target,
+      held: !Boolean(target.held),
+    };
+    const nextItems = items.map((item) => (item.id === itemId ? toggledItem : item));
+    const nextAlerts = runDeterministicReconcile(nextItems, alerts, remoteConfigRef.current);
+
+    setItems(nextItems);
+    setAlerts(nextAlerts);
+    ledgerStore.saveItemsLocally(nextItems);
+    ledgerStore.saveAlertsLocally(nextAlerts);
+
+    const actionMsg = toggledItem.held
+      ? `Paused ${toggledItem.brandName}`
+      : `Resumed ${toggledItem.brandName}`;
+    scheduleUndoToast({
+      message: actionMsg,
+      previousItems,
+      previousAlerts,
+    });
+
+    const nextCritical = nextAlerts.filter((a) => a.severity === 'CRITICAL').length;
+    if (toggledItem.held && nextCritical < previousCritical) {
+      announceClinically(
+        `Paused ${toggledItem.brandName}. Daily totals are now within safe limits.`,
+      );
+    } else {
+      announceClinically(`${actionMsg}. Daily totals updated.`);
     }
+
+    pushStatusBanner(
+      toggledItem.held ? 'emerald' : 'amber',
+      toggledItem.held
+        ? `Placed ${toggledItem.brandName} on hold. Daily totals updated.`
+        : `Resumed ${toggledItem.brandName} in daily totals.`,
+    );
+
+    const nextSyncState = await ledgerStore.persistMedicationItem(toggledItem);
+    ledgerStore.saveItemsLocally(nextItems);
+    await ledgerStore.persistAlerts(nextAlerts);
+    setSyncState(nextSyncState);
   };
 
   const handleRemoveItem = async (itemId: string) => {
+    const removed = items.find((i) => i.id === itemId);
+    const previousItems = items;
+    const previousAlerts = alerts;
+
     const nextItems = items.filter((i) => i.id !== itemId);
     const nextAlerts = runDeterministicReconcile(nextItems, alerts, remoteConfigRef.current);
     setItems(nextItems);
     setAlerts(nextAlerts);
+    ledgerStore.saveItemsLocally(nextItems);
+    ledgerStore.saveAlertsLocally(nextAlerts);
+
+    if (removed) {
+      scheduleUndoToast({
+        message: `Removed ${removed.brandName}`,
+        previousItems,
+        previousAlerts,
+      });
+      announceClinically(`Removed ${removed.brandName}. Press Control Z or Undo to restore.`);
+    }
+
     const nextSync = await ledgerStore.removeMedicationItem(itemId);
     await ledgerStore.persistAlerts(nextAlerts);
     setSyncState(nextSync);
   };
 
   const handleClearLedger = () => {
+    if (items.length === 0) return;
+    const previousItems = items;
+    const previousAlerts = alerts;
+    const count = items.length;
+
     stopCaregiverAudio();
     void ledgerStore.clearLedgerAll();
     setItems([]);
     setAlerts([]);
     setGlareMerged(false);
     setSyncState(ledgerStore.getSyncState());
+    scheduleUndoToast({
+      message: `Cleared ${count} medication${count === 1 ? '' : 's'}`,
+      previousItems,
+      previousAlerts,
+    });
+    announceClinically(`Cleared ${count} medications. Press Control Z or Undo to restore.`);
     pushStatusBanner('cobalt', 'Medication list cleared.');
   };
 
@@ -1645,6 +1810,53 @@ export function App(): React.ReactElement {
             </div>
           </footer>
         </main>
+      )}
+
+      {/* Best-in-Class Screen-Reader Live Clinical Status Announcer */}
+      <div className="sr-only" role="status" aria-live="assertive" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
+
+      {/* Best-in-Class Floating Non-Destructive Undo Banner (Cmd/Ctrl+Z) */}
+      {undoToast && (
+        <div
+          key={undoToast.id}
+          role="region"
+          aria-label="Undo last medication change"
+          className="animate-undo-toast fixed bottom-16 left-1/2 z-40 w-[min(92vw,440px)] -translate-x-1/2"
+        >
+          <div className="dose-lift flex items-center justify-between gap-3 rounded-[16px] border border-[var(--color-accent)]/30 bg-[var(--color-surface)]/96 px-4 py-2.5 backdrop-blur-md">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Undo2
+                className="h-4 w-4 shrink-0 text-[var(--color-accent)]"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span className="truncate text-sm font-medium text-[var(--color-ink)]">
+                {undoToast.message}
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => void handleUndoLastAction()}
+                aria-keyshortcuts="Meta+Z Control+Z"
+              >
+                Undo
+              </Button>
+              <button
+                type="button"
+                onClick={dismissUndoToast}
+                aria-label="Dismiss undo notice"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] text-[var(--color-ink-muted)] hover:bg-[var(--color-rule)]/35 hover:text-[var(--color-ink)]"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Ultra-Calm 44px Docked Privacy & Security Proof Drawer */}

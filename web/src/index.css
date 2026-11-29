@@ -227,8 +227,23 @@
   animation: dangerRingPulse 1.9s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
+@keyframes undoToastIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .animate-wire-flash {
   animation: wireBarFlash 800ms ease-out 1;
+}
+
+.animate-undo-toast {
+  animation: undoToastIn 200ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .clinical-scroll::-webkit-scrollbar {
@@ -249,12 +264,32 @@
   background-color: var(--color-ink-muted);
 }
 
+/* Best-in-Class Accessibility: Increase Contrast (Book One: User Preferences) */
+@media (prefers-contrast: more) {
+  :root {
+    --color-ink-muted: #2f3f39;
+    --color-rule: #9ba8a3;
+    --aui-border: #8a9893;
+    --aui-border-strong: #556660;
+    --aui-shadow-card: 0 1px 2px rgba(21, 34, 30, 0.08), 0 0 0 1.5px #6f7f79;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline-width: 3px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pii-snap,
   .animate-scan-sweep,
   .animate-waveform-bar,
   .animate-danger-ring,
-  .animate-wire-flash {
+  .animate-wire-flash,
+  .animate-undo-toast {
     animation: none !important;
     transition: none !important;
   }

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Globe2, Plus, Search, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Copy, Globe2, Plus, Search, X } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -68,9 +68,44 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
   const [query, setQuery] = useState('');
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [copiedEquiv, setCopiedEquiv] = useState(false);
   const [lookupResult, setLookupResult] = useState<ForeignBrandLookupResult | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const meta = COUNTRY_META[travelCountry];
+
+  // Best-in-Class Keyboard Power: press '/' to focus the brand equivalent finder
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const handleCopyEquivalents = async () => {
+    if (!lookupResult) return;
+    const summary = `${lookupResult.queryBrand} (WHO INN: ${titleCase(lookupResult.whoInnName)}) — US: ${lookupResult.equivalents.US || 'Not listed'} | BD: ${lookupResult.equivalents.BD || 'Not listed'} | SG: ${lookupResult.equivalents.SG || 'Not listed'} · 0 B personal data`;
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopiedEquiv(true);
+      window.setTimeout(() => setCopiedEquiv(false), 1800);
+    } catch {
+      // Ignore clipboard permission errors in restricted contexts
+    }
+  };
 
   const runLookup = async (rawTerm: string) => {
     const cleaned = rawTerm.trim();
@@ -160,13 +195,35 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
               aria-hidden="true"
             />
             <input
+              ref={searchInputRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Instant brand equivalent finder"
+              aria-keyshortcuts="/"
               placeholder="e.g., Napa Extend, Panadol, Cardiprin, Seclo, Atova, or any foreign brand"
-              className="min-h-[38px] w-full rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-paper)] py-1.5 pr-3 pl-9 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/75 focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:outline-none"
+              className="min-h-[38px] w-full rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-paper)] py-1.5 pr-9 pl-9 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/75 focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:outline-none"
             />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  searchInputRef.current?.focus();
+                }}
+                aria-label="Clear brand search"
+                className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[var(--color-ink-muted)] hover:bg-[var(--color-rule)]/40 hover:text-[var(--color-ink)]"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              </button>
+            ) : (
+              <kbd
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-[var(--color-rule)] bg-[var(--color-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)] sm:inline-flex"
+              >
+                /
+              </kbd>
+            )}
           </div>
 
           <Button
@@ -245,6 +302,21 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void handleCopyEquivalents()}
+                aria-label="Copy US, Bangladesh, and Singapore equivalents without personal data"
+                icon={
+                  copiedEquiv ? (
+                    <Check className="h-3.5 w-3.5 text-[var(--color-accent)]" strokeWidth={2} />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  )
+                }
+              >
+                {copiedEquiv ? 'Copied' : 'Copy'}
+              </Button>
               {lookupResult.usGenericName !== 'unknown' && (
                 <Button
                   variant="secondary"
