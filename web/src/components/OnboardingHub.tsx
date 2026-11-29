@@ -44,8 +44,8 @@ const USE_CASE_CARDS: readonly UseCaseCardSpec[] = [
   {
     id: 'TRAVEL',
     title: 'Travel & cross-border check',
-    subtitle: 'Match pharmacy brands across US, Bangladesh, and Singapore—even offline.',
-    concreteLine: 'Napa Extend (BD) · Panadol & Cardiprin (SG) ≡ Tylenol & Aspirin (US)',
+    subtitle: 'Match pharmacy brands across US, India, UK, EU, China, Bangladesh, and Singapore—even offline.',
+    concreteLine: 'Dolo 650 (IN) · Co-codamol (UK) · Doliprane (EU) · 泰诺/999 (CN) · Napa (BD) · Panadol (SG)',
     ctaLabel: 'Open travel check',
     icon: Globe2,
   },

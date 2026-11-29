@@ -674,6 +674,127 @@ export function App(): React.ReactElement {
         });
         collectedItems.push(...bdResult.items);
         collectedLogs.push(bdResult.auditLog);
+      } else if (country === 'IN') {
+        setSelectedFixture(tylenolFixture);
+        setScanningLabel('Comparing Mumbai Dolo 650 + Combiflam against US Norco 5/325...');
+        const inBlocks = [
+          [
+            'APOLLO PHARMACY MUMBAI',
+            'Patient: Rajesh Kulkarni | UHID: MH-784102 | Phone: +91 98201 44512',
+            'DOLO 650 MG TABLETS (PARACETAMOL IP 650 MG)',
+            'Directions: Take 1 tablet by mouth every 6 hours for fever',
+          ].join('\n'),
+          [
+            'APOLLO PHARMACY MUMBAI',
+            'Patient: Rajesh Kulkarni | ABHA: 91-4420-8812-3310',
+            'COMBIFLAM 400/325 MG TABLETS (IBUPROFEN 400 MG / PARACETAMOL 325 MG)',
+            'Directions: Take 1 tablet by mouth every 6 hours for body ache',
+          ].join('\n'),
+        ];
+        for (let idx = 0; idx < inBlocks.length; idx += 1) {
+          const inRes = await extractMedicationHybrid(inBlocks[idx], 'BOTTLE', {
+            airplaneMode,
+            judgeCloudFallback: judgeCloudFallback && !airplaneMode,
+            remoteConfig: remoteConfigRef.current,
+            redactedPiiFields: ['NAME', 'MRN', 'PHONE'],
+            fixtureId: `fixture-in-travel-${idx}`,
+          });
+          collectedItems.push(...inRes.items);
+          collectedLogs.push(inRes.auditLog);
+        }
+      } else if (country === 'UK') {
+        setSelectedFixture(tylenolFixture);
+        setScanningLabel('Comparing London Co-codamol 8/500 mg against US Norco 5/325...');
+        const ukLabel = [
+          'BOOTS PHARMACY LONDON',
+          'Patient: Oliver Grant | DOB: 19/08/1955 | NHS No: 485 777 3456 | Phone: +44 20 7946 0958',
+          'CO-CODAMOL 8/500 MG TABLETS (CODEINE PHOSPHATE 8 MG / PARACETAMOL 500 MG)',
+          '32 Film-Coated Tablets',
+          'Directions: Take 2 tablets by mouth every 6 hours as needed for pain (max 8 tablets in 24 hours)',
+        ].join('\n');
+        const ukRes = await extractMedicationHybrid(ukLabel, 'BOTTLE', {
+          airplaneMode,
+          judgeCloudFallback: judgeCloudFallback && !airplaneMode,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: ['NAME', 'DOB', 'MRN', 'PHONE'],
+          fixtureId: 'fixture-uk-cocodamol',
+        });
+        collectedItems.push(...ukRes.items);
+        collectedLogs.push(ukRes.auditLog);
+      } else if (country === 'EU') {
+        setSelectedFixture(tylenolFixture);
+        setScanningLabel('Comparing Paris Doliprane 1000 mg + Aspirin Protect 100 against US Norco + Coumadin...');
+        const coumadinDischargeText = [
+          'ST. JUDE MEMORIAL MEDICAL CENTER',
+          'COUMADIN 5 MG TABLETS',
+          'Generic: Warfarin Sodium 5 mg',
+          'Directions: Take 1 tablet by mouth once daily in the evening',
+        ].join('\n');
+        const coumadinResult = await extractMedicationHybrid(coumadinDischargeText, 'DISCHARGE', {
+          airplaneMode,
+          judgeCloudFallback: judgeCloudFallback && !airplaneMode,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: ['NAME', 'DOB', 'MRN'],
+          fixtureId: 'fixture-coumadin-eu-discharge',
+        });
+        collectedItems.push(...coumadinResult.items);
+        collectedLogs.push(coumadinResult.auditLog);
+
+        const euBlocks = [
+          [
+            'PHARMACIE CENTRALE PARIS',
+            'Patient: Claire Moreau | DOB: 22/04/1951 | Phone: +33 1 42 68 53 00',
+            'DOLIPRANE 1000 MG COMPRIMÉS (PARACÉTAMOL 1 G)',
+            '8 Comprimés',
+            'Posologie: Prendre 1 comprimé toutes les 6 heures',
+          ].join('\n'),
+          [
+            'PHARMACIE CENTRALE PARIS',
+            'ASPIRIN PROTECT 100 MG (ACIDE ACÉTYLSALICYLIQUE 100 MG)',
+            '30 Comprimés gastro-résistants',
+            'Posologie: Prendre 1 comprimé 1 fois par jour',
+          ].join('\n'),
+        ];
+        for (let idx = 0; idx < euBlocks.length; idx += 1) {
+          const euRes = await extractMedicationHybrid(euBlocks[idx], 'BOTTLE', {
+            airplaneMode,
+            judgeCloudFallback: judgeCloudFallback && !airplaneMode,
+            remoteConfig: remoteConfigRef.current,
+            redactedPiiFields: ['NAME', 'DOB', 'PHONE'],
+            fixtureId: `fixture-eu-travel-${idx}`,
+          });
+          collectedItems.push(...euRes.items);
+          collectedLogs.push(euRes.auditLog);
+        }
+      } else if (country === 'CN') {
+        setSelectedFixture(tylenolFixture);
+        setScanningLabel('Comparing Beijing 泰诺 650 mg + 999感冒灵颗粒 against US Norco 5/325...');
+        const cnBlocks = [
+          [
+            '北京协和药房处方标签',
+            '患者姓名：王建国  门诊号：BJ-882410  Phone: +86 138 0013 8000',
+            '泰诺 对乙酰氨基酚缓释片 650 mg (Tylenol CN)',
+            '20片/盒',
+            '用法用量：每次2片，每日3次',
+          ].join('\n'),
+          [
+            '北京同仁堂药店',
+            '999感冒灵颗粒 (含对乙酰氨基酚 200 mg/袋)',
+            '9袋/盒',
+            '用法用量：每次1袋，每日3次',
+          ].join('\n'),
+        ];
+        for (let idx = 0; idx < cnBlocks.length; idx += 1) {
+          const cnRes = await extractMedicationHybrid(cnBlocks[idx], 'BOTTLE', {
+            airplaneMode,
+            judgeCloudFallback: judgeCloudFallback && !airplaneMode,
+            remoteConfig: remoteConfigRef.current,
+            redactedPiiFields: ['NAME', 'MRN', 'PHONE'],
+            fixtureId: `fixture-cn-travel-${idx}`,
+          });
+          collectedItems.push(...cnRes.items);
+          collectedLogs.push(cnRes.auditLog);
+        }
       } else if (country === 'SG' && sgFixture) {
         setSelectedFixture(sgFixture);
         setScanningLabel('Comparing Singapore Panadol Extra + Cardiprin 100 against US Norco + Coumadin...');
@@ -708,7 +829,7 @@ export function App(): React.ReactElement {
         }
       } else {
         setSelectedFixture(tylenolFixture);
-        setScanningLabel('Comparing US Norco 5/325 + Tylenol 500 mg with BD & SG equivalents...');
+        setScanningLabel('Comparing US Norco 5/325 + Tylenol 500 mg with 7-region equivalents...');
         const tylenolResult = await extractMedicationHybrid(tylenolFixture.rawOcrText, 'BOTTLE', {
           airplaneMode,
           judgeCloudFallback: judgeCloudFallback && !airplaneMode,
@@ -741,22 +862,16 @@ export function App(): React.ReactElement {
       }
       setSyncState(latestSync);
 
-      if (country === 'BD') {
-        pushStatusBanner(
-          'emerald',
-          'Bangladesh ↔ US check: Caught 5,290 / 4,000 mg Acetaminophen overlap (Paracetamol ≡ Acetaminophen across US Norco and Dhaka Napa Extend).',
-        );
-      } else if (country === 'SG') {
-        pushStatusBanner(
-          'emerald',
-          'Singapore ↔ US check: Caught 5,300 / 4,000 mg Paracetamol/Acetaminophen overlap (Norco + Panadol Extra) and Major Bleeding risk (Coumadin + Cardiprin 100).',
-        );
-      } else {
-        pushStatusBanner(
-          'emerald',
-          'US travel baseline loaded: Norco 5/325 + Tylenol 500 mg (5,300 / 4,000 mg) with Bangladesh & Singapore brand equivalents.',
-        );
-      }
+      const bannerByCountry: Record<TravelCountry, string> = {
+        BD: 'Bangladesh ↔ US check: Caught 5,290 / 4,000 mg Acetaminophen overlap (Paracetamol ≡ Acetaminophen across US Norco and Dhaka Napa Extend).',
+        IN: 'India ↔ US check: Caught 5,200 / 4,000 mg triple-brand Acetaminophen overlap across US Norco, Mumbai Dolo 650, and Combiflam (hidden Paracetamol + Ibuprofen).',
+        UK: 'UK ↔ US check: Caught BOTH 5,300 / 4,000 mg Acetaminophen toxicity AND Dual Opioid conflict (US Hydrocodone + UK Co-codamol Codeine) — NHS # scrubbed (0 B PII).',
+        EU: 'EU ↔ US check: Caught 5,300 / 4,000 mg Acetaminophen overlap (US Norco + French Doliprane 1000 mg) AND Major Bleeding risk (Coumadin + Aspirin Protect 100 mg).',
+        CN: 'China ↔ US check: Caught 5,800 / 4,000 mg Acetaminophen overlap from Chinese-script 泰诺 650 mg + 999感冒灵颗粒 hidden cold sachet — Chinese patient name/ID scrubbed (0 B PII).',
+        SG: 'Singapore ↔ US check: Caught 5,300 / 4,000 mg Paracetamol/Acetaminophen overlap (Norco + Panadol Extra) and Major Bleeding risk (Coumadin + Cardiprin 100).',
+        US: 'US travel baseline loaded: Norco 5/325 + Tylenol 500 mg (5,300 / 4,000 mg) linked to India, UK, EU, China, Bangladesh & Singapore brand equivalents.',
+      };
+      pushStatusBanner('emerald', bannerByCountry[country]);
     } finally {
       setIsScanning(false);
       setScanningLabel(undefined);

@@ -103,7 +103,13 @@ function formatIngredientsLine(item: MedicationItem): string {
 function formatEquivalenceLine(item: MedicationItem, showForUs: boolean): string | null {
   const region = item.originRegion;
   const eq = item.internationalEquivalents;
-  const isForeign = region === 'BD' || region === 'SG';
+  const isForeign =
+    region === 'BD' ||
+    region === 'SG' ||
+    region === 'IN' ||
+    region === 'UK' ||
+    region === 'CN' ||
+    region === 'EU';
 
   if (!isForeign && !(showForUs && (eq || region))) {
     return null;
@@ -116,10 +122,22 @@ function formatEquivalenceLine(item: MedicationItem, showForUs: boolean): string
         item.genericIngredients[0].name.slice(1)
       : '';
 
+  const peerEntries: Array<[string, string | undefined]> = [
+    ['US', eq?.US],
+    ['IN', eq?.IN],
+    ['UK', eq?.UK],
+    ['EU', eq?.EU],
+    ['CN', eq?.CN],
+    ['BD', eq?.BD],
+    ['SG', eq?.SG],
+  ];
   const peers: string[] = [];
-  if (eq?.US && region !== 'US') peers.push(`US ${eq.US}`);
-  if (eq?.BD && region !== 'BD') peers.push(`BD ${eq.BD}`);
-  if (eq?.SG && region !== 'SG') peers.push(`SG ${eq.SG}`);
+  for (const [code, label] of peerEntries) {
+    if (label && code !== region) {
+      peers.push(`${code} ${label}`);
+      if (peers.length >= 3) break;
+    }
+  }
 
   const prefix = [region, inn].filter(Boolean).join(' · ');
   if (peers.length > 0 && prefix) {

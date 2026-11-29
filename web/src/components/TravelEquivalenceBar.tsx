@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   Card,
-  SegmentedControl,
   ThinkingLoader,
 } from '@/components/affectui';
 import { resolveInternationalBrandHybrid } from '@/lib/hybridRouter';
@@ -14,7 +13,7 @@ import type {
   RemoteConfigState,
 } from '@/types/medledger';
 
-export type TravelCountry = 'BD' | 'SG' | 'US';
+export type TravelCountry = 'BD' | 'IN' | 'UK' | 'EU' | 'CN' | 'SG' | 'US';
 
 export interface TravelEquivalenceBarProps {
   travelCountry: TravelCountry;
@@ -25,6 +24,21 @@ export interface TravelEquivalenceBarProps {
   onAuditLogCreated: (log: EgressAuditLog) => void;
   onAddResolvedBrandToCheck: (result: ForeignBrandLookupResult) => Promise<void>;
 }
+
+const REGION_OPTIONS: ReadonlyArray<{
+  value: TravelCountry;
+  flag: string;
+  shortLabel: string;
+  fullLabel: string;
+}> = [
+  { value: 'BD', flag: '🇧🇩', shortLabel: 'BD', fullLabel: 'Bangladesh' },
+  { value: 'IN', flag: '🇮🇳', shortLabel: 'India', fullLabel: 'India' },
+  { value: 'UK', flag: '🇬🇧', shortLabel: 'UK', fullLabel: 'United Kingdom' },
+  { value: 'EU', flag: '🇪🇺', shortLabel: 'EU', fullLabel: 'European Union' },
+  { value: 'CN', flag: '🇨🇳', shortLabel: 'China', fullLabel: 'China' },
+  { value: 'SG', flag: '🇸🇬', shortLabel: 'SG', fullLabel: 'Singapore' },
+  { value: 'US', flag: '🇺🇸', shortLabel: 'US', fullLabel: 'United States' },
+];
 
 const COUNTRY_META: Record<
   TravelCountry,
@@ -37,6 +51,26 @@ const COUNTRY_META: Record<
     subtitle: 'Comparing Dhaka Napa Extend 665 mg against US Norco 5/325 (5,290 / 4,000 mg)',
     chips: ['Napa 500', 'Seclo 20', 'Atova 40', 'Ecosprin 75', 'Amdocal 5'],
   },
+  IN: {
+    subtitle:
+      'Comparing Mumbai Dolo 650 + Combiflam against US Norco 5/325 (5,200 / 4,000 mg hidden triple-brand APAP)',
+    chips: ['Dolo 650', 'Combiflam', 'Crocin', 'Zerodol-P', 'Glycomet 500'],
+  },
+  UK: {
+    subtitle:
+      'Comparing London Co-codamol 8/500 mg against US Norco 5/325 (5,300 mg APAP + Dual Opioid CRITICAL)',
+    chips: ['Co-codamol 8/500', 'Lemsip Max', 'Anadin Extra', 'Voltarol 50', 'Panadol Advance'],
+  },
+  EU: {
+    subtitle:
+      'Comparing Paris Doliprane 1000 mg + Aspirin Protect 100 against US Norco + Coumadin (5,300 mg + bleeding risk)',
+    chips: ['Doliprane 1000', 'Efferalgan Codéine', 'Doreta 75/650', 'Tachipirina', 'Ibalgin 400'],
+  },
+  CN: {
+    subtitle:
+      'Comparing Beijing 泰诺 650 mg + 999感冒灵颗粒 against US Norco 5/325 (5,800 / 4,000 mg · Chinese OCR & 0 B PII)',
+    chips: ['泰诺', '999感冒灵', '芬必得', '拜阿司匹灵', '白加黑'],
+  },
   SG: {
     subtitle:
       'Comparing Singapore Panadol Extra + Cardiprin 100 against US Norco + Coumadin (5,300 mg + bleeding risk)',
@@ -44,7 +78,7 @@ const COUNTRY_META: Record<
   },
   US: {
     subtitle:
-      'US travel baseline showing Bangladesh and Singapore pharmacy equivalents for home bottles',
+      'US travel baseline showing India, UK, EU, China, Bangladesh & Singapore pharmacy equivalents',
     chips: ['Tylenol', 'Advil', 'Lipitor', 'Coumadin', 'Prilosec'],
   },
 };
@@ -97,7 +131,17 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
 
   const handleCopyEquivalents = async () => {
     if (!lookupResult) return;
-    const summary = `${lookupResult.queryBrand} (WHO INN: ${titleCase(lookupResult.whoInnName)}) — US: ${lookupResult.equivalents.US || 'Not listed'} | BD: ${lookupResult.equivalents.BD || 'Not listed'} | SG: ${lookupResult.equivalents.SG || 'Not listed'} · 0 B personal data`;
+    const eq = lookupResult.equivalents;
+    const parts = [
+      eq.US ? `US: ${eq.US}` : null,
+      eq.IN ? `IN: ${eq.IN}` : null,
+      eq.UK ? `UK: ${eq.UK}` : null,
+      eq.EU ? `EU: ${eq.EU}` : null,
+      eq.CN ? `CN: ${eq.CN}` : null,
+      eq.BD ? `BD: ${eq.BD}` : null,
+      eq.SG ? `SG: ${eq.SG}` : null,
+    ].filter(Boolean);
+    const summary = `${lookupResult.queryBrand} (WHO INN: ${titleCase(lookupResult.whoInnName)}) — ${parts.join(' | ')} · 0 B personal data`;
     try {
       await navigator.clipboard.writeText(summary);
       setCopiedEquiv(true);
@@ -158,31 +202,49 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
 
   return (
     <Card as="section" aria-label="Travel and cross-border medication comparison" className="mb-5 p-4 sm:p-5">
-      {/* Row 1: Title + Traveling In Segmented Control */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Row 1: Title + 7-Jurisdiction Compact Selector */}
+      <div className="space-y-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Globe2 className="h-4 w-4 shrink-0 text-[var(--color-accent)]" strokeWidth={1.75} aria-hidden="true" />
             <h2 className="font-display text-[16px] font-bold text-[var(--color-ink)]">
               Travel &amp; cross-border comparison
             </h2>
+            <Badge tone="success" size="sm">
+              7 jurisdictions · Offline
+            </Badge>
           </div>
           <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">{meta.subtitle}</p>
         </div>
 
-        <SegmentedControl<TravelCountry>
-          variant="tray"
-          size="sm"
+        <div
+          role="radiogroup"
           aria-label="Traveling in"
-          disabled={isScanning}
-          value={travelCountry}
-          onChange={handleCountryChange}
-          options={[
-            { value: 'BD', label: '🇧🇩 Bangladesh (BD)' },
-            { value: 'SG', label: '🇸🇬 Singapore (SG)' },
-            { value: 'US', label: '🇺🇸 United States (US)' },
-          ]}
-        />
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {REGION_OPTIONS.map((opt) => {
+            const active = travelCountry === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                aria-label={opt.fullLabel}
+                disabled={isScanning}
+                onClick={() => handleCountryChange(opt.value)}
+                className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                  active
+                    ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white shadow-xs'
+                    : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink)] hover:border-[var(--color-accent)]/50 hover:bg-[var(--color-surface)]'
+                }`}
+              >
+                <span aria-hidden="true">{opt.flag}</span>
+                <span>{opt.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Row 2: Instant Brand Equivalent Finder + Quick-Tap Chips */}
@@ -201,7 +263,7 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Instant brand equivalent finder"
               aria-keyshortcuts="/"
-              placeholder="e.g., Napa Extend, Panadol, Cardiprin, Seclo, Atova, or any foreign brand"
+              placeholder="e.g., Dolo 650, Co-codamol, Doliprane, 泰诺, 999感冒灵, Napa, Panadol"
               className="min-h-[38px] w-full rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-paper)] py-1.5 pr-9 pl-9 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/75 focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:outline-none"
             />
             {query ? (
@@ -264,13 +326,13 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
             loop
             phases={[
               'Scrubbing personal text locally',
-              'Matching WHO INN & regional brands',
+              'Matching WHO INN & 7-region brands',
             ]}
           />
         </div>
       )}
 
-      {/* Resolved 3-Column Equivalent Strip */}
+      {/* Resolved 7-Jurisdiction Equivalent Strip */}
       {lookupResult && !isLookingUp && (
         <div className="rounded-[14px] border border-[var(--color-rule)] bg-[var(--color-paper)] p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -306,7 +368,7 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={() => void handleCopyEquivalents()}
-                aria-label="Copy US, Bangladesh, and Singapore equivalents without personal data"
+                aria-label="Copy 7-region international equivalents without personal data"
                 icon={
                   copiedEquiv ? (
                     <Check className="h-3.5 w-3.5 text-[var(--color-accent)]" strokeWidth={2} />
@@ -339,25 +401,37 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div className="rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-3 py-2">
-              <div className="text-[11px] font-medium text-[var(--color-ink-muted)]">🇺🇸 US</div>
-              <div className="mt-0.5 text-sm font-semibold text-[var(--color-ink)]">
-                {lookupResult.equivalents.US || 'Not listed'}
-              </div>
-            </div>
-            <div className="rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-3 py-2">
-              <div className="text-[11px] font-medium text-[var(--color-ink-muted)]">🇧🇩 Bangladesh</div>
-              <div className="mt-0.5 text-sm font-semibold text-[var(--color-ink)]">
-                {lookupResult.equivalents.BD || 'Not listed'}
-              </div>
-            </div>
-            <div className="rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-3 py-2">
-              <div className="text-[11px] font-medium text-[var(--color-ink-muted)]">🇸🇬 Singapore</div>
-              <div className="mt-0.5 text-sm font-semibold text-[var(--color-ink)]">
-                {lookupResult.equivalents.SG || 'Not listed'}
-              </div>
-            </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {(
+              [
+                { code: 'US', label: '🇺🇸 US', value: lookupResult.equivalents.US },
+                { code: 'IN', label: '🇮🇳 India', value: lookupResult.equivalents.IN },
+                { code: 'UK', label: '🇬🇧 UK', value: lookupResult.equivalents.UK },
+                { code: 'EU', label: '🇪🇺 EU', value: lookupResult.equivalents.EU },
+                { code: 'CN', label: '🇨🇳 China', value: lookupResult.equivalents.CN },
+                { code: 'BD', label: '🇧🇩 Bangladesh', value: lookupResult.equivalents.BD },
+                { code: 'SG', label: '🇸🇬 Singapore', value: lookupResult.equivalents.SG },
+              ] as const
+            ).map((cell) => {
+              const isHighlighted = cell.code === travelCountry || cell.code === lookupResult.region;
+              return (
+                <div
+                  key={cell.code}
+                  className={`rounded-[10px] border px-3 py-2 ${
+                    isHighlighted
+                      ? 'border-[var(--color-accent)]/40 bg-[var(--color-accent-soft)]/50'
+                      : 'border-[var(--color-rule)] bg-[var(--color-surface)]'
+                  }`}
+                >
+                  <div className="text-[11px] font-medium text-[var(--color-ink-muted)]">
+                    {cell.label}
+                  </div>
+                  <div className="mt-0.5 text-xs font-semibold text-[var(--color-ink)]">
+                    {cell.value || 'Not listed'}
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {lookupResult.source === 'OFFLINE_FALLBACK' && (

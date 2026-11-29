@@ -190,15 +190,56 @@ public struct PIIFirewall: Sendable {
 
     // MARK: - Vision OCR Execution (Exposed internally for Live AR Camera Reuse)
 
+    internal static let latinOcrLanguages: [String] = [
+        "en-US", "fr-FR", "de-DE", "es-ES", "it-IT"
+    ]
+    internal static let cjkOcrLanguages: [String] = [
+        "zh-Hans", "zh-Hant", "en-US"
+    ]
+
     internal static func recognizeTextObservations(
         cgImage: CGImage,
         orientation: CGImagePropertyOrientation,
         recognitionLevel: VNRequestTextRecognitionLevel = .accurate
     ) -> [OpticalObservation] {
+        let latinObs = performVisionTextRequest(
+            cgImage: cgImage,
+            orientation: orientation,
+            recognitionLevel: recognitionLevel,
+            languages: latinOcrLanguages
+        )
+        // Fast Bilingual Auto-Fallback: if Latin pass shows low confidence or garbled symbols (typical
+        // when scanning Simplified/Traditional Chinese packaging without automaticallyDetectsLanguage stalls),
+        // run a secondary zh-Hans/zh-Hant pass and merge crisp CJK observations cleanly.
+        let avgConf = latinObs.isEmpty ? 0 : latinObs.map(\.confidence).reduce(0, +) / Float(latinObs.count)
+        let joined = latinObs.map(\.text).joined(separator: " ")
+        let looksGarbled = joined.filter { "*#[]^~".contains($0) }.count >= 4
+        if recognitionLevel == .accurate && (latinObs.isEmpty || avgConf < 0.60 || looksGarbled) {
+            let cjkObs = performVisionTextRequest(
+                cgImage: cgImage,
+                orientation: orientation,
+                recognitionLevel: .accurate,
+                languages: cjkOcrLanguages
+            )
+            let cjkCharCount = cjkObs.map(\.text).joined().unicodeScalars.filter { (0x4E00...0x9FFF).contains($0.value) }.count
+            if cjkCharCount >= 4 {
+                return cjkObs
+            }
+        }
+        return latinObs
+    }
+
+    private static func performVisionTextRequest(
+        cgImage: CGImage,
+        orientation: CGImagePropertyOrientation,
+        recognitionLevel: VNRequestTextRecognitionLevel,
+        languages: [String]
+    ) -> [OpticalObservation] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = recognitionLevel
         request.usesLanguageCorrection = recognitionLevel == .accurate
-        request.recognitionLanguages = ["en-US"]
+        request.automaticallyDetectsLanguage = false
+        request.recognitionLanguages = languages
 
         let handler = VNImageRequestHandler(
             cgImage: cgImage,
@@ -222,7 +263,8 @@ public struct PIIFirewall: Sendable {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .fast
         request.usesLanguageCorrection = false
-        request.recognitionLanguages = ["en-US"]
+        request.automaticallyDetectsLanguage = false
+        request.recognitionLanguages = latinOcrLanguages
 
         let handler = VNImageRequestHandler(
             cvPixelBuffer: pixelBuffer,
@@ -363,12 +405,15 @@ public struct PIIFirewall: Sendable {
     // MARK: - Deterministic PII Classification & Zero-PII Assertion
 
     private static let clinicalPreservationKeywords: [String] = [
-        "acetaminophen", "paracetamol", "hydrocodone", "oxycodone", "ibuprofen", "naproxen",
-        "aspirin", "warfarin", "atorvastatin", "lisinopril", "metformin", "omeprazole",
+        "acetaminophen", "paracetamol", "paracétamol", "hydrocodone", "oxycodone", "ibuprofen", "naproxen",
+        "aspirin", "warfarin", "atorvastatin", "lisinopril", "metformin", "omeprazole", "aceclofenac", "codeine", "tramadol",
         "norco", "tylenol", "advil", "motrin", "lipitor", "coumadin",
         "napa", "panadol", "cardiprin", "seclo", "atova", "nurofen", "marevan", "losec",
         "ecosprin", "amdocal", "comet", "inflam", "clofenac",
-        "caplet", "tablet", "capsule", "q4h", "q6h", "q8h", "q12h",
+        "dolo", "crocin", "combiflam", "zerodol", "co-codamol", "lemsip", "anadin", "voltarol",
+        "doliprane", "dafalgan", "efferalgan", "doreta", "tachipirina", "ibalgin", "burana", "kardegic",
+        "泰诺", "必理通", "感冒灵", "白加黑", "芬必得", "拜阿司匹灵", "对乙酰氨基酚", "布洛芬", "阿司匹林",
+        "caplet", "tablet", "capsule", "comprimé", "sachet", "q4h", "q6h", "q8h", "q12h",
         "mg", "mcg", "take ", "by mouth", "every ", "daily", "discharge medications"
     ]
 
@@ -381,8 +426,9 @@ public struct PIIFirewall: Sendable {
         let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
-        // Explicit structured pharmacy & discharge PII prefixes.
-        if matchesRegex(trimmed, pattern: #"(?i)\b(patient(\s+name)?|pt(\s+name)?|name|for)\s*[:#]"#) {
+        // Explicit structured pharmacy & discharge PII prefixes (US, UK, EU, IN, CN, BD, SG).
+        if matchesRegex(trimmed, pattern: #"(?i)\b(patient(\s+name)?|pt(\s+name)?|name|for)\s*[:#]"#)
+            || matchesRegex(trimmed, pattern: #"(患者姓名|患者|姓名|病人)\s*[:：]"#) {
             return ("PATIENT_NAME", "PATIENT NAME")
         }
         if matchesRegex(trimmed, pattern: #"(?i)\b(dob|date\s+of\s+birth|birth\s*date)\s*[:#]?"#) {
@@ -391,15 +437,19 @@ public struct PIIFirewall: Sendable {
         if matchesRegex(trimmed, pattern: #"(?i)\b(rx\s+number\s*:?|rx\s*#|rx\s*no\.?|rx\s*:|prescription\s*#|refill\s*#|otc\s*ref\s*#?)\s*[a-z0-9\-]+"#) {
             return ("RX_NUMBER", "RX NUMBER")
         }
-        if matchesRegex(trimmed, pattern: #"(?i)\b(mrn|medical\s+record|acct\s*#|member\s*id|ssn)\s*[:#]?\s*[a-z0-9\-]+"#) {
-            return ("MRN", "MRN / ID")
+        if matchesRegex(trimmed, pattern: #"(?i)\b(mrn|medical\s+record|acct\s*#|member\s*id|ssn|nhs\s*(no\.?|number|#)?|uhid|abha|aadhaar|nric|fin)\s*[:#]?\s*[a-z0-9\-\s]{4,}"#)
+            || matchesRegex(trimmed, pattern: #"\b[STFGM]\d{7}[A-Z]\b"#)
+            || matchesRegex(trimmed, pattern: #"(门诊号|住院号|病历号|医保号)\s*[:：]\s*[A-Za-z0-9\-]+"#) {
+            return ("MRN", "NATIONAL / MRN ID")
         }
         if matchesRegex(trimmed, pattern: #"(?i)\b(dr\.?|prescriber|provider|attending|physician)\s*[:.]?\s+[a-z]"#)
-            || matchesRegex(trimmed, pattern: #"\b(MD|DO|NP|PA-C|PharmD|RPh)\b"#) {
+            || matchesRegex(trimmed, pattern: #"\b(MD|DO|NP|PA-C|PharmD|RPh)\b"#)
+            || matchesRegex(trimmed, pattern: #"(处方医师|开方医生|主治医师|医师|医生)\s*[:：]"#) {
             return ("PRESCRIBER", "PRESCRIBER")
         }
         if matchesRegex(trimmed, pattern: #"(?i)\b(tel|phone|ph|fax)\s*[:#]?"#)
-            || matchesRegex(trimmed, pattern: #"\(?\d{3}\)?[\s\-\.]\d{3}[\s\-\.]\d{4}"#) {
+            || matchesRegex(trimmed, pattern: #"\(?\d{3}\)?[\s\-\.]\d{3}[\s\-\.]\d{4}"#)
+            || matchesRegex(trimmed, pattern: #"\+(?:44|91|86|880|65|33|49|34|39|1)[-\s]?(?:\(?\d{1,4}\)?[-\s]?){2,4}\d{2,4}"#) {
             return ("PHONE", "PHONE NUMBER")
         }
         if matchesRegex(trimmed, pattern: #"\b\d{2,5}\s+[A-Za-z0-9\.\s]{2,28}\b(St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Ln|Lane|Ct|Court|Way|Pkwy)\b"#)
@@ -413,9 +463,9 @@ public struct PIIFirewall: Sendable {
             return ("PATIENT_NAME", "PATIENT NAME")
         }
 
-        // Bare date of birth line (MM/DD/YYYY) when not a medication schedule line.
+        // Bare date of birth line (MM/DD/YYYY or DD/MM/YYYY) when not a medication schedule line.
         if !containsClinicalMedicationCore(trimmed),
-           matchesRegex(trimmed, pattern: #"\b(0?[1-9]|1[0-2])[/\-](0?[1-9]|[12]\d|3[01])[/\-](19|20)\d{2}\b"#) {
+           matchesRegex(trimmed, pattern: #"\b(0?[1-9]|[12]\d|3[01])[/\-](0?[1-9]|1[0-2])[/\-](19|20)\d{2}\b|\b(0?[1-9]|1[0-2])[/\-](0?[1-9]|[12]\d|3[01])[/\-](19|20)\d{2}\b"#) {
             return ("DOB", "DATE OF BIRTH")
         }
 
@@ -430,15 +480,21 @@ public struct PIIFirewall: Sendable {
             var line = rawLine.trimmingCharacters(in: .whitespaces)
             if line.isEmpty { continue }
 
-            // Inline pattern replacements first (preserves medication names on mixed lines).
+            // Inline pattern replacements first (preserves medication names on mixed lines across all 7 jurisdictions).
             let inlineRules: [(pattern: String, token: String, field: String)] = [
                 (#"(?i)(patient(\s+name)?|pt(\s+name)?)\s*[:#]\s*[^|,\n]+"#, "[REDACTED_PATIENT]", "PATIENT_NAME"),
+                (#"(患者姓名|患者|姓名|病人)\s*[:：]\s*[^|，,\n]+"#, "[REDACTED_PATIENT]", "PATIENT_NAME"),
                 (#"(?i)(dob|date\s+of\s+birth)\s*[:#]?\s*\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}"#, "[REDACTED_DOB]", "DOB"),
                 (#"(?i)(rx\s+number\s*:?|rx\s*#|rx\s*no\.?|rx\s*:|otc\s*ref\s*#:?)\s*[a-z0-9\-]+"#, "[REDACTED_RX]", "RX_NUMBER"),
-                (#"(?i)(mrn|acct\s*#|member\s*id)\s*[:#]?\s*[a-z0-9\-]+"#, "[REDACTED_MRN]", "MRN"),
+                (#"(?i)(mrn|acct\s*#|member\s*id|uhid|abha|aadhaar)\s*[:#]?\s*[a-z0-9\- ]{4,18}"#, "[REDACTED_MRN]", "MRN"),
+                (#"(?i)nhs\s*(?:no\.?|number|#)?\s*[:#]?\s*\d{3}[-\s]?\d{3}[-\s]?\d{4}"#, "[REDACTED_MRN]", "MRN"),
+                (#"\b(?:(?:NRIC|FIN)\s*[:#]?\s*)?[STFGM]\d{7}[A-Z]\b"#, "[REDACTED_MRN]", "MRN"),
+                (#"(门诊号|住院号|病历号|医保号)\s*[:：]\s*[A-Za-z0-9\-]+"#, "[REDACTED_MRN]", "MRN"),
                 (#"\b\d{3}-\d{2}-\d{4}\b"#, "[REDACTED_SSN]", "MRN"),
+                (#"\+(?:44|91|86|880|65|33|49|34|39|1)[-\s]?(?:\(?\d{1,4}\)?[-\s]?){2,4}\d{2,4}"#, "[REDACTED_PHONE]", "PHONE"),
                 (#"\(?\d{3}\)?[\s\-\.]\d{3}[\s\-\.]\d{4}"#, "[REDACTED_PHONE]", "PHONE"),
                 (#"(?i)(prescriber|attending|provider)\s*[:#]\s*[^|,\n]+"#, "[REDACTED_PRESCRIBER]", "PRESCRIBER"),
+                (#"(处方医师|开方医生|主治医师|医师|医生)\s*[:：]\s*[^|，,\n]+"#, "[REDACTED_PRESCRIBER]", "PRESCRIBER"),
                 (#"(?i)\bdr\.?\s+[a-z][a-z\-']+(\s+[a-z][a-z\-']+)?(\s*,?\s*(md|do|np|pa-c))?"#, "[REDACTED_PRESCRIBER]", "PRESCRIBER"),
                 (#"\b\d{2,5}\s+[A-Za-z0-9\.\s]{2,28}\b(St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Ln|Lane|Ct|Court|Way|Pkwy)\b\.?"#, "[REDACTED_ADDRESS]", "ADDRESS"),
                 (#"\b[A-Za-z\s]+,\s*[A-Z]{2}\s+\d{5}(-\d{4})?\b"#, "[REDACTED_ADDRESS]", "ADDRESS")
@@ -488,11 +544,15 @@ public struct PIIFirewall: Sendable {
 
         let forbiddenPatterns: [(String, String)] = [
             (#"\b\d{3}-\d{2}-\d{4}\b"#, "SSN"),
+            (#"\b[STFGM]\d{7}[A-Z]\b"#, "SG_NRIC"),
+            (#"(?i)\bnhs\s*(?:no\.?|number|#)?\s*[:#]?\s*\d{3}[-\s]?\d{3}[-\s]?\d{4}"#, "UK_NHS_NO"),
+            (#"\+(?:44|91|86|880|65|33|49|34|39|1)[-\s]?(?:\(?\d{1,4}\)?[-\s]?){2,4}\d{2,4}"#, "INTL_PHONE"),
             (#"\(?\d{3}\)?[\s\-\.]\d{3}[\s\-\.]\d{4}"#, "PHONE"),
             (#"(?i)\b(dob|date\s+of\s+birth)\s*[:#]?\s*\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}"#, "DOB"),
             (#"(?i)\b(rx\s*#|rx\s*no\.?)\s*[0-9]{4,}"#, "RX_NUMBER"),
-            (#"(?i)\b(mrn|medical\s+record)\s*[:#]?\s*[a-z0-9]{4,}"#, "MRN"),
+            (#"(?i)\b(mrn|medical\s+record|uhid|abha|aadhaar)\s*[:#]?\s*[a-z0-9]{4,}"#, "MRN"),
             (#"(?i)\bpatient\s*:\s*(?!\[REDACTED)"#, "PATIENT_NAME"),
+            (#"(患者姓名|患者|姓名)\s*[:：]\s*(?!\[REDACTED)"#, "CN_PATIENT_NAME"),
             (#"\b\d{2,5}\s+[A-Za-z0-9\.\s]{2,28}\b(Street|Avenue|Boulevard|Drive|Lane|Court)\b"#, "ADDRESS"),
             (#"\b[A-Z]{2}\s+\d{5}(-\d{4})?\b"#, "ZIP_ADDRESS")
         ]

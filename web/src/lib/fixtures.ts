@@ -43,7 +43,16 @@ interface RawFixtureManifestItem {
 
 function normalizeCountryRegion(raw?: string): CountryRegion | undefined {
   const upper = (raw ?? '').toUpperCase().trim();
-  if (upper === 'US' || upper === 'BD' || upper === 'SG' || upper === 'GLOBAL') {
+  if (
+    upper === 'US' ||
+    upper === 'BD' ||
+    upper === 'SG' ||
+    upper === 'IN' ||
+    upper === 'UK' ||
+    upper === 'CN' ||
+    upper === 'EU' ||
+    upper === 'GLOBAL'
+  ) {
     return upper;
   }
   return undefined;

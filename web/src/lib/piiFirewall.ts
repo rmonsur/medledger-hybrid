@@ -49,7 +49,7 @@ const TEXT_PII_RULES: readonly RedactionRule[] = [
     token: '[REDACTED_EMAIL]',
     pattern: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
   },
-  // 3. Medical Record Number (MRN)
+  // 3. Medical Record Number (MRN) & National Health IDs (UK NHS, SG NRIC, IN ABHA/UHID/Aadhaar, CN 门诊号/病历号)
   {
     fieldType: 'MRN',
     token: '[REDACTED_MRN]',
@@ -58,7 +58,24 @@ const TEXT_PII_RULES: readonly RedactionRule[] = [
   {
     fieldType: 'MRN',
     token: '[REDACTED_MRN]',
-    pattern: /(\bMRN[ \t]*[:#]?[ \t]*)(?!\[REDACTED_)([A-Z0-9][A-Z0-9-]{3,})\b/gi,
+    pattern: /(\b(?:MRN|UHID|ABHA|Aadhaar)[ \t]*[:#]?[ \t]*)(?!\[REDACTED_)([A-Z0-9][A-Z0-9 -]{3,18})(?=[ \t]*(?:\||;|\n|$))/gi,
+    preservePrefixGroup: 1,
+  },
+  {
+    fieldType: 'MRN',
+    token: '[REDACTED_MRN]',
+    pattern: /(\bNHS[ \t]*(?:No\.?|Number|#)?[ \t]*[:#]?[ \t]*)(?!\[REDACTED_)(\d{3}[-\s]?\d{3}[-\s]?\d{4})\b/gi,
+    preservePrefixGroup: 1,
+  },
+  {
+    fieldType: 'MRN',
+    token: '[REDACTED_MRN]',
+    pattern: /\b(?:(?:NRIC|FIN)[ \t]*[:#]?[ \t]*)?[STFGM]\d{7}[A-Z]\b/g,
+  },
+  {
+    fieldType: 'MRN',
+    token: '[REDACTED_MRN]',
+    pattern: /((?:门诊号|住院号|病历号|医保号)[ \t]*[:：][ \t]*)(?!\[REDACTED_)([A-Za-z0-9-]{4,})/g,
     preservePrefixGroup: 1,
   },
   // 4. Rx / Prescription / OTC Tracking Numbers
@@ -74,13 +91,18 @@ const TEXT_PII_RULES: readonly RedactionRule[] = [
       /(\b(?:Rx|RX|Prescription)[ \t]*(?:No\.?|Number|#)?[ \t]*[:#-][ \t]*)(?!\[REDACTED_)([A-Z0-9-]{4,})\b/g,
     preservePrefixGroup: 1,
   },
-  // 5. Phone / Fax numbers
+  // 5. Phone / Fax numbers (US + UK/EU/IN/CN/BD/SG international formats)
   {
     fieldType: 'PHONE',
     token: '[REDACTED_PHONE]',
     pattern:
-      /(\b(?:Phone|Tel|Telephone|Ph|Fax|Cell|Mobile)[ \t]*:[ \t]*)(?!\[REDACTED_)((?:\+?1[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4})\b/gi,
+      /(\b(?:Phone|Tel|Telephone|Ph|Fax|Cell|Mobile)[ \t]*:[ \t]*)(?!\[REDACTED_)((?:\+?\d{1,3}[-.\s]?)?(?:\(\d{2,4}\)|\d{2,4})[-.\s]?\d{3,4}[-.\s]?\d{3,4})\b/gi,
     preservePrefixGroup: 1,
+  },
+  {
+    fieldType: 'PHONE',
+    token: '[REDACTED_PHONE]',
+    pattern: /\+(?:44|91|86|880|65|33|49|34|39|1)[-\s]?(?:\(?\d{1,4}\)?[-\s]?){2,4}\d{2,4}\b/g,
   },
   {
     fieldType: 'PHONE',
@@ -92,13 +114,18 @@ const TEXT_PII_RULES: readonly RedactionRule[] = [
     token: '[REDACTED_PHONE]',
     pattern: /\b(?:\+?1[-. ])?\d{3}[-. ]\d{3}[-. ]\d{4}\b/g,
   },
-  // 6. Date of Birth & HIPAA Safe Harbor full dates
+  // 6. Date of Birth & HIPAA Safe Harbor full dates (MM/DD/YYYY, DD/MM/YYYY, YYYY-MM-DD)
   {
     fieldType: 'DOB',
     token: '[REDACTED_DOB]',
     pattern:
       /(\b(?:DOB|Date[ \t]+of[ \t]+Birth|Birth[ \t]*Date|D\.O\.B\.)[ \t]*:[ \t]*)(?!\[REDACTED_)((?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4})|(?:\d{4}-\d{2}-\d{2})|(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?[ \t]+\d{1,2},?[ \t]+\d{4}))/gi,
     preservePrefixGroup: 1,
+  },
+  {
+    fieldType: 'DOB',
+    token: '[REDACTED_DOB]',
+    pattern: /\b(?:0?[1-9]|[12]\d|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:19|20)\d{2}\b/g,
   },
   {
     fieldType: 'DOB',
@@ -110,20 +137,32 @@ const TEXT_PII_RULES: readonly RedactionRule[] = [
     token: '[REDACTED_DOB]',
     pattern: /\b(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/g,
   },
-  // 7. Labeled Patient Name
+  // 7. Labeled Patient Name (English + Chinese 患者/姓名)
   {
     fieldType: 'NAME',
     token: '[REDACTED_NAME]',
     pattern:
-      /(\b(?:Patient[ \t]+Name|Patient|Pt\.?[ \t]*Name|Name|Member[ \t]+Name)[ \t]*:[ \t]*)(?!\[REDACTED_)([^\n|;]+?)(?=[ \t]*(?:\||;|DOB\b|MRN\b|Phone\b|Address\b|$))/gim,
+      /(\b(?:Patient[ \t]+Name|Patient|Pt\.?[ \t]*Name|Name|Member[ \t]+Name)[ \t]*:[ \t]*)(?!\[REDACTED_)([^\n|;]+?)(?=[ \t]*(?:\||;|DOB\b|MRN\b|NHS\b|NRIC\b|Phone\b|Address\b|$))/gim,
     preservePrefixGroup: 1,
   },
-  // 8. Prescriber / Attending Physician
+  {
+    fieldType: 'NAME',
+    token: '[REDACTED_NAME]',
+    pattern: /((?:患者姓名|患者|姓名|病人)[ \t]*[:：][ \t]*)(?!\[REDACTED_)([^\n|;，,]+?)(?=[ \t]*(?:\||;|，|,|性别|年龄|出生|门诊号|$))/gm,
+    preservePrefixGroup: 1,
+  },
+  // 8. Prescriber / Attending Physician (English + Chinese 医师/医生)
   {
     fieldType: 'PRESCRIBER',
     token: '[REDACTED_PRESCRIBER]',
     pattern:
       /(\b(?:Prescriber|Provider|Attending|Physician|Ordered[ \t]+By|Prescribed[ \t]+By|Ref[ \t]+MD)[ \t]*:[ \t]*)(?!\[REDACTED_)([^\n|;]+?)(?=[ \t]*(?:\||;|Phone\b|NPI\b|DEA\b|$))/gim,
+    preservePrefixGroup: 1,
+  },
+  {
+    fieldType: 'PRESCRIBER',
+    token: '[REDACTED_PRESCRIBER]',
+    pattern: /((?:处方医师|开方医生|主治医师|医师|医生)[ \t]*[:：][ \t]*)(?!\[REDACTED_)([^\n|;，,]+?)(?=[ \t]*(?:\||;|，|,|$))/gm,
     preservePrefixGroup: 1,
   },
   {

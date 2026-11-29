@@ -19,12 +19,16 @@ export type AlertSeverity = 'CRITICAL' | 'WARNING' | 'INFO';
 
 export type CaregiverLanguage = 'en-US' | 'es-ES' | 'zh-CN' | 'bn-BD' | 'vi-VN';
 
-export type CountryRegion = 'US' | 'BD' | 'SG' | 'GLOBAL';
+export type CountryRegion = 'US' | 'BD' | 'SG' | 'IN' | 'UK' | 'CN' | 'EU' | 'GLOBAL';
 
 export interface InternationalEquivalents {
   US?: string;
   BD?: string;
   SG?: string;
+  IN?: string;
+  UK?: string;
+  CN?: string;
+  EU?: string;
 }
 
 export type ModelEngine =

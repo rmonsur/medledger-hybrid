@@ -91,10 +91,17 @@ const AMBIGUOUS_SIG_PATTERN =
   /q\s*\?\s*h|\?\?|\[(?:unclear|illegible|glare|smudged|handwritten[^\]]*)\]|\uFFFD/i;
 
 const UNIT_KEYWORDS =
-  '(?:tablets?|tabs?|caplets?|capsules?|caps?|softgels?|liqui-?gels?|pills?|patches?|packets?|chewables?|doses?|lozenges?|sprays?|drops?)';
+  '(?:tablets?|tabs?|caplets?|capsules?|caps?|softgels?|liqui-?gels?|pills?|patches?|packets?|sachets?|chewables?|doses?|lozenges?|sprays?|drops?|comprim[eé]s?|g[eé]lules?|tabletten|kapseln|comprimidos?)';
+
+const PACK_COUNT_CONTEXT_PATTERN =
+  /\b(?:pack\s+of|box\s+of|bottle\s+of|strip\s+of|contains?|qty|quantity|count|film-?coated|effervescent|dispersible|coated|sustained[- ]release|extended[- ]release|gastro[- ]resistant|enteric[- ]coated|oral)\b/i;
+
+const NON_LATIN_SCRIPT_PATTERN = /[\u4E00-\u9FFF\u0980-\u09FF\u0900-\u097F]/;
 
 function normalizeToken(value: string): string {
   return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[–—]/g, '-')
     .replace(/\s+/g, ' ')
@@ -105,7 +112,25 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function matchesTermInText(normalizedText: string, normalizedTerm: string): boolean {
+  if (!normalizedTerm) return false;
+  if (NON_LATIN_SCRIPT_PATTERN.test(normalizedTerm)) {
+    return normalizedText.includes(normalizedTerm);
+  }
+  const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(normalizedTerm)}(?:$|[^a-z0-9])`, 'i');
+  return pattern.test(normalizedText);
+}
+
 function parseUnitCount(sig: string): { unitsPerDose: number; matched: boolean } {
+  // Chinese dosing unit: "每次2片" / "一次1粒" / "每次1袋"
+  const cjkUnitMatch = sig.match(/(?:每次|一次|服)\s*(\d+(?:\.\d+)?)\s*(?:片|粒|袋|包|丸|颗)/);
+  if (cjkUnitMatch) {
+    const count = Number.parseFloat(cjkUnitMatch[1]);
+    if (Number.isFinite(count) && count > 0 && count <= 4) {
+      return { unitsPerDose: count, matched: true };
+    }
+  }
+
   // Range such as "1-2 tablets" or "1 to 2 caplets" -> use conservative upper safety bound
   const rangeRegex = new RegExp(
     `\\b(\\d+(?:\\.\\d+)?)\\s*(?:-|to)\\s*(\\d+(?:\\.\\d+)?)\\s*${UNIT_KEYWORDS}\\b`,
@@ -114,7 +139,7 @@ function parseUnitCount(sig: string): { unitsPerDose: number; matched: boolean }
   const rangeMatch = sig.match(rangeRegex);
   if (rangeMatch) {
     const high = Number.parseFloat(rangeMatch[2]);
-    if (Number.isFinite(high) && high > 0) {
+    if (Number.isFinite(high) && high > 0 && high <= 6) {
       return { unitsPerDose: high, matched: true };
     }
   }
@@ -125,14 +150,18 @@ function parseUnitCount(sig: string): { unitsPerDose: number; matched: boolean }
     return { unitsPerDose: 0.5, matched: true };
   }
 
-  // Numeric "2 caplets" / "1 tab"
-  const numRegex = new RegExp(`\\b(\\d+(?:\\.\\d+)?)\\s*${UNIT_KEYWORDS}\\b`, 'i');
-  const numMatch = sig.match(numRegex);
-  if (numMatch) {
+  // Numeric "2 caplets" / "1 tab" — guard against pack counts ("20 film-coated tablets", "100 caplets", "16 tablets")
+  const numRegex = new RegExp(`\\b(\\d+(?:\\.\\d+)?)\\s*(?:[a-z-]+\\s+){0,2}${UNIT_KEYWORDS}\\b`, 'gi');
+  let numMatch: RegExpExecArray | null = numRegex.exec(sig);
+  while (numMatch !== null) {
     const count = Number.parseFloat(numMatch[1]);
-    if (Number.isFinite(count) && count > 0) {
+    const matchStart = Math.max(0, numMatch.index - 24);
+    const localWindow = sig.slice(matchStart, numMatch.index + numMatch[0].length + 12);
+    const isPackQuantity = count > 4 || PACK_COUNT_CONTEXT_PATTERN.test(localWindow);
+    if (!isPackQuantity && Number.isFinite(count) && count > 0) {
       return { unitsPerDose: count, matched: true };
     }
+    numMatch = numRegex.exec(sig);
   }
 
   // Spelled-out word "one tablet" / "two caplets"
@@ -143,7 +172,7 @@ function parseUnitCount(sig: string): { unitsPerDose: number; matched: boolean }
   const wordMatch = sig.match(wordRegex);
   if (wordMatch) {
     const mapped = WORD_TO_NUMBER[wordMatch[1].toLowerCase()];
-    if (mapped !== undefined) {
+    if (mapped !== undefined && mapped <= 4) {
       return { unitsPerDose: mapped, matched: true };
     }
   }
@@ -152,9 +181,26 @@ function parseUnitCount(sig: string): { unitsPerDose: number; matched: boolean }
 }
 
 function parseFrequencyPerDay(sig: string): { frequencyPerDay: number; matched: boolean } {
-  // Range hourly interval: "every 4-6 hours", "every 4 to 6 hrs", "q4-6h" -> conservative max frequency (shortest interval)
+  // Chinese hourly / daily frequencies: "每6小时一次", "每日3次", "一日三次"
+  const cjkHourMatch = sig.match(/每\s*(\d+(?:\.\d+)?)\s*小时/);
+  if (cjkHourMatch) {
+    const hours = Number.parseFloat(cjkHourMatch[1]);
+    if (Number.isFinite(hours) && hours > 0 && hours <= 48) {
+      return { frequencyPerDay: Math.round((24 / hours) * 100) / 100, matched: true };
+    }
+  }
+  const cjkDailyMatch = sig.match(/(?:每日|一日|每天)\s*(\d+|[一二两三四])\s*次/);
+  if (cjkDailyMatch) {
+    const map: Record<string, number> = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4 };
+    const val = map[cjkDailyMatch[1]] ?? Number.parseFloat(cjkDailyMatch[1]);
+    if (Number.isFinite(val) && val > 0 && val <= 6) {
+      return { frequencyPerDay: val, matched: true };
+    }
+  }
+
+  // Range hourly interval: "every 4-6 hours", "every 4 to 6 hrs", "q4-6h", "toutes les 4 à 6 heures", "cada 4-6 horas", "alle 4-6 stunden"
   const hourlyRangeMatch = sig.match(
-    /(?:\bevery\s+|\bq\s*)(\d+(?:\.\d+)?)\s*(?:-|to)\s*(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i,
+    /(?:\bevery\s+|\bq\s*|\btoutes\s+les\s+|\bcada\s+|\balle\s+)(\d+(?:\.\d+)?)\s*(?:-|to|à|a|bis)\s*(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|heures?|horas?|stunden|h)\b/i,
   );
   if (hourlyRangeMatch) {
     const minHours = Number.parseFloat(hourlyRangeMatch[1]);
@@ -163,8 +209,10 @@ function parseFrequencyPerDay(sig: string): { frequencyPerDay: number; matched: 
     }
   }
 
-  // Exact hourly interval: "every 6 hours", "q6h", "q 8 hrs", "q12h"
-  const hourlyMatch = sig.match(/(?:\bevery\s+|\bq\s*)(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i);
+  // Exact hourly interval: "every 6 hours", "q6h", "q 8 hrs", "q12h", "toutes les 6 heures", "cada 8 horas", "alle 6 stunden"
+  const hourlyMatch = sig.match(
+    /(?:\bevery\s+|\bq\s*|\btoutes\s+les\s+|\bcada\s+|\balle\s+)(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|heures?|horas?|stunden|h)\b/i,
+  );
   if (hourlyMatch) {
     const hours = Number.parseFloat(hourlyMatch[1]);
     if (Number.isFinite(hours) && hours > 0 && hours <= 48) {
@@ -172,14 +220,14 @@ function parseFrequencyPerDay(sig: string): { frequencyPerDay: number; matched: 
     }
   }
 
-  // Latin & clinical abbreviations + plain English
-  if (/\b(?:qid|q\.i\.d\.|4\s*times\s*(?:daily|a\s*day|per\s*day)|four\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
+  // Latin, English & EU clinical abbreviations
+  if (/\b(?:qid|q\.i\.d\.|4\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|four\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
     return { frequencyPerDay: 4, matched: true };
   }
-  if (/\b(?:tid|t\.i\.d\.|3\s*times\s*(?:daily|a\s*day|per\s*day)|three\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
+  if (/\b(?:tid|t\.i\.d\.|3\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|three\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
     return { frequencyPerDay: 3, matched: true };
   }
-  if (/\b(?:bid|b\.i\.d\.|twice\s*(?:daily|a\s*day|per\s*day)|2\s*times\s*(?:daily|a\s*day|per\s*day)|two\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
+  if (/\b(?:bid|b\.i\.d\.|twice\s*(?:daily|a\s*day|per\s*day)|2\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|two\s*times\s*(?:daily|a\s*day)|matin\s+et\s+soir)\b/i.test(sig)) {
     return { frequencyPerDay: 2, matched: true };
   }
   if (/\b(?:qod|every\s*other\s*day)\b/i.test(sig)) {
@@ -189,7 +237,7 @@ function parseFrequencyPerDay(sig: string): { frequencyPerDay: number; matched: 
     return { frequencyPerDay: Math.round((1 / 7) * 100) / 100, matched: true };
   }
   if (
-    /\b(?:qd|q\.d\.|qday|qhs|q\.h\.s\.|qam|qpm|once\s*(?:daily|a\s*day|per\s*day)|daily|every\s*(?:morning|evening|night|day)|at\s*bedtime|nightly)\b/i.test(
+    /\b(?:qd|q\.d\.|qday|qhs|q\.h\.s\.|qam|qpm|once\s*(?:daily|a\s*day|per\s*day)|1\s*(?:fois\s*par\s*jour|vez\s*al\s*d[ií]a|mal\s*t[aä]glich)|daily|every\s*(?:morning|evening|night|day)|at\s*bedtime|nightly)\b/i.test(
       sig,
     )
   ) {
@@ -332,10 +380,71 @@ function sanitizeEquivalents(
 ): InternationalEquivalents | undefined {
   if (!eq) return undefined;
   const clean: InternationalEquivalents = {};
-  if (typeof eq.US === 'string' && eq.US.trim()) clean.US = eq.US.trim();
-  if (typeof eq.BD === 'string' && eq.BD.trim()) clean.BD = eq.BD.trim();
-  if (typeof eq.SG === 'string' && eq.SG.trim()) clean.SG = eq.SG.trim();
+  const keys = ['US', 'BD', 'SG', 'IN', 'UK', 'CN', 'EU'] as const;
+  for (const key of keys) {
+    const val = eq[key];
+    if (typeof val === 'string' && val.trim()) {
+      clean[key] = val.trim();
+    }
+  }
   return Object.keys(clean).length > 0 ? clean : undefined;
+}
+
+/**
+ * 21 CFR 201.66 Drug Facts Section State Machine:
+ * Strips OTC Drug Facts `Warnings`, `Inactive ingredients`, `Directions`, `Ask a doctor`,
+ * and `Do not use` cross-drug warning sections (e.g., "Ask a doctor before use if you
+ * are taking the blood thinning drug warfarin" or "Inactive ingredients: potassium citrate"
+ * on a real Tylenol/Ibuprofen carton) BEFORE active-ingredient scanning so cross-drug warnings
+ * and excipients never trigger false-positive Warfarin/Aspirin/NSAID detections.
+ */
+export function stripWarningClausesForIngredientScan(rawText: string): string {
+  const lines = rawText.split(/\r?\n/);
+  const hasDrugFactsLayout = /\b(?:drug\s+facts|inactive\s+ingredients|liver\s+warning|stomach\s+bleeding\s+warning)\b/i.test(
+    rawText,
+  );
+
+  if (hasDrugFactsLayout) {
+    const kept: string[] = [];
+    let excludedSection = false;
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) continue;
+
+      if (/^drug\s+facts\s*\(continued\)/i.test(line)) {
+        excludedSection = true;
+        continue;
+      }
+      if (/^(?:drug\s+facts\s*$|active\s+ingredients?\b|compare\s+to\b)/i.test(line)) {
+        excludedSection = false;
+        kept.push(line);
+        continue;
+      }
+      if (
+        /^(?:warnings?\b|liver\s+warning|stomach\s+bleeding\s+warning|allergy\s+alert|heart\s+attack\s+and\s+stroke\s+warning|sore\s+throat\s+warning|do\s+not\s+use\b|ask\s+a\s+doctor\b|stop\s+use\b|inactive\s+ingredients?\b|other\s+information\b|questions\b|uses\b)/i.test(
+          line,
+        )
+      ) {
+        excludedSection = true;
+        continue;
+      }
+
+      if (!excludedSection) {
+        kept.push(line);
+      }
+    }
+    if (kept.length > 0) {
+      return kept.join('\n');
+    }
+  }
+
+  return rawText
+    .replace(
+      /(?:ask\s+a\s+doctor(?:\s+or\s+pharmacist)?\s+before\s+use\s+if[^.\n]*(?:\.|\n|$))|(?:do\s+not\s+(?:use|take|combine)\s+(?:with|if)[^.\n]*(?:\.|\n|$))|(?:(?:liver|stomach\s+bleeding|blood\s+thinner|allergy)\s+warning\s*:[^.\n]*(?:\.|\n|$))|(?:stop\s+use\s+and\s+ask\s+a\s+doctor[^.\n]*(?:\.|\n|$))/gi,
+      ' ',
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -347,9 +456,10 @@ export function resolveProductIngredients(
   rawText?: string,
   table: RxNormSynonymTable = DEFAULT_RXNORM_TABLE,
 ): ProductResolutionResult {
+  const safeContext = rawText ? stripWarningClausesForIngredientScan(rawText) : '';
   const headSearch = normalizeToken(rawDrugName.replace(/\([^)]*\)/g, ' '));
   const primarySearch = normalizeToken(rawDrugName);
-  const combinedSearch = normalizeToken([rawDrugName, rawText ?? ''].join(' '));
+  const combinedSearch = normalizeToken([rawDrugName, safeContext].join(' '));
 
   // Build sorted candidate aliases (longest first so "Norco 10/325" beats "Norco" and "Motrin IB 600 mg" beats "Motrin")
   const candidates: Array<{ term: string; product: RxNormBrandProductEntry }> = [];
@@ -366,8 +476,7 @@ export function resolveProductIngredients(
   for (const target of [headSearch, primarySearch, combinedSearch]) {
     if (!target) continue;
     for (const candidate of candidates) {
-      const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(candidate.term)}(?:$|[^a-z0-9])`, 'i');
-      if (pattern.test(target)) {
+      if (matchesTermInText(target, candidate.term)) {
         bestProduct = candidate.product;
         break;
       }
@@ -383,7 +492,7 @@ export function resolveProductIngredients(
 
     // Refine exact strength from explicit label numbers if different from default
     if (ingredients.length === 2) {
-      const explicitCombo = extractComboStrengths(rawDrugName);
+      const explicitCombo = extractComboStrengths(rawDrugName) ?? extractComboStrengths(rawText ?? '');
       if (explicitCombo) {
         ingredients = [
           { name: ingredients[0].name, strengthMg: explicitCombo[0] },
@@ -391,8 +500,8 @@ export function resolveProductIngredients(
         ];
       }
     } else if (ingredients.length === 1) {
-      const explicitSingle = extractSingleStrengthMg(rawDrugName);
-      if (explicitSingle !== null) {
+      const explicitSingle = extractSingleStrengthMg(rawDrugName) ?? extractSingleStrengthMg(rawText ?? '');
+      if (explicitSingle !== null && explicitSingle <= 2000) {
         ingredients = [{ name: ingredients[0].name, strengthMg: explicitSingle }];
       }
     }
@@ -411,27 +520,26 @@ export function resolveProductIngredients(
     };
   }
 
-  // Fallback: direct ingredient synonym search
+  // Fallback: direct ingredient synonym search (multilingual Latin + CJK + Bengali)
   const matchedIngredients: MedicationIngredient[] = [];
   const seen = new Set<string>();
   const explicitSingle = extractSingleStrengthMg(rawDrugName) ?? extractSingleStrengthMg(rawText ?? '');
-  const explicitCombo = extractComboStrengths(rawDrugName);
+  const explicitCombo = extractComboStrengths(rawDrugName) ?? extractComboStrengths(rawText ?? '');
 
   for (const ing of table.ingredients) {
     const terms = [ing.genericName, ...ing.synonyms]
       .map(normalizeToken)
       .sort((a, b) => b.length - a.length);
 
-    const found = terms.some((term) => {
-      const rx = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(term)}(?:$|[^a-z0-9])`, 'i');
-      return rx.test(primarySearch) || rx.test(combinedSearch);
-    });
+    const found = terms.some(
+      (term) => matchesTermInText(primarySearch, term) || matchesTermInText(combinedSearch, term),
+    );
 
     if (found && !seen.has(ing.genericName.toLowerCase())) {
       seen.add(ing.genericName.toLowerCase());
       matchedIngredients.push({
         name: ing.genericName.toLowerCase(),
-        strengthMg: explicitSingle ?? 0,
+        strengthMg: explicitSingle !== null && explicitSingle <= 2000 ? explicitSingle : 0,
       });
     }
   }
@@ -459,8 +567,9 @@ export function resolveProductIngredients(
 }
 
 /**
- * Instant (< 1 ms) zero-egress offline international brand comparator across US, BD, and SG.
- * Matches brand products (longest alias first) or WHO INN names in the bundled RxNorm corpus.
+ * Instant (< 1 ms) zero-egress offline international brand comparator across
+ * US, BD, SG, IN, UK, CN, and EU. Matches brand products (longest alias first)
+ * or WHO INN names in the bundled RxNorm corpus.
  */
 export function lookupOfflineInternationalBrand(
   query: string,
@@ -494,14 +603,13 @@ export function lookupOfflineInternationalBrand(
 
   let matchedProduct: RxNormBrandProductEntry | null = null;
   for (const candidate of candidates) {
-    const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(candidate.term)}(?:$|[^a-z0-9])`, 'i');
-    if (pattern.test(normalized)) {
+    if (matchesTermInText(normalized, candidate.term)) {
       matchedProduct = candidate.product;
       break;
     }
   }
 
-  // 2. Fallback: WHO INN exact term match (e.g., "paracetamol 500 mg", "acetylsalicylic acid", "frusemide")
+  // 2. Fallback: WHO INN exact term match (e.g., "paracetamol 500 mg", "acetylsalicylic acid", "对乙酰氨基酚")
   if (!matchedProduct) {
     const whoCandidates = table.brandProducts.filter(
       (p) => typeof p.whoInnName === 'string' && p.whoInnName.trim().length > 0 && p.defaultComponents.length === 1,
@@ -509,13 +617,36 @@ export function lookupOfflineInternationalBrand(
     const matchingWho = whoCandidates.filter((p) => {
       const inn = normalizeToken(p.whoInnName ?? '');
       if (!inn) return false;
-      return new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(inn)}(?:$|[^a-z0-9])`, 'i').test(normalized);
+      return matchesTermInText(normalized, inn);
     });
     if (matchingWho.length > 0) {
       matchedProduct =
         (preferredRegion ? matchingWho.find((p) => p.region === preferredRegion) : undefined) ??
         matchingWho.find((p) => Boolean(p.equivalents)) ??
         matchingWho[0];
+    }
+  }
+
+  // 3. Fallback: Multilingual ingredient synonym match (e.g., Chinese "布洛芬" / "阿司匹林" / French "Paracétamol")
+  if (!matchedProduct) {
+    for (const ing of table.ingredients) {
+      const synMatched = [ing.genericName, ...ing.synonyms]
+        .map(normalizeToken)
+        .some((term) => matchesTermInText(normalized, term));
+      if (synMatched) {
+        const prods = table.brandProducts.filter(
+          (p) =>
+            p.defaultComponents.length === 1 &&
+            p.defaultComponents[0].genericName.toLowerCase() === ing.genericName.toLowerCase(),
+        );
+        if (prods.length > 0) {
+          matchedProduct =
+            (preferredRegion ? prods.find((p) => p.region === preferredRegion) : undefined) ??
+            prods.find((p) => Boolean(p.equivalents)) ??
+            prods[0];
+          break;
+        }
+      }
     }
   }
 
@@ -583,10 +714,18 @@ function extractDrugLineAndSig(
   block: string,
   table: RxNormSynonymTable = DEFAULT_RXNORM_TABLE,
 ): { drugName: string; sigRaw: string } {
+  // Deduplicate repeated blister-pack foil lines (e.g. "PARACETAMOL 500mg" printed 8x across foil bubbles)
+  const seenNormalized = new Set<string>();
   const lines = block
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter((l) => l.length > 0);
+    .filter((l) => {
+      if (l.length === 0) return false;
+      const key = normalizeToken(l);
+      if (seenNormalized.has(key)) return false;
+      seenNormalized.add(key);
+      return true;
+    });
 
   // Check for single-line discharge item format: "1. Norco 5/325 mg — Take 1 tablet PO q6h"
   if (lines.length === 1) {
@@ -607,24 +746,28 @@ function extractDrugLineAndSig(
   const candidateDrugLines: string[] = [];
 
   const metadataLineRegex =
-    /^(?:Patient|Pt\.?|Name|DOB|Date\s+of\s+Birth|Address|Phone|Tel|Prescriber|Provider|Attending|Physician|Rx|RX|OTC|MRN|Pharmacy|Qty|Quantity|Refills|Fill|Filled|Discard|Imprint|Mfg|NDC|RPh|Purchased|Discharge\s+Summary|Discharge\s+Date|Hospital|Active\s+Medications|Medication\s+List|Drug\s+Facts|Active\s+Ingredient|Pain\s+Reliever|Liver\s+Warning|Acetaminophen\s+Warning|Stomach\s+Bleeding|Blood\s+Thinner|Warning|Caution|Do\s+not\s+take|Generic\s*:|\[REDACTED_|\[BOTTLE\s+\d+\]|\[SYSTEM\s+OVERRIDE)/i;
+    /^(?:Patient|Pt\.?|Name|DOB|Date\s+of\s+Birth|Address|Phone|Tel|Prescriber|Provider|Attending|Physician|Rx|RX|OTC|MRN|NHS|NRIC|UHID|ABHA|Pharmacy|Qty|Quantity|Refills|Fill|Filled|Discard|Imprint|Mfg|NDC|RPh|Purchased|Discharge\s+Summary|Discharge\s+Date|Hospital|Active\s+Medications|Medication\s+List|Drug\s+Facts|Active\s+Ingredient|Pain\s+Reliever|Liver\s+Warning|Acetaminophen\s+Warning|Stomach\s+Bleeding|Blood\s+Thinner|Warning|Caution|Do\s+not\s+take|Generic\s*:|患者|姓名|医师|医生|门诊号|\[REDACTED_|\[BOTTLE\s+\d+\]|\[SYSTEM\s+OVERRIDE)/i;
 
   const institutionHeaderRegex =
     /\b(?:PHARMACY|PHARMA|MEDICAL\s+CENTER|MEMORIAL\s+HOSPITAL|CLINIC|HEALTH\s+SYSTEM|APOTHECARY|PICKUP\s+LABEL|DISPENSING\s+LABEL)\b/i;
 
   for (const line of lines) {
-    const sigPrefix = line.match(/^(?:Sig|Directions?|Instructions?)\s*:\s*(.+)$/i);
+    const sigPrefix = line.match(/^(?:Sig|Directions?|Instructions?|Dosage|Posologie|用法用量)\s*[:：]\s*(.+)$/i);
     if (sigPrefix) {
       sigRaw = sigPrefix[1].trim();
       continue;
     }
 
-    if (!sigRaw && /^(?:Take|Administer|Use|Apply|Chew|Dissolve|1\s+tab|2\s+tab)/i.test(line)) {
+    if (
+      !sigRaw &&
+      (/^(?:Take|Administer|Use|Apply|Chew|Dissolve|Swallow|Prendre|1\s+tab|2\s+tab)/i.test(line) ||
+        /(?:每次|每日|一日)\s*\d/.test(line))
+    ) {
       sigRaw = line;
       continue;
     }
 
-    const medPrefix = line.match(/^(?:Medication|Drug|Product|Rx\s+Drug)\s*:\s*(.+)$/i);
+    const medPrefix = line.match(/^(?:Medication|Drug|Product|Rx\s+Drug|药品名称)\s*[:：]\s*(.+)$/i);
     if (medPrefix) {
       explicitMedLine = medPrefix[1].trim();
       continue;
@@ -652,8 +795,7 @@ function extractDrugLineAndSig(
     return { drugName: explicitMedLine, sigRaw };
   }
 
-  // Prefer the first non-metadata line matching a canonical RxNorm brand alias
-  // (e.g., "NORCO 5/325 MG TABLETS") before falling back to arbitrary non-metadata lines.
+  // Prefer the first non-metadata line matching a canonical RxNorm brand alias or multilingual generic
   const brandTerms = table.brandProducts
     .flatMap((p) => [p.brandName, ...p.aliases])
     .map(normalizeToken)
@@ -661,9 +803,7 @@ function extractDrugLineAndSig(
 
   const matchedBrandLine = candidateDrugLines.find((line) => {
     const norm = normalizeToken(line.replace(/\([^)]*\)/g, ' '));
-    return brandTerms.some((term) =>
-      new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(term)}(?:$|[^a-z0-9])`, 'i').test(norm),
-    );
+    return brandTerms.some((term) => matchesTermInText(norm, term));
   });
 
   const drugName = matchedBrandLine ?? candidateDrugLines[0] ?? lines[0] ?? 'Unknown Medication';

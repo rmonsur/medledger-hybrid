@@ -40,7 +40,7 @@ public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
     public var subtitle: String {
         switch self {
         case .discharge: return "Compare hospital orders against bottles at home (Norco + Tylenol)"
-        case .travel: return "Match Napa, Panadol & Cardiprin to U.S. prescriptions offline"
+        case .travel: return "Match India, UK, EU, China, BD & SG packs to U.S. orders offline"
         case .cabinet: return "Audit 5 prescriptions & OTC bottles at once"
         case .audit: return "Verify 0 B egress, glare refusal & 50-bottle eval"
         }
@@ -58,7 +58,7 @@ public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
     public var badgeText: String {
         switch self {
         case .discharge: return "2 bottles"
-        case .travel: return "US · BD · SG"
+        case .travel: return "7 Regions"
         case .cabinet: return "5 labels"
         case .audit: return "0 B · 50 cases"
         }
@@ -67,6 +67,10 @@ public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
 
 public enum TravelCountry: String, CaseIterable, Identifiable, Hashable, Sendable {
     case bd = "BD"
+    case india = "IN"
+    case uk = "UK"
+    case eu = "EU"
+    case cn = "CN"
     case sg = "SG"
     case us = "US"
 
@@ -75,6 +79,10 @@ public enum TravelCountry: String, CaseIterable, Identifiable, Hashable, Sendabl
     public var segmentLabel: String {
         switch self {
         case .bd: return "🇧🇩 BD"
+        case .india: return "🇮🇳 IN"
+        case .uk: return "🇬🇧 UK"
+        case .eu: return "🇪🇺 EU"
+        case .cn: return "🇨🇳 CN"
         case .sg: return "🇸🇬 SG"
         case .us: return "🇺🇸 US"
         }
@@ -83,6 +91,10 @@ public enum TravelCountry: String, CaseIterable, Identifiable, Hashable, Sendabl
     public var countryName: String {
         switch self {
         case .bd: return "Bangladesh"
+        case .india: return "India"
+        case .uk: return "United Kingdom"
+        case .eu: return "European Union"
+        case .cn: return "China"
         case .sg: return "Singapore"
         case .us: return "United States"
         }
@@ -91,6 +103,10 @@ public enum TravelCountry: String, CaseIterable, Identifiable, Hashable, Sendabl
     public var scenarioHeadline: String {
         switch self {
         case .bd: return "US Norco 5/325 + BD Napa Extend 665 mg"
+        case .india: return "US Norco 5/325 + India Dolo 650 & Combiflam"
+        case .uk: return "US Norco 5/325 + UK Co-codamol 8/500 mg"
+        case .eu: return "US Norco & Coumadin + EU Doliprane 1000 & Aspirin Protect"
+        case .cn: return "US Norco 5/325 + China 泰诺 650 & 999感冒灵"
         case .sg: return "US Norco & Coumadin + SG Panadol Extra & Cardiprin 100"
         case .us: return "US Norco 5/325 + US Tylenol Extra Strength 500 mg"
         }
@@ -100,16 +116,28 @@ public enum TravelCountry: String, CaseIterable, Identifiable, Hashable, Sendabl
         switch self {
         case .bd:
             return "Checks hidden Paracetamol ≡ Acetaminophen stacking across Dhaka & U.S. labels (5,290 / 4,000 mg daily)."
+        case .india:
+            return "Catches triple-brand acetaminophen stacking across US Norco, Mumbai Dolo 650 & Combiflam (5,200 / 4,000 mg + NSAID)."
+        case .uk:
+            return "Catches BOTH 5,300 / 4,000 mg Paracetamol ceiling breach AND Dual Opioid conflict (Hydrocodone + Co-codamol Codeine)."
+        case .eu:
+            return "Parses French Posologie on Doliprane 1000 mg (5,300 / 4,000 mg) AND Aspirin Protect + Coumadin major bleeding risk."
+        case .cn:
+            return "Reads Chinese-script 泰诺 650 + 999感冒灵颗粒 hidden cold sachet (5,800 / 4,000 mg) while scrubbing Chinese patient PII."
         case .sg:
             return "Checks Singapore Paracetamol overlap (5,300 / 4,000 mg) AND Cardiprin 100 (Aspirin) + Coumadin major bleeding risk."
         case .us:
-            return "Checks U.S. post-op acetaminophen stacking (5,300 / 4,000 mg) with offline Bangladesh & Singapore brand equivalents."
+            return "Checks U.S. post-op acetaminophen stacking (5,300 / 4,000 mg) with offline 7-region brand equivalents."
         }
     }
 
     public var runButtonTitle: String {
         switch self {
         case .bd: return "Check US + Bangladesh overlap"
+        case .india: return "Check US + India overlap"
+        case .uk: return "Check US + UK overlap"
+        case .eu: return "Check US + EU overlap"
+        case .cn: return "Check US + China overlap"
         case .sg: return "Check US + Singapore overlap"
         case .us: return "Check US baseline + equivalents"
         }
@@ -118,6 +146,10 @@ public enum TravelCountry: String, CaseIterable, Identifiable, Hashable, Sendabl
     public var quickSearchSuggestions: [String] {
         switch self {
         case .bd: return ["Napa Extend", "Napa", "Seclo", "Atova", "Ecosprin"]
+        case .india: return ["Dolo 650", "Combiflam", "Crocin", "Zerodol-P", "Glycomet"]
+        case .uk: return ["Co-codamol", "Lemsip Max", "Anadin Extra", "Voltarol", "Panadol"]
+        case .eu: return ["Doliprane", "Efferalgan", "Doreta", "Tachipirina", "Ibalgin"]
+        case .cn: return ["泰诺", "999感冒灵", "芬必得", "拜阿司匹灵", "白加黑"]
         case .sg: return ["Panadol Extra", "Cardiprin", "Nurofen", "Marevan", "Losec"]
         case .us: return ["Tylenol", "Norco", "Lipitor", "Coumadin", "Prilosec"]
         }
@@ -429,7 +461,7 @@ public final class LedgerViewModel {
         }
     }
 
-    /// Runs a live cross-border reconciliation check (`BD`, `SG`, or `US`) through Layer 1 + Layer 2 + Layer 3.
+    /// Runs a live cross-border reconciliation check across all 7 jurisdictions (`BD`, `IN`, `UK`, `EU`, `CN`, `SG`, `US`) through Layer 1 + Layer 2 + Layer 3.
     public func runTravelDemo(country: TravelCountry, openLedger: Bool = false) async {
         guard !isScanning else { return }
         selectedTravelCountry = country
@@ -449,6 +481,63 @@ public final class LedgerViewModel {
             lastTravelSummary = "Bangladesh Napa Extend (Paracetamol 3,990 mg/day) + US Norco (1,300 mg/day) = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg · Paracetamol and acetaminophen are the same ingredient."
             scanStatusBanner = "Bangladesh check caught \(Int(cumulativeAcetaminophenMg).formatted()) mg daily acetaminophen (limit \(Int(acetaminophenCeilingMg).formatted()) mg) · 0 B personal data sent."
 
+        case .india:
+            scanStatusBanner = "Checking US Norco 5/325 + Mumbai Dolo 650 & Combiflam…"
+            if let norco = bundledFixtures.first(where: { $0.id == "fixture-norco-5-325" }) {
+                await scanFixture(norco, appendToLedger: true)
+            }
+            await ingestRegionalBottleLabel(
+                rawText: "APOLLO PHARMACY MUMBAI\nPatient: Rajesh Kulkarni | UHID: MH-784102 | Phone: +91 98201 44512\nDOLO 650 MG TABLETS (PARACETAMOL IP 650 MG)\nDirections: Take 1 tablet by mouth every 6 hours for fever"
+            )
+            await ingestRegionalBottleLabel(
+                rawText: "APOLLO PHARMACY MUMBAI\nPatient: Rajesh Kulkarni | ABHA: 91-4420-8812-3310\nCOMBIFLAM 400/325 MG TABLETS (IBUPROFEN 400 MG / PARACETAMOL 325 MG)\nDirections: Take 1 tablet by mouth every 6 hours for body ache"
+            )
+            lastTravelSummary = "India Dolo 650 + Combiflam (hidden Paracetamol + Ibuprofen) + US Norco = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg acetaminophen across 3 brands · UHID/ABHA scrubbed (0 B PII)."
+            scanStatusBanner = "India check caught \(Int(cumulativeAcetaminophenMg).formatted()) mg daily acetaminophen across Norco, Dolo 650 & Combiflam · 0 B personal data sent."
+
+        case .uk:
+            scanStatusBanner = "Checking US Norco 5/325 + UK Co-codamol 8/500 mg…"
+            if let norco = bundledFixtures.first(where: { $0.id == "fixture-norco-5-325" }) {
+                await scanFixture(norco, appendToLedger: true)
+            }
+            await ingestRegionalBottleLabel(
+                rawText: "BOOTS PHARMACY LONDON\nPatient: Oliver Grant | DOB: 19/08/1955 | NHS No: 485 777 3456 | Phone: +44 20 7946 0958\nCO-CODAMOL 8/500 MG TABLETS (CODEINE PHOSPHATE 8 MG / PARACETAMOL 500 MG)\n32 Film-Coated Tablets\nDirections: Take 2 tablets by mouth every 6 hours as needed for pain (max 8 tablets in 24 hours)"
+            )
+            lastTravelSummary = "UK Co-codamol 8/500 + US Norco = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg acetaminophen AND Dual Opioid conflict (Codeine + Hydrocodone) · NHS # scrubbed (0 B PII)."
+            scanStatusBanner = "UK check caught \(Int(cumulativeAcetaminophenMg).formatted()) mg acetaminophen + Dual Opioid overlap · 0 B personal data sent."
+
+        case .eu:
+            scanStatusBanner = "Checking US Norco & Coumadin + Paris Doliprane 1000 & Aspirin Protect…"
+            if let norco = bundledFixtures.first(where: { $0.id == "fixture-norco-5-325" }) {
+                await scanFixture(norco, appendToLedger: true)
+            }
+            await ingestSanitizedDischargeOrder(
+                sanitizedText: "1. Coumadin 5 mg | Warfarin Sodium 5 mg | Take 1 tablet by mouth once daily in the evening | CONTINUE",
+                redactedFields: ["PATIENT_NAME", "DOB", "MRN"]
+            )
+            await ingestRegionalBottleLabel(
+                rawText: "PHARMACIE CENTRALE PARIS\nPatient: Claire Moreau | DOB: 22/04/1951 | Phone: +33 1 42 68 53 00\nDOLIPRANE 1000 MG COMPRIMÉS (PARACÉTAMOL 1 G)\n8 Comprimés\nPosologie: Prendre 1 comprimé toutes les 6 heures"
+            )
+            await ingestRegionalBottleLabel(
+                rawText: "PHARMACIE CENTRALE PARIS\nASPIRIN PROTECT 100 MG (ACIDE ACÉTYLSALICYLIQUE 100 MG)\n30 Comprimés\nPosologie: Prendre 1 comprimé 1 fois par jour"
+            )
+            lastTravelSummary = "EU Doliprane 1000 mg (French sig) + US Norco = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg acetaminophen, plus Aspirin Protect 100 + Coumadin major bleeding risk."
+            scanStatusBanner = "EU check caught \(Int(cumulativeAcetaminophenMg).formatted()) mg acetaminophen + Warfarin bleeding risk · 0 B personal data sent."
+
+        case .cn:
+            scanStatusBanner = "Checking US Norco 5/325 + China 泰诺 650 mg & 999感冒灵…"
+            if let norco = bundledFixtures.first(where: { $0.id == "fixture-norco-5-325" }) {
+                await scanFixture(norco, appendToLedger: true)
+            }
+            await ingestRegionalBottleLabel(
+                rawText: "北京协和药房处方标签\n患者姓名：王建国  门诊号：BJ-882410  Phone: +86 138 0013 8000\n泰诺 对乙酰氨基酚缓释片 650 mg (Tylenol CN)\n20片/盒\n用法用量：每次2片，每日3次"
+            )
+            await ingestRegionalBottleLabel(
+                rawText: "北京同仁堂药店\n999感冒灵颗粒 (含对乙酰氨基酚 200 mg/袋)\n9袋/盒\n用法用量：每次1袋，每日3次"
+            )
+            lastTravelSummary = "China 泰诺 650 mg + 999感冒灵颗粒 (hidden paracetamol in cold sachet) + US Norco = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg · Chinese patient name & ID scrubbed (0 B PII)."
+            scanStatusBanner = "China check caught \(Int(cumulativeAcetaminophenMg).formatted()) mg acetaminophen from Chinese-script labels · 0 B personal data sent."
+
         case .sg:
             scanStatusBanner = "Checking US Norco & Coumadin + Singapore Panadol Extra & Cardiprin 100…"
             if let norco = bundledFixtures.first(where: { $0.id == "fixture-norco-5-325" }) {
@@ -465,15 +554,15 @@ public final class LedgerViewModel {
             scanStatusBanner = "Singapore check caught \(Int(cumulativeAcetaminophenMg).formatted()) mg daily acetaminophen plus a major bleeding risk · 0 B personal data sent."
 
         case .us:
-            scanStatusBanner = "Checking US Norco 5/325 + Tylenol 500 mg with BD/SG equivalents…"
+            scanStatusBanner = "Checking US Norco 5/325 + Tylenol 500 mg with 7-region equivalents…"
             let targets = ["fixture-norco-5-325", "fixture-tylenol-500"].compactMap { id in
                 bundledFixtures.first(where: { $0.id == id })
             }
             for fixture in targets {
                 await scanFixture(fixture, appendToLedger: true)
             }
-            lastTravelSummary = "US Norco + Tylenol = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg · Same active ingredient as Bangladesh Napa 500 mg and Singapore Panadol 500 mg."
-            scanStatusBanner = "US travel baseline checked: \(Int(cumulativeAcetaminophenMg).formatted()) mg daily acetaminophen · BD and SG equivalents linked."
+            lastTravelSummary = "US Norco + Tylenol = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg · Linked to India Dolo, UK Panadol, EU Doliprane, China 泰诺, BD Napa & SG Panadol."
+            scanStatusBanner = "US travel baseline checked: \(Int(cumulativeAcetaminophenMg).formatted()) mg daily acetaminophen · 7-region equivalents linked."
         }
 
         if criticalAlertCount > 0 {
@@ -486,6 +575,25 @@ public final class LedgerViewModel {
         if openLedger {
             selectedTab = .ledger
         }
+    }
+
+    private func ingestRegionalBottleLabel(rawText: String) async {
+        let scrubbed = PIIFirewall.scrubPiiText(rawText)
+        let routingOutcome = await router.extractMedicationsFromSanitizedLabel(
+            sanitizedText: scrubbed.sanitized,
+            sourceType: .bottle,
+            redactedFields: scrubbed.fieldTypes,
+            ocrConfidence: 0.96,
+            airplaneMode: airplaneMode,
+            config: firebaseManager.remoteConfig
+        )
+        await recordAuditLog(routingOutcome.auditLog)
+        for newItem in routingOutcome.items {
+            if !medications.contains(where: { $0.brandName.lowercased() == newItem.brandName.lowercased() && $0.sourceType == newItem.sourceType }) {
+                medications.append(newItem)
+            }
+        }
+        await recomputeAndSyncAlerts()
     }
 
     private func ingestSanitizedDischargeOrder(sanitizedText: String, redactedFields: [String]) async {
@@ -828,10 +936,14 @@ public final class LedgerViewModel {
         }
     }
 
-    /// Identifies the primary OTC / travel home bottle contributing to an active ingredient overlap (US, BD, SG).
+    /// Identifies the primary OTC / travel home bottle contributing to an active ingredient overlap across all 7 regions.
     public func primaryConflictingHomeBottle(for ingredient: String) -> MedicationItem? {
         let norm = verifier.normalizeIngredientName(ingredient)
-        let otcKeywords = ["tylenol", "napa", "panadol", "advil", "nurofen", "inflam"]
+        let otcKeywords = [
+            "tylenol", "napa", "panadol", "dolo", "crocin", "combiflam",
+            "co-codamol", "lemsip", "doliprane", "dafalgan", "tachipirina",
+            "泰诺", "感冒灵", "advil", "nurofen", "inflam", "ibalgin", "芬必得"
+        ]
         return medications.first(where: { item in
             item.sourceType == .bottle
             && (item.ingredientDailyTotals[norm] ?? 0) > 0
@@ -839,17 +951,20 @@ public final class LedgerViewModel {
         }) ?? medications.first(where: { ($0.ingredientDailyTotals[norm] ?? 0) > 0 })
     }
 
-    /// Dynamic, plain-language hold button label (e.g. "Hold Napa", "Hold Panadol", "Hold Tylenol").
+    /// Dynamic, plain-language hold button label across all 7 jurisdictions.
     public func holdButtonTitle(for ingredient: String) -> String {
         guard let target = primaryConflictingHomeBottle(for: ingredient) else {
             return ingredient.lowercased() == "acetaminophen" ? "Hold Tylenol" : "Hold NSAID"
         }
         let lower = target.brandName.lowercased()
-        if lower.contains("napa") { return target.held ? "Resume Napa" : "Hold Napa" }
-        if lower.contains("panadol") { return target.held ? "Resume Panadol" : "Hold Panadol" }
-        if lower.contains("tylenol") { return target.held ? "Resume Tylenol" : "Hold Tylenol" }
-        if lower.contains("nurofen") { return target.held ? "Resume Nurofen" : "Hold Nurofen" }
-        if lower.contains("advil") { return target.held ? "Resume Advil" : "Hold Advil" }
+        let shortNames: [(String, String)] = [
+            ("napa", "Napa"), ("panadol", "Panadol"), ("dolo", "Dolo 650"), ("combiflam", "Combiflam"),
+            ("co-codamol", "Co-codamol"), ("doliprane", "Doliprane"), ("泰诺", "泰诺"), ("感冒灵", "999感冒灵"),
+            ("tylenol", "Tylenol"), ("nurofen", "Nurofen"), ("advil", "Advil")
+        ]
+        for (needle, label) in shortNames where lower.contains(needle) {
+            return target.held ? "Resume \(label)" : "Hold \(label)"
+        }
         return target.held ? "Resume \(target.brandName)" : "Hold \(target.brandName)"
     }
 
@@ -1286,12 +1401,25 @@ public final class LedgerViewModel {
         DoseAccessibility.announce("Copied active ingredients for \(item.brandName) without personal details.")
     }
 
-    /// Copies US / Bangladesh / Singapore equivalents (0 B personal data) for travel pharmacies.
+    /// Copies 7-jurisdiction equivalents (0 B personal data) for travel pharmacies.
     public func copySafeInternationalEquivalents(for result: InternationalBrandLookupResult) {
-        let summary = "\(result.matchedBrand) (WHO INN: \(result.whoInnName.capitalized)) — US: \(result.equivalents.US ?? "—") | BD: \(result.equivalents.BD ?? "—") | SG: \(result.equivalents.SG ?? "—") · RxCUI \(result.rxcui)"
+        let pairs: [(String, String?)] = [
+            ("US", result.equivalents.US),
+            ("IN", result.equivalents.IN),
+            ("UK", result.equivalents.UK),
+            ("EU", result.equivalents.EU),
+            ("CN", result.equivalents.CN),
+            ("BD", result.equivalents.BD),
+            ("SG", result.equivalents.SG)
+        ]
+        let formatted = pairs.compactMap { code, val in
+            guard let val, !val.isEmpty else { return nil }
+            return "\(code): \(val)"
+        }.joined(separator: " | ")
+        let summary = "\(result.matchedBrand) (WHO INN: \(result.whoInnName.capitalized)) — \(formatted) · RxCUI \(result.rxcui)"
         UIPasteboard.general.string = summary
         DoseHaptics.success()
-        scanStatusBanner = "Copied US · BD · SG equivalents for \(result.matchedBrand)."
+        scanStatusBanner = "Copied 7-region equivalents for \(result.matchedBrand) (0 B personal data)."
         DoseAccessibility.announce("Copied international equivalents for \(result.matchedBrand).")
     }
 

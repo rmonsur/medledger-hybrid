@@ -45,7 +45,7 @@ public struct TravelModeView: View {
         }
     }
 
-    // MARK: - SwiftPieces GlassSegments Country Selector (`BD · SG · US`)
+    // MARK: - 7-Jurisdiction Compact Scrollable Selector (Fits 375pt iPhone SE cleanly)
 
     private var countrySelectorHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -53,19 +53,44 @@ public struct TravelModeView: View {
                 Text("Compare foreign pharmacy packs offline")
                     .font(.headline)
                     .foregroundStyle(DoseTheme.ink)
-                Text("Resolves WHO INN generic names across U.S., Bangladesh, and Singapore labels in under 1 ms with 0 B network egress.")
+                Text("Resolves WHO INN generic names across 7 jurisdictions (US, IN, UK, EU, CN, BD & SG) in under 1 ms with 0 B network egress.")
                     .font(.caption)
                     .foregroundStyle(DoseTheme.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            GlassSegments(
-                options: TravelCountry.allCases,
-                selection: $viewModel.selectedTravelCountry,
-                height: 42,
-                style: DosePiecesStyle.segments
-            ) { country in
-                country.segmentLabel
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(TravelCountry.allCases) { country in
+                        let isSelected = viewModel.selectedTravelCountry == country
+                        Button {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.85)) {
+                                viewModel.selectedTravelCountry = country
+                            }
+                        } label: {
+                            Text(country.segmentLabel)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(isSelected ? .white : DoseTheme.ink)
+                                .padding(.horizontal, 12)
+                                .frame(height: 36)
+                                .background(
+                                    isSelected ? DoseTheme.accentSolid : DoseTheme.surface,
+                                    in: Capsule()
+                                )
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(
+                                            isSelected ? DoseTheme.accentSolid : DoseTheme.borderSubtle,
+                                            lineWidth: 1
+                                        )
+                                )
+                        }
+                        .buttonStyle(.elastic)
+                        .accessibilityLabel(country.countryName)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+                }
+                .padding(.vertical, 2)
             }
         }
     }
@@ -279,7 +304,7 @@ public struct TravelModeView: View {
                     Text("Brand equivalent finder")
                         .font(.headline)
                         .foregroundStyle(DoseTheme.ink)
-                    Text("Instant offline lookup across U.S., Bangladesh & Singapore brands")
+                    Text("Instant offline lookup across 7 jurisdictions (US · IN · UK · EU · CN · BD · SG)")
                         .font(.caption)
                         .foregroundStyle(DoseTheme.secondaryInk)
                 }
@@ -300,7 +325,7 @@ public struct TravelModeView: View {
                     .font(.subheadline)
                     .foregroundStyle(DoseTheme.secondaryInk)
                 TextField(
-                    "Search Napa, Panadol, Cardiprin, Seclo, Atova, Lipitor…",
+                    "Search Dolo, Co-codamol, Doliprane, 泰诺, Napa, Panadol…",
                     text: $viewModel.travelSearchQuery
                 )
                 .textInputAutocapitalization(.never)
@@ -351,7 +376,7 @@ public struct TravelModeView: View {
 
             // Instant equivalence cards
             if matches.isEmpty {
-                Text("No offline brand match for \"\(viewModel.travelSearchQuery)\". Try Napa, Panadol, Cardiprin, Seclo, Atova, Nurofen, Marevan, Losec, Tylenol, or Lipitor.")
+                Text("No offline brand match for \"\(viewModel.travelSearchQuery)\". Try Dolo 650, Combiflam, Co-codamol, Doliprane, 泰诺, 999感冒灵, Napa, Panadol, or Lipitor.")
                     .font(.caption)
                     .foregroundStyle(DoseTheme.secondaryInk)
                     .padding(16)
@@ -386,10 +411,26 @@ public struct TravelModeView: View {
                     .background(DoseTheme.softMint, in: Capsule())
             }
 
-            VStack(spacing: 6) {
-                equivalentRow(flag: "🇺🇸", code: "US", value: result.equivalents.US ?? "—", highlight: result.region == "US")
-                equivalentRow(flag: "🇧🇩", code: "BD", value: result.equivalents.BD ?? "—", highlight: result.region == "BD")
-                equivalentRow(flag: "🇸🇬", code: "SG", value: result.equivalents.SG ?? "—", highlight: result.region == "SG")
+            VStack(spacing: 5) {
+                equivalentRow(flag: "🇺🇸", code: "US", value: result.equivalents.US ?? "—", highlight: result.region == "US" || viewModel.selectedTravelCountry == .us)
+                if let val = result.equivalents.IN, !val.isEmpty {
+                    equivalentRow(flag: "🇮🇳", code: "IN", value: val, highlight: result.region == "IN" || viewModel.selectedTravelCountry == .india)
+                }
+                if let val = result.equivalents.UK, !val.isEmpty {
+                    equivalentRow(flag: "🇬🇧", code: "UK", value: val, highlight: result.region == "UK" || viewModel.selectedTravelCountry == .uk)
+                }
+                if let val = result.equivalents.EU, !val.isEmpty {
+                    equivalentRow(flag: "🇪🇺", code: "EU", value: val, highlight: result.region == "EU" || viewModel.selectedTravelCountry == .eu)
+                }
+                if let val = result.equivalents.CN, !val.isEmpty {
+                    equivalentRow(flag: "🇨🇳", code: "CN", value: val, highlight: result.region == "CN" || viewModel.selectedTravelCountry == .cn)
+                }
+                if let val = result.equivalents.BD, !val.isEmpty {
+                    equivalentRow(flag: "🇧🇩", code: "BD", value: val, highlight: result.region == "BD" || viewModel.selectedTravelCountry == .bd)
+                }
+                if let val = result.equivalents.SG, !val.isEmpty {
+                    equivalentRow(flag: "🇸🇬", code: "SG", value: val, highlight: result.region == "SG" || viewModel.selectedTravelCountry == .sg)
+                }
             }
 
             HStack {
@@ -412,11 +453,11 @@ public struct TravelModeView: View {
             Button {
                 viewModel.copySafeInternationalEquivalents(for: result)
             } label: {
-                Label("Copy US · BD · SG equivalents", systemImage: "doc.on.doc")
+                Label("Copy 7-region equivalents", systemImage: "doc.on.doc")
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(result.matchedBrand), WHO generic \(result.whoInnName). US equivalent \(result.equivalents.US ?? "none"). Bangladesh equivalent \(result.equivalents.BD ?? "none"). Singapore equivalent \(result.equivalents.SG ?? "none").")
+        .accessibilityLabel("\(result.matchedBrand), WHO generic \(result.whoInnName). US equivalent \(result.equivalents.US ?? "none"). India \(result.equivalents.IN ?? "none"). UK \(result.equivalents.UK ?? "none"). EU \(result.equivalents.EU ?? "none"). China \(result.equivalents.CN ?? "none"). Bangladesh \(result.equivalents.BD ?? "none"). Singapore \(result.equivalents.SG ?? "none").")
         .accessibilityAction(named: "Copy international equivalents") {
             viewModel.copySafeInternationalEquivalents(for: result)
         }

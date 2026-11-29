@@ -166,11 +166,27 @@ public struct InternationalEquivalents: Codable, Hashable, Sendable {
     public let US: String?
     public let BD: String?
     public let SG: String?
+    public let IN: String?
+    public let UK: String?
+    public let CN: String?
+    public let EU: String?
 
-    public init(US: String? = nil, BD: String? = nil, SG: String? = nil) {
+    public init(
+        US: String? = nil,
+        BD: String? = nil,
+        SG: String? = nil,
+        IN: String? = nil,
+        UK: String? = nil,
+        CN: String? = nil,
+        EU: String? = nil
+    ) {
         self.US = US
         self.BD = BD
         self.SG = SG
+        self.IN = IN
+        self.UK = UK
+        self.CN = CN
+        self.EU = EU
     }
 }
 
@@ -354,17 +370,29 @@ public struct MedicationItem: Codable, Identifiable, Hashable, Sendable {
         try container.encodeIfPresent(internationalEquivalents, forKey: .internationalEquivalents)
     }
 
-    /// Quiet single-line international equivalence caption (e.g. `BD · Paracetamol ≡ US Tylenol 8 HR · SG Panadol Extend`).
+    /// Quiet single-line international equivalence caption (e.g. `IN · Paracetamol ≡ US Tylenol · UK Panadol · EU Doliprane`).
     public var internationalEquivalencePillText: String? {
         guard let eq = internationalEquivalents else { return nil }
         let region = (originRegion ?? "US").uppercased()
         let inn = (whoInnName ?? genericIngredients.first?.name ?? "").capitalized
+        let candidates: [(String, String?)] = [
+            ("US", eq.US),
+            ("IN", eq.IN),
+            ("UK", eq.UK),
+            ("EU", eq.EU),
+            ("CN", eq.CN),
+            ("BD", eq.BD),
+            ("SG", eq.SG)
+        ]
         var peers: [String] = []
-        if region != "US", let us = eq.US, !us.isEmpty { peers.append("US \(us)") }
-        if region != "BD", let bd = eq.BD, !bd.isEmpty { peers.append("BD \(bd)") }
-        if region != "SG", let sg = eq.SG, !sg.isEmpty { peers.append("SG \(sg)") }
+        for (code, value) in candidates where code != region {
+            if let v = value, !v.isEmpty {
+                peers.append("\(code) \(v)")
+            }
+            if peers.count >= 3 { break }
+        }
         guard !peers.isEmpty else { return nil }
-        if region == "BD" || region == "SG" {
+        if isInternationalOrigin {
             return "\(region) · \(inn) ≡ \(peers.joined(separator: " · "))"
         }
         return "\(region) · \(inn) · \(peers.joined(separator: " · "))"
@@ -372,7 +400,7 @@ public struct MedicationItem: Codable, Identifiable, Hashable, Sendable {
 
     public var isInternationalOrigin: Bool {
         guard let r = originRegion?.uppercased() else { return false }
-        return r == "BD" || r == "SG"
+        return ["BD", "SG", "IN", "UK", "CN", "EU"].contains(r)
     }
 
     public var primarySummaryStrength: String {

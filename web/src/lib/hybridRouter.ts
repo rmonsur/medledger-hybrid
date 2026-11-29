@@ -1425,6 +1425,10 @@ interface CloudForeignBrandJson {
     US?: string;
     BD?: string;
     SG?: string;
+    IN?: string;
+    UK?: string;
+    CN?: string;
+    EU?: string;
   };
   strengthMg?: number;
   summary?: string;
@@ -1453,14 +1457,12 @@ function sanitizeCloudEquivalents(
   raw?: CloudForeignBrandJson['equivalents'],
 ): InternationalEquivalents {
   const clean: InternationalEquivalents = {};
-  if (typeof raw?.US === 'string' && raw.US.trim()) {
-    clean.US = redactTextPii(raw.US.trim()).sanitizedText;
-  }
-  if (typeof raw?.BD === 'string' && raw.BD.trim()) {
-    clean.BD = redactTextPii(raw.BD.trim()).sanitizedText;
-  }
-  if (typeof raw?.SG === 'string' && raw.SG.trim()) {
-    clean.SG = redactTextPii(raw.SG.trim()).sanitizedText;
+  const keys = ['US', 'BD', 'SG', 'IN', 'UK', 'CN', 'EU'] as const;
+  for (const key of keys) {
+    const val = raw?.[key];
+    if (typeof val === 'string' && val.trim()) {
+      clean[key] = redactTextPii(val.trim()).sanitizedText;
+    }
   }
   return clean;
 }
@@ -1534,6 +1536,10 @@ export async function resolveInternationalBrandHybrid(
       offlineMatch.equivalents.US ? `US: ${offlineMatch.equivalents.US}` : null,
       offlineMatch.equivalents.BD ? `BD: ${offlineMatch.equivalents.BD}` : null,
       offlineMatch.equivalents.SG ? `SG: ${offlineMatch.equivalents.SG}` : null,
+      offlineMatch.equivalents.IN ? `IN: ${offlineMatch.equivalents.IN}` : null,
+      offlineMatch.equivalents.UK ? `UK: ${offlineMatch.equivalents.UK}` : null,
+      offlineMatch.equivalents.CN ? `CN: ${offlineMatch.equivalents.CN}` : null,
+      offlineMatch.equivalents.EU ? `EU: ${offlineMatch.equivalents.EU}` : null,
     ].filter((part): part is string => Boolean(part));
 
     const summary = `${offlineMatch.brandName} (${offlineMatch.region}) contains WHO INN ${offlineMatch.whoInnName} (US canonical generic: ${offlineMatch.usGenericName}, ${offlineMatch.strengthMg} mg). Cross-border equivalents — ${equivParts.join(' · ')}. Verify with a licensed pharmacist before combining international packs.`;
@@ -1582,9 +1588,9 @@ export async function resolveInternationalBrandHybrid(
   if (!browserOffline && ai !== null && !/^Patient:\s*\[REDACTED_/i.test(safeQueryBrand)) {
     const prompt = [
       'You are an informational international pharmacy reference assistant (non-diagnostic).',
-      'Map the given foreign medication brand name and country region to its WHO INN active ingredient, canonical lowercase US generic name, typical single-unit strength in mg, and well-known equivalent brand names across US, BD (Bangladesh), and SG (Singapore).',
+      'Map the given foreign medication brand name and country region to its WHO INN active ingredient, canonical lowercase US generic name, typical single-unit strength in mg, and well-known equivalent brand names across US, BD (Bangladesh), SG (Singapore), IN (India), UK (United Kingdom), CN (China), and EU (European Union).',
       `Input: ${wirePayload}`,
-      'Return ONLY valid JSON with shape: {"whoInnName":"...","usGenericName":"...","equivalents":{"US":"...","BD":"...","SG":"..."},"strengthMg":500,"summary":"1-2 sentence non-diagnostic equivalence summary reminding the caregiver to confirm with a licensed pharmacist."}',
+      'Return ONLY valid JSON with shape: {"whoInnName":"...","usGenericName":"...","equivalents":{"US":"...","BD":"...","SG":"...","IN":"...","UK":"...","CN":"...","EU":"..."},"strengthMg":500,"summary":"1-2 sentence non-diagnostic equivalence summary reminding the caregiver to confirm with a licensed pharmacist."}',
     ].join('\n');
 
     assertZeroPii(prompt);
@@ -1650,7 +1656,7 @@ export async function resolveInternationalBrandHybrid(
   }
 
   // Step 4: Honest Offline Fallback (0 B egress)
-  const fallbackSummary = `"${safeQueryBrand}" (${region}) was not found in the bundled offline US/BD/SG WHO INN table while offline. Reconnect for cloud brand resolution or verify the printed generic ingredient on the box with a licensed pharmacist before combining medications.`;
+  const fallbackSummary = `"${safeQueryBrand}" (${region}) was not found in the bundled offline 7-region (US/IN/UK/EU/CN/BD/SG) WHO INN table while offline. Reconnect for cloud brand resolution or verify the printed generic ingredient on the box with a licensed pharmacist before combining medications.`;
   assertZeroPii(fallbackSummary);
 
   const auditLog = await createChainedAuditLog({

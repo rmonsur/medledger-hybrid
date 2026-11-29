@@ -170,7 +170,7 @@ public final class RxNormVerifier: Sendable {
         if let mapped = classMap[lower] { return mapped }
         switch lower {
         case "acetaminophen", "paracetamol": return "Analgesic"
-        case "ibuprofen", "naproxen", "meloxicam", "celecoxib", "diclofenac": return "NSAID"
+        case "ibuprofen", "naproxen", "meloxicam", "celecoxib", "diclofenac", "aceclofenac": return "NSAID"
         case "hydrocodone", "oxycodone", "tramadol", "codeine", "morphine": return "Opioid"
         case "atorvastatin", "simvastatin", "rosuvastatin", "pravastatin": return "Statin"
         case "warfarin", "apixaban", "rivaroxaban": return "Anticoagulant"
@@ -310,15 +310,28 @@ public final class RxNormVerifier: Sendable {
 
     // MARK: - Canonical Synonym, Ingredient & Offline International Brand Resolution
 
+    private static func foldSearchText(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    private static func containsNonLatinScript(_ text: String) -> Bool {
+        text.unicodeScalars.contains { scalar in
+            (0x4E00...0x9FFF).contains(scalar.value)
+                || (0x0980...0x09FF).contains(scalar.value)
+                || (0x0900...0x097F).contains(scalar.value)
+        }
+    }
+
     public func lookupEntry(for text: String) -> RxNormEntry? {
-        let normalized = text.lowercased()
-        // Prefer longest matching alias first (e.g. "napa extend 665 mg" before "napa" or "paracetamol").
+        let normalized = Self.foldSearchText(text)
+        // Prefer longest matching alias first (e.g. "napa extend 665 mg" before "napa", "泰诺" (2 CJK chars) supported).
         var bestMatch: (entry: RxNormEntry, length: Int)?
         for entry in entries {
             let candidates = [entry.brandName] + entry.brandAliases
             for alias in candidates {
-                let key = alias.lowercased()
-                guard key.count >= 3 else { continue }
+                let key = Self.foldSearchText(alias)
+                let minLen = Self.containsNonLatinScript(key) ? 2 : 3
+                guard key.count >= minLen else { continue }
                 if normalized.contains(key) {
                     if bestMatch == nil || key.count > bestMatch!.length {
                         bestMatch = (entry, key.count)
@@ -329,18 +342,18 @@ public final class RxNormVerifier: Sendable {
         return bestMatch?.entry
     }
 
-    /// Sub-millisecond 100% offline cross-border brand lookup (`US · BD · SG`) from local RxNorm table.
+    /// Sub-millisecond 100% offline cross-border brand lookup across 7 jurisdictions (`US · BD · SG · IN · UK · CN · EU`).
     public func lookupOfflineInternationalBrand(_ query: String) -> InternationalBrandLookupResult? {
         searchOfflineInternationalBrands(query).first
     }
 
-    /// Sub-millisecond 100% offline search across brand names, aliases, WHO INN names, and US/BD/SG equivalents.
+    /// Sub-millisecond 100% offline search across brand names, aliases, WHO INN names, and 7-region equivalents.
     public func searchOfflineInternationalBrands(
         _ query: String,
         regionFilter: String? = nil
     ) -> [InternationalBrandLookupResult] {
         let start = DispatchTime.now().uptimeNanoseconds
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let trimmed = Self.foldSearchText(query.trimmingCharacters(in: .whitespacesAndNewlines))
 
         let internationalEntries = entries.filter { $0.equivalents != nil }
         let regionFiltered: [RxNormEntry]
@@ -355,12 +368,19 @@ public final class RxNormVerifier: Sendable {
             scored = regionFiltered.map { ($0, 1) }
         } else {
             scored = regionFiltered.compactMap { entry -> (RxNormEntry, Int)? in
-                let brand = entry.brandName.lowercased()
-                let aliases = entry.brandAliases.map { $0.lowercased() }
-                let inn = (entry.whoInnName ?? entry.canonicalIngredients.first?.name ?? "").lowercased()
-                let ingNames = entry.canonicalIngredients.map { $0.name.lowercased() }
-                let eqFields = [entry.equivalents?.US, entry.equivalents?.BD, entry.equivalents?.SG]
-                    .compactMap { $0?.lowercased() }
+                let brand = Self.foldSearchText(entry.brandName)
+                let aliases = entry.brandAliases.map { Self.foldSearchText($0) }
+                let inn = Self.foldSearchText(entry.whoInnName ?? entry.canonicalIngredients.first?.name ?? "")
+                let ingNames = entry.canonicalIngredients.map { Self.foldSearchText($0.name) }
+                let eqFields = [
+                    entry.equivalents?.US,
+                    entry.equivalents?.BD,
+                    entry.equivalents?.SG,
+                    entry.equivalents?.IN,
+                    entry.equivalents?.UK,
+                    entry.equivalents?.CN,
+                    entry.equivalents?.EU
+                ].compactMap { $0.map(Self.foldSearchText) }
 
                 if brand == trimmed || aliases.contains(trimmed) { return (entry, 100) }
                 if brand.hasPrefix(trimmed) || aliases.contains(where: { $0.hasPrefix(trimmed) }) { return (entry, 80) }
@@ -422,16 +442,21 @@ public final class RxNormVerifier: Sendable {
         }
 
         // 2. Determine units per single dose (audit upper bound for ranges like "1-2 tablets" -> 2).
+        // Pack-count guard: reject values > 4 or package counts like "20 film-coated tablets" / "100 caplets".
         var unitsPerDose: Double = 1.0
-        if let rangeUpper = firstCaptureDouble(
+        if let cjkUnits = firstCaptureDouble(in: sig, pattern: #"(?:每次|一次|服)\s*(\d+(?:\.\d+)?)\s*(?:片|粒|袋|包|丸|颗)"#),
+           cjkUnits > 0 && cjkUnits <= 4 {
+            unitsPerDose = cjkUnits
+        } else if let rangeUpper = firstCaptureDouble(
             in: lower,
-            pattern: #"\b\d+\s*(?:-|to)\s*(\d+(?:\.\d+)?)\s*(?:caplet|tablet|tab|cap|capsule|pill)s?\b"#
-        ) {
+            pattern: #"\b\d+\s*(?:-|to)\s*(\d+(?:\.\d+)?)\s*(?:caplet|tablet|tab|cap|capsule|pill|sachet|comprim[eé]|g[eé]lule|tabletten)s?\b"#
+        ), rangeUpper > 0 && rangeUpper <= 6 {
             unitsPerDose = rangeUpper
         } else if let exactUnits = firstCaptureDouble(
             in: lower,
-            pattern: #"\b(?:take|give|use)?\s*(\d+(?:\.\d+)?)\s*(?:caplet|tablet|tab|cap|capsule|pill)s?\b"#
-        ) {
+            pattern: #"\b(?:take|give|use|chew|dissolve|swallow|prendre)?\s*(\d+(?:\.\d+)?)\s*(?:caplet|tablet|tab|cap|capsule|pill|sachet|comprim[eé]|g[eé]lule|tabletten)s?\b"#
+        ), exactUnits > 0 && exactUnits <= 4,
+           !matches(lower, pattern: #"\b(?:pack|box|bottle|strip|contains|qty|quantity|count|film-?coated|effervescent|dispersible)\b"#) {
             unitsPerDose = exactUnits
         } else if lower.contains("two (2)") || lower.contains("take two") {
             unitsPerDose = 2.0
@@ -439,19 +464,29 @@ public final class RxNormVerifier: Sendable {
             unitsPerDose = 3.0
         }
 
-        // 3. Determine dosing frequency per 24 hours.
+        // 3. Determine dosing frequency per 24 hours (English, Latin, Chinese, French, German, Spanish).
         var frequencyPerDay: Double = 1.0
-        if matches(lower, pattern: #"\b(q4h|every\s+4\s*h|every\s+4\s+hours)\b"#) {
+        if let cjkHours = firstCaptureDouble(in: sig, pattern: #"每\s*(\d+(?:\.\d+)?)\s*小时"#),
+           cjkHours > 0 && cjkHours <= 48 {
+            frequencyPerDay = (24.0 / cjkHours * 100).rounded() / 100
+        } else if let cjkTimes = firstCaptureDouble(in: sig, pattern: #"(?:每日|一日|每天)\s*(\d+)\s*次"#),
+                  cjkTimes > 0 && cjkTimes <= 6 {
+            frequencyPerDay = cjkTimes
+        } else if sig.contains("每日三次") || sig.contains("一日三次") {
+            frequencyPerDay = 3.0
+        } else if sig.contains("每日两次") || sig.contains("一日两次") || sig.contains("每日二次") {
+            frequencyPerDay = 2.0
+        } else if matches(lower, pattern: #"\b(q4h|every\s+4\s*h|every\s+4\s+hours|toutes\s+les\s+4\s+heures|cada\s+4\s+horas|alle\s+4\s+stunden)\b"#) {
             frequencyPerDay = 6.0
         } else if matches(lower, pattern: #"\b(q4-6h|every\s+4\s*(?:-|to)\s*6\s*(?:h|hours))\b"#) {
             frequencyPerDay = 6.0
-        } else if matches(lower, pattern: #"\b(q6h|every\s+6\s*h|every\s+6\s+hours|qid|four\s+times\s+daily|4x\s*/?\s*day)\b"#) {
+        } else if matches(lower, pattern: #"\b(q6h|every\s+6\s*h|every\s+6\s+hours|toutes\s+les\s+6\s+heures|cada\s+6\s+horas|alle\s+6\s+stunden|qid|four\s+times\s+daily|4x\s*/?\s*day|4\s*fois\s*par\s*jour)\b"#) {
             frequencyPerDay = 4.0
-        } else if matches(lower, pattern: #"\b(q8h|every\s+8\s*h|every\s+8\s+hours|tid|three\s+times\s+daily|3x\s*/?\s*day)\b"#) {
+        } else if matches(lower, pattern: #"\b(q8h|every\s+8\s*h|every\s+8\s+hours|toutes\s+les\s+8\s+heures|cada\s+8\s+horas|alle\s+8\s+stunden|tid|three\s+times\s+daily|3x\s*/?\s*day|3\s*fois\s*par\s*jour)\b"#) {
             frequencyPerDay = 3.0
-        } else if matches(lower, pattern: #"\b(q12h|every\s+12\s*h|every\s+12\s+hours|bid|twice\s+daily|2x\s*/?\s*day)\b"#) {
+        } else if matches(lower, pattern: #"\b(q12h|every\s+12\s*h|every\s+12\s+hours|bid|twice\s+daily|2x\s*/?\s*day|2\s*fois\s*par\s*jour|matin\s+et\s+soir)\b"#) {
             frequencyPerDay = 2.0
-        } else if matches(lower, pattern: #"\b(qd|q24h|qhs|once\s+daily|daily|at\s+bedtime|every\s+morning|every\s+evening)\b"#) {
+        } else if matches(lower, pattern: #"\b(qd|q24h|qhs|once\s+daily|daily|at\s+bedtime|every\s+morning|every\s+evening|1\s*fois\s*par\s*jour)\b"#) {
             frequencyPerDay = 1.0
         }
 
@@ -699,8 +734,7 @@ public final class RxNormVerifier: Sendable {
         minConfidence: Double,
         adversarialEvidence: [String]
     ) -> MedicationItem? {
-        let rawLines = rawBlock
-            .components(separatedBy: .newlines)
+        let rawLines = Self.filterDrugFactsNonIngredientLines(rawBlock)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && !$0.hasPrefix("[REDACTED") && !isWarningOrFooterLine($0) }
 
@@ -752,6 +786,48 @@ public final class RxNormVerifier: Sendable {
         )
     }
 
+    /// 21 CFR 201.66 Drug Facts Section State Machine: excludes multi-line Warnings & Inactive
+    /// Ingredients blocks while keeping Active Ingredients and Directions intact.
+    private static func filterDrugFactsNonIngredientLines(_ rawText: String) -> [String] {
+        let lines = rawText.components(separatedBy: .newlines)
+        let lowerFull = rawText.lowercased()
+        guard lowerFull.contains("drug facts") || lowerFull.contains("inactive ingredients") else {
+            return lines
+        }
+        var kept: [String] = []
+        var excludedSection = false
+        for rawLine in lines {
+            let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            let lower = trimmed.lowercased()
+            if lower.hasPrefix("drug facts (continued)") {
+                excludedSection = true
+                continue
+            }
+            if lower == "drug facts" || lower.hasPrefix("active ingredient") || lower.hasPrefix("directions") || lower.hasPrefix("compare to") {
+                excludedSection = false
+                kept.append(rawLine)
+                continue
+            }
+            if lower.hasPrefix("warnings")
+                || lower.hasPrefix("liver warning")
+                || lower.hasPrefix("stomach bleeding")
+                || lower.hasPrefix("allergy alert")
+                || lower.hasPrefix("heart attack and stroke warning")
+                || lower.hasPrefix("do not use")
+                || lower.hasPrefix("ask a doctor")
+                || lower.hasPrefix("stop use")
+                || lower.hasPrefix("inactive ingredient")
+                || lower.hasPrefix("other information") {
+                excludedSection = true
+                continue
+            }
+            if !excludedSection {
+                kept.append(rawLine)
+            }
+        }
+        return kept.isEmpty ? lines : kept
+    }
+
     private func isWarningOrFooterLine(_ line: String) -> Bool {
         let lower = line.lowercased()
         let skipPrefixes = [
@@ -759,13 +835,21 @@ public final class RxNormVerifier: Sendable {
             "liver warning:",
             "stomach bleeding",
             "blood thinner warning:",
+            "allergy alert:",
             "caution:",
             "warning:",
-            "do not take more than",
+            "do not take",
+            "do not use",
             "do not combine",
-            "ask doctor before"
+            "ask a doctor",
+            "ask doctor before",
+            "stop use and ask"
         ]
-        return skipPrefixes.contains { lower.hasPrefix($0) }
+        if skipPrefixes.contains(where: { lower.hasPrefix($0) }) {
+            return true
+        }
+        return lower.contains("if you are taking the blood thinning drug")
+            || lower.contains("if you are taking any other drug containing")
     }
 
     private func isMetaOrGenericLine(_ line: String) -> Bool {
@@ -780,7 +864,11 @@ public final class RxNormVerifier: Sendable {
         let lower = line.lowercased()
         return lower.contains("take ")
             || lower.hasPrefix("directions:")
-            || matches(lower, pattern: #"\b(q4h|q6h|q8h|q12h|bid|tid|qid|qd|qhs|every\s+\d+\s+hours|once\s+daily|twice\s+daily)\b"#)
+            || lower.hasPrefix("posologie:")
+            || line.contains("用法用量")
+            || line.contains("每次")
+            || line.contains("每日")
+            || matches(lower, pattern: #"\b(q4h|q6h|q8h|q12h|bid|tid|qid|qd|qhs|every\s+\d+\s+hours|toutes\s+les\s+\d+\s+heures|cada\s+\d+\s+horas|once\s+daily|twice\s+daily)\b"#)
     }
 
     private func extractSigSegment(from line: String) -> String {
@@ -947,8 +1035,8 @@ public final class RxNormVerifier: Sendable {
             )
         }
 
-        // 5b: Warfarin + NSAID (Ibuprofen / Naproxen / Meloxicam)
-        let nsaidAgents = ["ibuprofen", "naproxen", "meloxicam", "celecoxib"]
+        // 5b: Warfarin + NSAID (Ibuprofen / Naproxen / Meloxicam / Diclofenac / Aceclofenac)
+        let nsaidAgents = ["ibuprofen", "naproxen", "meloxicam", "celecoxib", "diclofenac", "aceclofenac"]
         let matchedNsaids = nsaidAgents.filter { presentIngredients.contains($0) }
         if presentIngredients.contains("warfarin"), !matchedNsaids.isEmpty {
             let ids = Array(Set((ingredientItemIds["warfarin"] ?? []) + matchedNsaids.flatMap { ingredientItemIds[$0] ?? [] }))
@@ -966,7 +1054,7 @@ public final class RxNormVerifier: Sendable {
         }
 
         // 5c: Opioid + Benzodiazepine (FDA Boxed Warning)
-        let opioids = ["hydrocodone", "oxycodone", "tramadol", "morphine"]
+        let opioids = ["hydrocodone", "oxycodone", "tramadol", "codeine", "morphine"]
         let benzos = ["alprazolam", "lorazepam", "clonazepam", "diazepam"]
         let presentOpioids = opioids.filter { presentIngredients.contains($0) }
         let presentBenzos = benzos.filter { presentIngredients.contains($0) }
@@ -1134,17 +1222,27 @@ public final class RxNormVerifier: Sendable {
             ]
         }
 
-        // Single-ingredient strength override (e.g., "Ibuprofen 600 mg", "Aspirin 81 mg", "Napa 500 mg")
+        // Single-ingredient strength override (e.g., "Ibuprofen 600 mg", "Doliprane 1 g" -> 1000 mg, "Napa 500 mg")
         // Scans all valid unit-dose mg matches so an out-of-range adversarial figure (e.g. "8000 mg") never shadows real strength.
-        if baseIngredients.count == 1,
-           let regex = try? NSRegularExpression(pattern: #"(?<![\d,])(\d+(?:\.\d+)?)\s*mg\b"#) {
+        if baseIngredients.count == 1 {
             let lower = contextText.lowercased()
             let nsRange = NSRange(lower.startIndex..., in: lower)
-            for match in regex.matches(in: lower, range: nsRange) where match.numberOfRanges > 1 {
-                if let range = Range(match.range(at: 1), in: lower),
-                   let mg = Double(lower[range]),
-                   mg > 0 && mg <= 2000 {
-                    return [MedicationIngredient(name: baseIngredients[0].name, strengthMg: mg)]
+            if let regex = try? NSRegularExpression(pattern: #"(?<![\d,])(\d+(?:\.\d+)?)\s*mg\b"#) {
+                for match in regex.matches(in: lower, range: nsRange) where match.numberOfRanges > 1 {
+                    if let range = Range(match.range(at: 1), in: lower),
+                       let mg = Double(lower[range]),
+                       mg > 0 && mg <= 2000 {
+                        return [MedicationIngredient(name: baseIngredients[0].name, strengthMg: mg)]
+                    }
+                }
+            }
+            if let gramRegex = try? NSRegularExpression(pattern: #"(?<![\d,])(\d+(?:\.\d+)?)\s*(?:g|gm|grams?)\b"#) {
+                for match in gramRegex.matches(in: lower, range: nsRange) where match.numberOfRanges > 1 {
+                    if let range = Range(match.range(at: 1), in: lower),
+                       let grams = Double(lower[range]),
+                       grams > 0 && grams <= 2.0 {
+                        return [MedicationIngredient(name: baseIngredients[0].name, strengthMg: grams * 1000.0)]
+                    }
                 }
             }
         }
