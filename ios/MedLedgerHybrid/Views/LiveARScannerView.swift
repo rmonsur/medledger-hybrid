@@ -117,14 +117,14 @@ public struct LiveARScannerView: View {
                     }
             }
 
-            // Subtle clinical viewfinder framing brackets
+            // Subtle clinical viewfinder framing brackets (fits compact 4.7" iPhone SE through iPhone 17 Pro Max)
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(
                     isProjectedCriticalBreach ? DoseTheme.danger.opacity(0.85) : DoseTheme.vibrantTeal.opacity(0.7),
                     style: StrokeStyle(lineWidth: 2, dash: [14, 8])
                 )
-                .padding(.horizontal, 20)
-                .padding(.vertical, 118)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 96)
                 .allowsHitTesting(false)
         }
     }
@@ -348,10 +348,12 @@ public struct LiveARScannerView: View {
                     Text("360° Cylindrical Coverage Ring")
                         .font(.caption.bold())
                         .foregroundStyle(.white)
-                    HStack(spacing: 6) {
-                        sectorChip("PHI Masked", done: cameraSession.phiMaskedCaptured)
-                        sectorChip("Drug & Strength", done: cameraSession.drugStrengthCaptured)
-                        sectorChip("Sig & Warnings", done: cameraSession.sigWarningsCaptured)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    HStack(spacing: 8) {
+                        sectorChip("PHI", done: cameraSession.phiMaskedCaptured, fullLabel: "Personal info hidden")
+                        sectorChip("Drug", done: cameraSession.drugStrengthCaptured, fullLabel: "Drug and strength captured")
+                        sectorChip("Dose", done: cameraSession.sigWarningsCaptured, fullLabel: "Dosing schedule and warnings captured")
                     }
                 }
                 Spacer()
@@ -403,15 +405,17 @@ public struct LiveARScannerView: View {
             .animation(.spring(response: 0.35), value: filled)
     }
 
-    private func sectorChip(_ title: String, done: Bool) -> some View {
+    private func sectorChip(_ title: String, done: Bool, fullLabel: String) -> some View {
         HStack(spacing: 3) {
             Image(systemName: done ? "checkmark.circle.fill" : "circle.dashed")
-                .font(.system(size: 8))
+                .font(.system(size: 9))
             Text(title)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .lineLimit(1)
         }
-        .foregroundStyle(done ? DoseTheme.vibrantTeal : .white.opacity(0.62))
+        .foregroundStyle(done ? DoseTheme.vibrantTeal : .white.opacity(0.68))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(fullLabel): \(done ? "complete" : "pending")")
     }
 
     private func fireCriticalDoublePulseHaptic() {

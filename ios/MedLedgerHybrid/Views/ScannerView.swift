@@ -329,8 +329,10 @@ public struct ScannerView: View {
                     maxSelectionCount: 3,
                     matching: .images
                 ) {
-                    Label("Choose 1–3 photos", systemImage: "photo.on.rectangle.angled")
+                    Label("1–3 photos", systemImage: "photo.on.rectangle.angled")
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .frame(maxWidth: .infinity)
                         .frame(height: 46)
                         .foregroundStyle(DoseTheme.accent)

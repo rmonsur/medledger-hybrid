@@ -234,14 +234,16 @@ public struct TravelModeView: View {
                 }
             }
 
-            HStack(spacing: 10) {
+            AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .center, spacing: 10) {
                 if isExceeded {
                     Button {
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
                             viewModel.togglePrimaryConflictingHomeBottleHeld(ingredient: "acetaminophen")
                         }
                     } label: {
                         Label(viewModel.holdButtonTitle(for: "acetaminophen"), systemImage: "pause.circle.fill")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.elastic(DosePiecesStyle.dangerButton))
@@ -251,6 +253,8 @@ public struct TravelModeView: View {
                     viewModel.selectedTab = .ledger
                 } label: {
                     Label("Open ledger", systemImage: "checklist")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.elastic(isExceeded ? DosePiecesStyle.softEmeraldButton : DosePiecesStyle.primaryButton))

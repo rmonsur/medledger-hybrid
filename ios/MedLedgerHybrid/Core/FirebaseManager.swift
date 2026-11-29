@@ -41,12 +41,6 @@ public final class FirebaseManager {
 
     private init() {}
 
-    isolated deinit {
-        itemsListener?.remove()
-        alertsListener?.remove()
-        auditLogsListener?.remove()
-    }
-
     // MARK: - Safe App Check + FirebaseApp Initialization
 
     /// Configures Firebase App Check BEFORE FirebaseApp.configure(), strictly when

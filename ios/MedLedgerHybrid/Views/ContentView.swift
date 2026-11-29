@@ -477,10 +477,10 @@ struct DoseStatusBar: View {
 
                     Text(
                         viewModel.isScanning
-                            ? "Checking locally…"
+                            ? "Checking…"
                             : (viewModel.airplaneMode
-                               ? "Airplane ON · 0 B"
-                               : "\(viewModel.totalPiiBytesSent) B private · \(viewModel.deviceTierStatus.prefersOnDevice ? "On-Device" : "Hybrid")")
+                               ? "Offline · 0 B"
+                               : "\(viewModel.totalPiiBytesSent) B private · \(viewModel.deviceTierStatus.prefersOnDevice ? "Local" : "Hybrid")")
                     )
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(
@@ -489,7 +489,7 @@ struct DoseStatusBar: View {
                             : (viewModel.airplaneMode ? DoseTheme.warningAmber : DoseTheme.accent)
                     )
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.75)
                 }
 
                 Spacer(minLength: 6)

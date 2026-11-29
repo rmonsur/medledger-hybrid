@@ -187,20 +187,21 @@ public final class HybridAIRouter: NSObject {
 
     public func currentDeviceTierStatus() -> DeviceTierStatus {
         #if canImport(FoundationModels)
-        switch FoundationModels.SystemLanguageModel.default.availability {
-        case .available:
-            return .appleFoundationAvailable
-        case .unavailable(.deviceNotEligible):
-            return .legacyInCloudFallback
-        case .unavailable(.appleIntelligenceNotEnabled),
-             .unavailable(.modelNotReady):
-            return .modelDownloadingOrDisabled
-        @unknown default:
-            return .legacyInCloudFallback
+        if #available(iOS 26.0, *) {
+            switch FoundationModels.SystemLanguageModel.default.availability {
+            case .available:
+                return .appleFoundationAvailable
+            case .unavailable(.deviceNotEligible):
+                return .legacyInCloudFallback
+            case .unavailable(.appleIntelligenceNotEnabled),
+                 .unavailable(.modelNotReady):
+                return .modelDownloadingOrDisabled
+            @unknown default:
+                return .legacyInCloudFallback
+            }
         }
-        #else
-        return .legacyInCloudFallback
         #endif
+        return .legacyInCloudFallback
     }
 
     // MARK: - Layer 2A: Strict On-Device / Hybrid Medication Label Extraction
@@ -548,44 +549,54 @@ public final class HybridAIRouter: NSObject {
 
     // MARK: - Modular Firebase AI Logic Calls (Verified for firebase-ios-sdk @ 12.19.3)
 
-    /// Strict On-Device session using FirebaseAI.SystemLanguageModel.default with NO tools attached.
+    /// Strict On-Device session using FirebaseAI.SystemLanguageModel.default with NO tools attached (iOS 26+ / iOS 27).
     private func runStrictOnDeviceSession(
         ai: FirebaseAI,
         prompt: String
     ) async throws -> String? {
+        guard #available(iOS 26.0, *) else { return nil }
         let session = ai.generativeModelSession(model: FirebaseAI.SystemLanguageModel.default)
         let response = try await session.respond(to: prompt)
         return response.content
     }
 
-    /// Hybrid inference session: on-device Apple Foundation Model primary + cloud Gemini secondary.
+    /// Hybrid inference session:
+    /// - iOS 26+ / iOS 27: `HybridModel(primary: SystemLanguageModel.default, secondary: cloudModel)` via Firebase AI Logic.
+    /// - iOS 17–25 (e.g., iPhone SE 3rd Gen on iOS 17/18): direct PII-scrubbed Cloud Gemini via `ai.generativeModel(modelName:)`.
     private func runHybridSession(
         ai: FirebaseAI,
         prompt: String,
         cloudModelName: String
     ) async throws -> (text: String?, inferenceSource: InferenceSource) {
-        let cloudModel = ai.geminiModel(name: cloudModelName)
-        let hybridModel = HybridModel(
-            primary: FirebaseAI.SystemLanguageModel.default,
-            secondary: cloudModel
-        )
-        let session = ai.generativeModelSession(model: hybridModel)
-        let response = try await session.respond(to: prompt)
-        let modelVersion = response.rawResponse.modelVersion.lowercased()
-        let source: InferenceSource
-        if modelVersion.contains("gemini") {
-            source = .inCloud
-        } else if !modelVersion.isEmpty {
-            source = .onDevice
-        } else {
-            source = currentDeviceTierStatus().prefersOnDevice ? .onDevice : .inCloud
+        if #available(iOS 26.0, *) {
+            let cloudModel = ai.geminiModel(name: cloudModelName)
+            let hybridModel = HybridModel(
+                primary: FirebaseAI.SystemLanguageModel.default,
+                secondary: cloudModel
+            )
+            let session = ai.generativeModelSession(model: hybridModel)
+            let response = try await session.respond(to: prompt)
+            let modelVersion = response.rawResponse.modelVersion.lowercased()
+            let source: InferenceSource
+            if modelVersion.contains("gemini") {
+                source = .inCloud
+            } else if !modelVersion.isEmpty {
+                source = .onDevice
+            } else {
+                source = currentDeviceTierStatus().prefersOnDevice ? .onDevice : .inCloud
+            }
+            return (response.content, source)
         }
-        return (response.content, source)
+
+        let legacyCloudModel = ai.generativeModel(modelName: cloudModelName)
+        let response = try await legacyCloudModel.generateContent(prompt)
+        return (response.text, .inCloud)
     }
 
-    /// Direct Apple FoundationModels fallback when Firebase plist is absent in local simulator builds.
+    /// Direct Apple FoundationModels fallback when Firebase plist is absent in local simulator builds (iOS 26+ / iOS 27).
     private func runNativeFoundationModelsSession(prompt: String) async throws -> String? {
         #if canImport(FoundationModels)
+        guard #available(iOS 26.0, *) else { return nil }
         guard case .available = FoundationModels.SystemLanguageModel.default.availability else {
             return nil
         }

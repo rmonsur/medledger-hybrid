@@ -13,15 +13,15 @@ public struct OnboardingView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 16) {
                 headerBar
                 heroPrompt
                 useCaseStack
                 bottomBar
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 28)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 22)
             .frame(maxWidth: 580)
             .frame(maxWidth: .infinity)
         }
@@ -73,11 +73,12 @@ public struct OnboardingView: View {
     // MARK: - Calm 2-Line Prompt
 
     private var heroPrompt: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             Text("What are you checking?")
-                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .font(.system(size: 27, weight: .bold, design: .rounded))
                 .tracking(-0.4)
                 .foregroundStyle(DoseTheme.ink)
+                .minimumScaleFactor(0.85)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text("Names and birthdates never leave your iPhone.")
@@ -85,13 +86,13 @@ public struct OnboardingView: View {
                 .foregroundStyle(DoseTheme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.top, 4)
+        .padding(.top, 2)
     }
 
     // MARK: - 4 Tactile SwiftPieces MotionCard Task Cards
 
     private var useCaseStack: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 11) {
             ForEach(AppUseCase.allCases) { useCase in
                 useCaseCard(for: useCase)
             }
@@ -116,17 +117,17 @@ public struct OnboardingView: View {
         ) {
             HStack(alignment: .center, spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(DoseTheme.softMint)
-                        .frame(width: 48, height: 48)
+                        .frame(width: 44, height: 44)
                     Image(systemName: useCase.systemImage)
-                        .font(.system(size: 19, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(DoseTheme.accent)
                         .accessibilityHidden(true)
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .center, spacing: 6) {
                         Text(useCase.title)
                             .font(.subheadline.weight(.bold))
@@ -158,8 +159,9 @@ public struct OnboardingView: View {
                     .foregroundStyle(DoseTheme.secondaryInk.opacity(0.8))
                     .accessibilityHidden(true)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
             .doseCardBorder(cornerRadius: DoseTheme.outerRadius)
         }
         .accessibilityElement(children: .combine)
