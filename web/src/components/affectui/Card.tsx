@@ -89,12 +89,12 @@ const css = /* css */ `
   --ui-crdc-shadow-selected: 0 0 0 1px var(--aui-blue, #0e7a5f), 0 2px 6px rgba(14, 122, 95, 0.08);
   --ui-crdc-focus: var(--aui-focus, rgba(14, 122, 95, 0.35));
   --ui-crdc-radius: var(--aui-radius-lg, 20px);
-  --ui-crdc-pad: 20px;
+  --ui-crdc-pad: 24px;
 
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   box-sizing: border-box;
   min-width: 0;
   margin: 0;
@@ -104,8 +104,8 @@ const css = /* css */ `
   box-shadow: var(--ui-crdc-shadow);
   color: var(--ui-crdc-ink);
   font-family: var(--aui-font, var(--font-body, "Instrument Sans", ui-sans-serif, system-ui, sans-serif));
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 15px;
+  line-height: 23px;
   text-align: start;
   list-style: none;
   -webkit-font-smoothing: antialiased;
@@ -113,15 +113,15 @@ const css = /* css */ `
 }
 .ui-crdc *, .ui-crdc *::before, .ui-crdc *::after { box-sizing: border-box; }
 
-.ui-crdc__head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-.ui-crdc__icon { display: flex; flex: none; align-items: center; justify-content: center; min-width: 20px; min-height: 20px; color: var(--ui-crdc-muted); }
-.ui-crdc__titles { display: grid; flex: 1; gap: 3px; min-width: 0; }
-.ui-crdc__title { margin: 0; font-family: var(--font-display, inherit); font-size: 16px; line-height: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--ui-crdc-strong); overflow-wrap: anywhere; }
-.ui-crdc__desc { margin: 0; font-size: 13px; line-height: 19px; color: var(--ui-crdc-muted); overflow-wrap: anywhere; }
-.ui-crdc__action { display: flex; flex: none; align-items: center; gap: 6px; }
+.ui-crdc__head { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.ui-crdc__icon { display: flex; flex: none; align-items: center; justify-content: center; min-width: 22px; min-height: 22px; color: var(--ui-crdc-muted); }
+.ui-crdc__titles { display: grid; flex: 1; gap: 5px; min-width: 0; }
+.ui-crdc__title { margin: 0; font-family: var(--font-display, inherit); font-size: 19px; line-height: 26px; font-weight: 700; letter-spacing: -0.02em; color: var(--ui-crdc-strong); overflow-wrap: anywhere; }
+.ui-crdc__desc { margin: 0; font-size: 15px; line-height: 23px; color: var(--ui-crdc-muted); overflow-wrap: anywhere; }
+.ui-crdc__action { display: flex; flex: none; align-items: center; gap: 8px; }
 
 .ui-crdc__body { min-width: 0; overflow-wrap: anywhere; }
-.ui-crdc__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; min-height: 28px; font-size: 12px; line-height: 16px; color: var(--ui-crdc-muted); }
+.ui-crdc__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; min-height: 32px; font-size: 14px; line-height: 20px; color: var(--ui-crdc-muted); }
 
 .ui-crdc[data-interactive] { cursor: pointer; }
 .ui-crdc[data-interactive]:hover { box-shadow: var(--ui-crdc-shadow-hover); transform: translateY(-1px); }

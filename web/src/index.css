@@ -21,6 +21,15 @@
   --font-body: "Instrument Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
+  /* Relaxed editorial type & spacing rhythm */
+  --gutter: clamp(20px, 4vw, 48px);
+  --text-display: clamp(36px, 4.4vw, 52px);
+  --text-h2: clamp(24px, 2.5vw, 32px);
+  --text-h3: 20px;
+  --text-body: 16px;
+  --text-small: 14px;
+  --leading-body: 1.6;
+
   /* AffectUI (MIT) token bridge to Dose warm-paper & pharmacy emerald palette */
   --aui-surface: #ffffff;
   --aui-ink: #15221e;
@@ -64,6 +73,8 @@
     background-color: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-body);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -132,6 +143,46 @@
 .dose-media-outline {
   outline: 1px solid oklch(0 0 0 / 0.1);
   outline-offset: -1px;
+}
+
+.editorial-container {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.editorial-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: 2px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.editorial-nav-link:hover {
+  color: var(--color-ink);
+}
+
+.editorial-nav-link[aria-current="page"] {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.editorial-nav-link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 999px;
+  background-color: var(--color-accent);
 }
 
 .pressable {

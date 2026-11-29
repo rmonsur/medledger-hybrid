@@ -119,15 +119,15 @@ const css = /* css */ `
   --bg: var(--ui-bdgc-neutral-bg);
   --fg: var(--ui-bdgc-neutral-fg);
   --dot: currentColor;
-  --h: 20px;
-  --pad: 8px;
-  --lead: 6px;
-  --mark: 12px;
+  --h: 24px;
+  --pad: 10px;
+  --lead: 8px;
+  --mark: 13px;
 
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   box-sizing: border-box;
   max-width: 100%;
   height: var(--h);
@@ -136,9 +136,9 @@ const css = /* css */ `
   background: var(--bg);
   color: var(--fg);
   font-family: var(--aui-font, var(--font-body, "Instrument Sans", ui-sans-serif, system-ui, sans-serif));
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 18px;
   letter-spacing: 0;
   white-space: nowrap;
   vertical-align: middle;
@@ -146,12 +146,12 @@ const css = /* css */ `
   -webkit-font-smoothing: antialiased;
 }
 .ui-bdgc[data-size="md"] {
-  --h: 26px;
-  --pad: 10px;
-  --lead: 8px;
-  --mark: 13px;
+  --h: 30px;
+  --pad: 12px;
+  --lead: 9px;
+  --mark: 14px;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13.5px;
 }
 .ui-bdgc[data-lead] { padding-inline-start: var(--lead); }
 

@@ -201,26 +201,26 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
     : '';
 
   return (
-    <Card as="section" aria-label="Travel and cross-border medication comparison" className="mb-5 p-4 sm:p-5">
-      {/* Row 1: Title + 7-Jurisdiction Compact Selector */}
-      <div className="space-y-3">
+    <Card as="section" aria-label="Travel and cross-border medication comparison" className="mb-7 p-6 sm:p-7">
+      {/* Row 1: Title + 7-Jurisdiction Spacious Selector */}
+      <div className="space-y-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <Globe2 className="h-4 w-4 shrink-0 text-[var(--color-accent)]" strokeWidth={1.75} aria-hidden="true" />
-            <h2 className="font-display text-[16px] font-bold text-[var(--color-ink)]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Globe2 className="h-5 w-5 shrink-0 text-[var(--color-accent)]" strokeWidth={1.75} aria-hidden="true" />
+            <h2 className="font-display text-[20px] font-bold text-[var(--color-ink)]">
               Travel &amp; cross-border comparison
             </h2>
             <Badge tone="success" size="sm">
               7 jurisdictions · Offline
             </Badge>
           </div>
-          <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">{meta.subtitle}</p>
+          <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--color-ink-muted)]">{meta.subtitle}</p>
         </div>
 
         <div
           role="radiogroup"
           aria-label="Traveling in"
-          className="flex flex-wrap items-center gap-1.5"
+          className="flex flex-wrap items-center gap-2"
         >
           {REGION_OPTIONS.map((opt) => {
             const active = travelCountry === opt.value;
@@ -233,7 +233,7 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
                 aria-label={opt.fullLabel}
                 disabled={isScanning}
                 onClick={() => handleCountryChange(opt.value)}
-                className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`pressable inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-semibold active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60 ${
                   active
                     ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white shadow-xs'
                     : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink)] hover:border-[var(--color-accent)]/50 hover:bg-[var(--color-surface)]'
@@ -248,11 +248,11 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
       </div>
 
       {/* Row 2: Instant Brand Equivalent Finder + Quick-Tap Chips */}
-      <div className="space-y-2.5 border-t border-[var(--color-rule)] pt-3">
-        <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[220px] flex-1">
+      <div className="space-y-3.5 border-t border-[var(--color-rule)] pt-4">
+        <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-[240px] flex-1">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--color-ink-muted)]"
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--color-ink-muted)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -264,7 +264,7 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
               aria-label="Instant brand equivalent finder"
               aria-keyshortcuts="/"
               placeholder="e.g., Dolo 650, Co-codamol, Doliprane, 泰诺, 999感冒灵, Napa, Panadol"
-              className="min-h-[38px] w-full rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-paper)] py-1.5 pr-9 pl-9 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/75 focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:outline-none"
+              className="min-h-[44px] w-full rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-paper)] py-2 pr-10 pl-10 text-[15px] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/75 focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:outline-none"
             />
             {query ? (
               <button
@@ -274,14 +274,14 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Clear brand search"
-                className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[var(--color-ink-muted)] hover:bg-[var(--color-rule)]/40 hover:text-[var(--color-ink)]"
+                className="absolute top-1/2 right-2.5 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[var(--color-ink-muted)] hover:bg-[var(--color-rule)]/40 hover:text-[var(--color-ink)]"
               >
-                <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </button>
             ) : (
               <kbd
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-[var(--color-rule)] bg-[var(--color-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)] sm:inline-flex"
+                className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded border border-[var(--color-rule)] bg-[var(--color-surface)] px-2 py-0.5 text-xs font-medium text-[var(--color-ink-muted)] sm:inline-flex"
               >
                 /
               </kbd>
@@ -299,8 +299,8 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
           </Button>
         </form>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-xs font-medium text-[var(--color-ink-muted)]">Quick match:</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-sm font-medium text-[var(--color-ink-muted)]">Quick match:</span>
           {meta.chips.map((chip) => (
             <Button
               key={chip}
@@ -423,10 +423,10 @@ export const TravelEquivalenceBar: React.FC<TravelEquivalenceBarProps> = ({
                       : 'border-[var(--color-rule)] bg-[var(--color-surface)]'
                   }`}
                 >
-                  <div className="text-[11px] font-medium text-[var(--color-ink-muted)]">
+                  <div className="text-xs font-medium text-[var(--color-ink-muted)]">
                     {cell.label}
                   </div>
-                  <div className="mt-0.5 text-xs font-semibold text-[var(--color-ink)]">
+                  <div className="mt-1 text-sm font-semibold text-[var(--color-ink)]">
                     {cell.value || 'Not listed'}
                   </div>
                 </div>

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Switch } from '@/components/affectui';
 import type { UseCaseId } from '@/components/OnboardingHub';
+import { NAV_PAGES, type AppRoute } from '@/lib/routes';
 import type {
   DeviceCapabilityStatus,
   LedgerSyncState,
@@ -54,6 +55,8 @@ const USE_CASE_LABEL: Record<UseCaseId, string> = {
 };
 
 export interface TopTelemetryBarProps {
+  activeRoute: AppRoute;
+  onNavigate: (route: AppRoute) => void;
   activeUseCase?: UseCaseId | null;
   onReturnToOnboarding?: () => void;
   airplaneMode: boolean;
@@ -74,6 +77,8 @@ export interface TopTelemetryBarProps {
 }
 
 export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
+  activeRoute,
+  onNavigate,
   activeUseCase = null,
   onReturnToOnboarding,
   airplaneMode,
@@ -119,18 +124,32 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
 
   const nanoReady = deviceCapability?.availability === 'available';
 
+  const handleLinkClick = (event: React.MouseEvent<HTMLAnchorElement>, path: AppRoute) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onNavigate(path);
+  };
+
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-[var(--color-rule)] bg-[var(--color-paper)]/92 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-3 px-5">
-        {/* Left: Brand Mark, Back to All Checks, Active Task Pill & 0 B Privacy Badge */}
-        <div className="flex min-w-0 items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onReturnToOnboarding}
+    <header className="sticky top-0 z-30 w-full border-b border-[var(--color-rule)] bg-[var(--color-paper)]/94 backdrop-blur-md">
+      <div className="mx-auto flex h-[76px] max-w-[1360px] items-center justify-between gap-4 px-5 sm:px-8">
+        {/* Left: Brand Mark + Active Task Context */}
+        <div className="flex min-w-0 items-center gap-3">
+          <a
+            href="/"
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              if (onReturnToOnboarding) {
+                onReturnToOnboarding();
+              } else {
+                onNavigate('/');
+              }
+            }}
             className="flex shrink-0 cursor-pointer items-center gap-2.5 rounded-[12px] py-1 pr-1 text-left transition-opacity hover:opacity-85"
-            title="Return to all medication checks"
+            title="Return to MedLedger home"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[var(--color-accent)] shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[var(--color-accent)] shadow-xs">
               <svg
                 viewBox="0 0 36 36"
                 className="h-5 w-5"
@@ -149,12 +168,12 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 <rect x="11" y="15" width="14" height="5" rx="1.2" fill="#FAF8F4" />
               </svg>
             </div>
-            <h1 className="font-display text-[19px] font-bold tracking-tight text-[var(--color-ink)]">
+            <span className="font-display text-[20px] font-bold tracking-tight text-[var(--color-ink)]">
               MedLedger
-            </h1>
-          </button>
+            </span>
+          </a>
 
-          {activeUseCase && onReturnToOnboarding && (
+          {activeRoute === '/' && activeUseCase && onReturnToOnboarding ? (
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"
@@ -165,30 +184,45 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               >
                 All checks
               </Button>
-              <Badge tone="neutral" size="md" className="hidden md:inline-flex">
+              <Badge tone="neutral" size="sm" className="hidden xl:inline-flex">
                 {USE_CASE_LABEL[activeUseCase]}
               </Badge>
             </div>
+          ) : (
+            <Badge
+              tone={airplaneMode ? 'warning' : 'success'}
+              size="sm"
+              icon={
+                airplaneMode ? (
+                  <Plane className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Lock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                )
+              }
+              className="hidden xl:inline-flex"
+            >
+              {airplaneMode ? 'Offline mode' : '0 B PII sent'}
+            </Badge>
           )}
-
-          <Badge
-            tone={airplaneMode ? 'warning' : 'success'}
-            size="md"
-            icon={
-              airplaneMode ? (
-                <Plane className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <Lock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              )
-            }
-            className="hidden sm:inline-flex"
-          >
-            {airplaneMode ? 'Offline mode' : '0 B personal data sent'}
-          </Badge>
         </div>
 
+        {/* Center: Spacious Editorial Navigation Links */}
+        <nav aria-label="Primary navigation" className="hidden items-center gap-7 lg:flex">
+          {NAV_PAGES.map((page) => (
+            <a
+              key={page.path}
+              href={page.path}
+              aria-current={activeRoute === page.path ? 'page' : undefined}
+              onClick={(event) => handleLinkClick(event, page.path)}
+              className="editorial-nav-link"
+            >
+              {page.label}
+            </a>
+          ))}
+        </nav>
+
         {/* Right: Run Demo, Offline Switch, and Tools Popover */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2.5">
           <Button
             variant="primary"
             size="md"
@@ -202,7 +236,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
 
           {/* Clean Offline Switch Pill */}
           <div
-            className={`inline-flex min-h-[36px] items-center gap-2 rounded-[10px] border px-3 transition-colors ${
+            className={`inline-flex min-h-[42px] items-center gap-2 rounded-[10px] border px-3 transition-colors ${
               airplaneMode
                 ? 'border-[var(--color-warn)]/40 bg-[var(--color-warn-soft)]'
                 : 'border-[var(--color-rule)] bg-[var(--color-surface)]'
@@ -217,7 +251,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               size="sm"
               checked={airplaneMode}
               onChange={onToggleAirplaneMode}
-              label={<span className="hidden text-xs sm:inline">Offline</span>}
+              label={<span className="hidden text-[13.5px] font-medium sm:inline">Offline</span>}
               aria-label="Offline mode"
             />
             {syncState.queuedCount > 0 && (
@@ -249,13 +283,13 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             {toolsOpen && (
               <div
                 role="menu"
-                className="dose-lift absolute right-0 mt-2 w-80 border border-[var(--color-rule)] p-4 text-left"
+                className="dose-lift absolute right-0 mt-2 w-84 border border-[var(--color-rule)] p-5 text-left"
               >
                 {/* Daily Limit Profile Selector */}
-                <div className="pb-3">
+                <div className="pb-3.5">
                   <label
                     htmlFor="rc-ceiling-profile"
-                    className="block text-xs font-medium text-[var(--color-ink-muted)]"
+                    className="block text-sm font-medium text-[var(--color-ink-muted)]"
                   >
                     Daily acetaminophen limit
                   </label>
@@ -263,7 +297,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                     id="rc-ceiling-profile"
                     value={ceilingProfileId}
                     onChange={(e) => onChangeCeilingProfile(e.target.value as CeilingProfileId)}
-                    className="mt-1.5 min-h-[40px] w-full cursor-pointer rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-3 text-sm font-medium text-[var(--color-ink)]"
+                    className="mt-2 min-h-[42px] w-full cursor-pointer rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-3 text-sm font-medium text-[var(--color-ink)]"
                   >
                     {CEILING_PROFILES.map((profile) => (
                       <option key={profile.id} value={profile.id}>
@@ -271,13 +305,13 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                       </option>
                     ))}
                   </select>
-                  <p className="mt-1 tabular-mono text-[11px] text-[var(--color-ink-muted)]">
+                  <p className="mt-1.5 tabular-mono text-xs text-[var(--color-ink-muted)]">
                     Ibuprofen max {remoteConfig.ibuprofenCeilingMg.toLocaleString()} mg/day
                   </p>
                 </div>
 
                 {/* Quick Navigation Tools */}
-                <div className="space-y-1 border-t border-[var(--color-rule)] py-2.5">
+                <div className="space-y-1 border-t border-[var(--color-rule)] py-3">
                   <button
                     type="button"
                     role="menuitem"
@@ -285,7 +319,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                       setToolsOpen(false);
                       onOpenSyncModal();
                     }}
-                    className="flex min-h-[40px] w-full cursor-pointer items-center justify-between rounded-[10px] px-2.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)]"
+                    className="flex min-h-[42px] w-full cursor-pointer items-center justify-between rounded-[10px] px-2.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)]"
                   >
                     <span className="inline-flex items-center gap-2.5">
                       <Smartphone
@@ -307,7 +341,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                       setToolsOpen(false);
                       onOpenBenchmark();
                     }}
-                    className="flex min-h-[40px] w-full cursor-pointer items-center justify-between rounded-[10px] px-2.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)]"
+                    className="flex min-h-[42px] w-full cursor-pointer items-center justify-between rounded-[10px] px-2.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)]"
                   >
                     <span className="inline-flex items-center gap-2.5">
                       <BarChart3
@@ -315,7 +349,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
-                      <span>50-bottle benchmark</span>
+                      <span>50-bottle &amp; 68-photo eval</span>
                     </span>
                     <Badge tone="success" size="sm">
                       96%
@@ -329,7 +363,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                       setToolsOpen(false);
                       onOpenArchitecture();
                     }}
-                    className="flex min-h-[40px] w-full cursor-pointer items-center justify-between rounded-[10px] px-2.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)]"
+                    className="flex min-h-[42px] w-full cursor-pointer items-center justify-between rounded-[10px] px-2.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-tint)]"
                   >
                     <span className="inline-flex items-center gap-2.5">
                       <Layers
@@ -337,7 +371,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
-                      <span>How it works</span>
+                      <span>Architecture diagram</span>
                     </span>
                     <Badge tone="neutral" size="sm">
                       5 layers
@@ -346,7 +380,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 </div>
 
                 {/* Cloud Fallback Evaluator Switch */}
-                <div className="border-t border-[var(--color-rule)] pt-3">
+                <div className="border-t border-[var(--color-rule)] pt-3.5">
                   <div className="px-2">
                     <Switch
                       placement="end"
@@ -368,6 +402,24 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Responsive Sub-Nav Bar for Mobile & Tablet (< lg) */}
+      <nav
+        aria-label="Mobile page navigation"
+        className="flex items-center gap-5 overflow-x-auto border-t border-[var(--color-rule)]/70 px-5 py-1.5 sm:px-8 lg:hidden"
+      >
+        {NAV_PAGES.map((page) => (
+          <a
+            key={page.path}
+            href={page.path}
+            aria-current={activeRoute === page.path ? 'page' : undefined}
+            onClick={(event) => handleLinkClick(event, page.path)}
+            className="editorial-nav-link shrink-0 text-[14px]"
+          >
+            {page.shortLabel}
+          </a>
+        ))}
+      </nav>
     </header>
   );
 };

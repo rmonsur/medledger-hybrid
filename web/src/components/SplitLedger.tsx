@@ -182,7 +182,7 @@ const MedicationRow: React.FC<MedicationRowProps> = ({
 
   return (
     <li
-      className={`rounded-[12px] px-2.5 py-3 transition-colors ${
+      className={`rounded-[14px] px-3.5 py-4 transition-colors ${
         highlighted
           ? 'bg-[var(--color-accent-soft)]/60'
           : isHeld
@@ -190,11 +190,11 @@ const MedicationRow: React.FC<MedicationRowProps> = ({
             : ''
       }`}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <h4
-              className={`text-[15px] font-semibold text-[var(--color-ink)] ${
+              className={`text-[16px] font-semibold text-[var(--color-ink)] ${
                 isHeld ? 'line-through text-[var(--color-ink-muted)]' : ''
               }`}
             >
@@ -262,17 +262,17 @@ const MedicationRow: React.FC<MedicationRowProps> = ({
           )}
 
           {/* Active Ingredient & Daily Total (DM Mono) */}
-          <p className="mt-1 tabular-mono text-xs text-[var(--color-ink)]">
+          <p className="mt-1.5 tabular-mono text-[13.5px] text-[var(--color-ink)]">
             {isHeld ? 'Excluded from today’s total' : formatIngredientsLine(item)}
           </p>
 
           {/* Plain Schedule */}
-          <p className="mt-1 text-xs leading-relaxed text-[var(--color-ink-muted)]">
+          <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
             {item.sigRaw}
           </p>
 
           {lowConfidence && item.reviewReason && (
-            <p className="mt-1.5 rounded-[10px] bg-[var(--color-warn-soft)] px-2.5 py-1.5 text-xs text-[var(--color-warn)]">
+            <p className="mt-2 rounded-[10px] bg-[var(--color-warn-soft)] px-3 py-2 text-sm text-[var(--color-warn)]">
               {item.reviewReason}
             </p>
           )}
@@ -497,7 +497,7 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
   }
 
   return (
-    <Card as="section" aria-label="Medication safety summary" className="p-5">
+    <Card as="section" aria-label="Medication safety summary" className="p-6 sm:p-7">
       {/* Clean Top Bar: AffectUI Segmented Control + Share with Pharmacist Popover */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl<'OVERVIEW' | 'CONFLICT_MAP'>

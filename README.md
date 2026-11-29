@@ -11,7 +11,26 @@
 [![Firebase Spark $0/mo](https://img.shields.io/badge/Firebase_Spark-%240%2Fmo_Free_Tier-B45309.svg)](#technological-implementation)
 [![Clean-Room Build](https://img.shields.io/badge/Clean--Room_Build-%23BuildHybridAI_2026-334155.svg)](PRIOR_WORK.md)
 
-![MedLedger Hybrid — Zero-Egress On-Device Medication Reconciliation Social Preview](web/public/og-card.png)
+![MedLedger Hybrid — Different Labels. Same Molecule. Zero-Egress Offline Medication Safety Across Hospital Discharges & 7 Jurisdictions](docs/assets/medledger-hero-banner.png)
+
+> **Explore live (zero login):** [**Live App**](https://medledger-hybrid-bbef6.web.app) · [**How It Works**](https://medledger-hybrid-bbef6.web.app/how-it-works) *(with real open-source drug packaging photos)* · [**7 Jurisdictions & Full Drug Database**](https://medledger-hybrid-bbef6.web.app/jurisdictions) · [**For Clinicians & Pharmacists**](https://medledger-hybrid-bbef6.web.app/for-pros) · [**FAQ**](https://medledger-hybrid-bbef6.web.app/faq)
+
+---
+
+## Project Map
+
+Everything lives in one repository so judges can inspect the Chrome web app, native iOS SwiftUI app, shared clinical formulary, real-photo OCR harness, and Firebase security rules side by side:
+
+| Folder / File | What Lives Inside |
+| :--- | :--- |
+| [`web/`](web/) | React 19 + TypeScript + Tailwind v4 web workspace (`firebase/ai` Gemini Nano + `gemini-3.5-flash-lite` / `gemini-3.8-flash-tts`), 1-page onboarding hub, interactive Privacy Curtain & 3D Bottle unwrapper, 7-jurisdiction travel mode, and dedicated `/how-it-works`, `/jurisdictions`, `/for-pros`, and `/faq` pages (`50/50` Vitest tests). |
+| [`ios/`](ios/) | Native SwiftUI iOS app (`iOS 17.0–27.2`, tuned from iPhone SE `375×667 pt` to iPhone 17) using `FirebaseAILogic` (`HybridModel(primary: SystemLanguageModel.default, secondary: cloudModel)`), Apple Vision bilingual OCR, CoreGraphics optical PII masking, AR live redaction camera, and real-time Remote Config. |
+| [`shared/`](shared/) | Single source of truth for both platforms: [`rxnorm-synonym-table.json`](shared/rxnorm-synonym-table.json) (`44` active ingredients, `121` brand products across `7` jurisdictions, `16` FDA/EMA interaction pairs, `7` class duplicate rules), `50`-bottle clinical benchmark fixtures, and `100`-label live openFDA audit results. |
+| [`tests/ocr-pipeline/`](tests/ocr-pipeline/) | Reproducible offline real-world packaging OCR harness (`node tests/ocr-pipeline/run-ocr-stress-test.mjs`) with **68 attributed real photos** (NIH DailyMed SPLs + Wikimedia Commons international packs & loose-pill holdouts), native Apple Vision runner, and per-file license ledger. |
+| [`firebase/`](firebase/) | Hardened Firestore Security Rules (`5/5` Red-Team audited with 30-key 7-jurisdiction PHI denylist & append-only hash-chain enforcement), composite indexes, and Remote Config v3 template (`firebase/remoteconfig.template.json`). |
+| [`scripts/`](scripts/) | Zero-key 30-second offline CLI ([`medledger-check.mjs`](scripts/medledger-check.mjs)), 50-bottle benchmark runner, live `api.fda.gov` 100-label audit runner, fixture generators, and the 8-gate [`secret-hygiene-audit.sh`](scripts/secret-hygiene-audit.sh) CI script. |
+| [`docs/`](docs/) | Production web/iOS screenshots & hero artwork (`docs/assets/`), [`FIREBASE_AGENT_SKILLS_AUDIT.md`](docs/FIREBASE_AGENT_SKILLS_AUDIT.md), and the `#BuildHybridAI` technical article. |
+| [`BENCHMARK.md`](BENCHMARK.md) | Full empirical methodology, ablation tables, real-photo OCR misses, and live 100-label openFDA bug-catch & public refusal logs. |
 
 ---
 
@@ -77,20 +96,31 @@ node tests/ocr-pipeline/run-ocr-stress-test.mjs
 
 ---
 
-## Visual Showcase (Web & Native iOS — Live Production Captures)
+## Visual Showcase (Native iOS & Web — Live Production Captures)
+
+### Native SwiftUI iOS App (`iOS 17–27` · iPhone 17 Simulator)
+
+<p align="center">
+  <img src="docs/assets/ios-01-onboarding.png" width="195" alt="iOS 1-Page Use-Case Onboarding Hub" />
+  <img src="docs/assets/ios-02-discharge-ledger.png" width="195" alt="iOS Discharge Ledger Catching 5,300/4,000 mg Acetaminophen Breach" />
+  <img src="docs/assets/ios-03-travel-7regions.png" width="195" alt="iOS 7-Jurisdiction Offline Travel Mode" />
+  <img src="docs/assets/ios-04-privacy-audit.png" width="195" alt="iOS SHA-256 Privacy Proof and 0 B Wire Audit" />
+</p>
+
+1. **1-Page Calm Onboarding (`OnboardingView`)** — Zero-clutter entry across `Hospital discharge`, `Travel check (7 Regions)`, `Full cabinet`, and `Safety lab` with `0 B private · Offline ready` status.
+2. **Discharge Reconciliation Ledger (`ReconciliationLedgerView`)** — Catches hidden `Norco 5/325 + Home Tylenol` daily ceiling breach (`5,300 / 4,000 mg`) with live 24-hour exposure curve, 1-tap `Hold`, and non-destructive Undo.
+3. **7-Jurisdiction Offline Travel Mode (`TravelModeView`)** — Compares `BD · IN · UK · EU · CN · SG · US` packs offline in `< 1 ms` with WHO INN matching and instant cross-border overlap alerts.
+4. **SHA-256 Privacy & Wire Proof (`EgressAuditDrawer`)** — Live cryptographic chain verification (`0 B` personal data sent), Airplane Mode toggle, Break-It-Yourself sandbox, and embedded 50-bottle evaluation.
+
+### Chrome Web App (`https://medledger-hybrid-bbef6.web.app`)
 
 | **1. Calm 1-Page Use-Case Onboarding (AffectUI · MIT)** | **2. Cross-Border Travel Check (`BD ↔ US` `5,290/4,000 mg`)** |
 | :---: | :---: |
 | ![1-Page Use-Case Onboarding Hub in Warm-Paper Dose Style](docs/assets/00-onboarding-hub.png) | ![Dhaka Napa Extend 665 mg vs US Norco 5/325 Privacy Curtain and 5,290 mg Breach](docs/assets/01-3d-bottle-and-curtain-firewall.png) |
-| *Zero-clutter 1-page task launcher (`Hospital discharge`, `Travel US·BD·SG`, `Full cabinet`, `Privacy & safety audit lab`) built with adapted MIT AffectUI primitives.* | *Instant `US · BD · SG` brand equivalence matching Dhaka `Napa Extend 665 mg` (`Paracetamol BP`) against U.S. `Norco 5/325` behind the draggable Privacy Curtain.* |
+| *Zero-clutter 1-page task launcher (`Hospital discharge`, `Travel 7 Regions`, `Full cabinet`, `Privacy & safety audit lab`) plus direct navbar links to `/how-it-works`, `/jurisdictions`, `/for-pros`, and `/faq`.* | *Instant `US · IN · UK · EU · CN · BD · SG` brand equivalence matching Dhaka `Napa Extend 665 mg` (`Paracetamol BP`) against U.S. `Norco 5/325` behind the draggable Privacy Curtain.* |
 | **3. Full Cabinet Shared-Ingredient Conflict Map** | **4. Live "Break It Yourself" Adversarial Sandbox** |
 | ![Full Cabinet Privacy Curtain and Interactive Shared-Ingredient Conflict Map](docs/assets/02-polypharmacy-conflict-graph.png) | ![Break-It-Yourself Red-Team Sandbox Blocking Custom PII and Hostile Napa Override](docs/assets/03-wire-firewall-and-redteam.png) |
-| *Visualizes overlapping active ingredients across hospital discharge sheets and home bottles (`Acetaminophen`, `Ibuprofen`, `Warfarin`, `Hydrocodone`, `Atorvastatin`).* | *Free-form PII smuggler (`81 B stopped · 0 B sent`), hostile override injector (`Napa 500 mg 6,000/4,000 mg CRITICAL`), and 4-bottle 3-country challenge.* |
-
-| **5. Native SwiftUI iOS App (`SwiftPieces` · iPhone 17 Simulator)** |
-| :---: |
-| ![Native iOS SwiftUI 1-Page Onboarding with SwiftPieces MotionCards and StatusMorph](docs/assets/04-ios-simulator-workspace.png) |
-| *Native iOS app (`xcodebuild` clean, zero warnings) featuring 1-page `OnboardingView`, `TravelModeView` (`US · BD · SG`), live AR optical PII shielding, Apple Foundation Models, Break-It-Yourself sandbox, and zero-PII `MED-2026` sync.* |
+| *Visualizes overlapping active ingredients across hospital discharge sheets and home bottles (`Acetaminophen`, `Ibuprofen`, `Warfarin`, `Hydrocodone`, `Atorvastatin`).* | *Free-form PII smuggler (`81 B stopped · 0 B sent`), hostile override injector (`Napa 500 mg 6,000/4,000 mg CRITICAL`), and 4-bottle cross-border challenge.* |
 
 ---
 
@@ -241,7 +271,7 @@ MedLedger Hybrid avoids chat-bubble UIs completely in favor of **v5.0 "Dose"**�
 | **Live openFDA 100-Label Real-World Audit (`api.fda.gov`)** | **`0 / 100` false matches** · **`84 / 85` (98.8%)** in-corpus recall · **`15 / 15` (100%)** holdout refusals · **`65 / 100`** safely gated · **`100 / 100` `0 B` PII** · **`1.284 ms/label`** | **PASS** |
 | **50-Bottle Clinical Benchmark (`node scripts/run-benchmark.mjs`)** | **`50 / 50` (100%)** `0 B` PII · **`48 / 50` (96%)** auto-commit · **`50 / 50` (100%)** safety-gate compliance · **`1.218 ms/bottle`** | **PASS** |
 | **30-Second Zero-Key Offline CLI (`node scripts/medledger-check.mjs --demo`)** | **`53.8 ms`** offline · `0 B` network/PHI · catches **`5,290/4,000 mg`** APAP (`US+BD`) + **`Warfarin–Aspirin`** (`US+SG`) + SHA-256 receipt | **PASS** |
-| **Automated Web Unit & Integration Suite (`npm --prefix web test`)** | **`47 / 47` Vitest tests** passing across 7 suites (incl. 7-jurisdiction IN/UK/EU/CN/BD/SG/US, Drug Facts state machine, pack-count guard, Undo & Firebase Agent Skills invariants) | **PASS** |
+| **Automated Web Unit & Integration Suite (`npm --prefix web test`)** | **`50 / 50` Vitest tests** passing across 8 suites (incl. 7-jurisdiction IN/UK/EU/CN/BD/SG/US, Drug Facts state machine, pack-count guard, editorial routes, Undo & Firebase Agent Skills invariants) | **PASS** |
 | **Native iOS Build (`iOS 17.0–27.2`, iPhone SE `375×667 pt` & iPhone 17)** | **`xcodebuild` clean** (0 errors) · multilingual Apple Vision OCR + Best-in-Class iOS accessibility & haptics | **PASS** |
 | **Secret Hygiene & Cryptographic Integrity Audit** | **`8 / 8` automated gates** passing (`bash scripts/secret-hygiene-audit.sh`) | **PASS** |
 
@@ -268,7 +298,7 @@ bash scripts/secret-hygiene-audit.sh
 ```bash
 npm --prefix web install
 npm --prefix web run dev     # works immediately with 0 API keys
-npm --prefix web test        # 47 / 47 Vitest tests
+npm --prefix web test        # 50 / 50 Vitest tests
 npm --prefix web run build   # strict tsc -b && vite build
 ```
 

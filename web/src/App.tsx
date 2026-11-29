@@ -6,6 +6,10 @@ import { BenchmarkModal } from '@/components/BenchmarkModal';
 import { DeviceSyncModal } from '@/components/DeviceSyncModal';
 import { EgressAuditDrawer } from '@/components/EgressAuditDrawer';
 import { OnboardingHub, type UseCaseId } from '@/components/OnboardingHub';
+import { FaqPage } from '@/components/pages/FaqPage';
+import { ForProsPage } from '@/components/pages/ForProsPage';
+import { HowItWorksPage } from '@/components/pages/HowItWorksPage';
+import { JurisdictionsPage } from '@/components/pages/JurisdictionsPage';
 import type { DoctorsTableChallengeOutcome } from '@/components/RedTeamProofPanel';
 import {
   ScannerPanel,
@@ -39,6 +43,12 @@ import {
   verifyAuditChain,
 } from '@/lib/hybridRouter';
 import { ledgerStore } from '@/lib/ledgerStore';
+import {
+  getDocumentTitleForRoute,
+  NAV_PAGES,
+  resolveAppRoute,
+  type AppRoute,
+} from '@/lib/routes';
 import {
   lookupOfflineInternationalBrand,
   reconcileMedications,
@@ -100,6 +110,9 @@ function sleep(ms: number): Promise<void> {
 export function App(): React.ReactElement {
   const fixtures = BUNDLED_FIXTURES.length > 0 ? BUNDLED_FIXTURES : [FALLBACK_FIXTURE];
 
+  const [activeRoute, setActiveRoute] = useState<AppRoute>(() =>
+    typeof window !== 'undefined' ? resolveAppRoute(window.location.pathname) : '/',
+  );
   const [activeUseCase, setActiveUseCase] = useState<UseCaseId | null>(null);
   const [travelCountry, setTravelCountry] = useState<TravelCountry>('BD');
   const [selectedFixture, setSelectedFixture] = useState<FixtureCase>(fixtures[0]);
@@ -157,7 +170,27 @@ export function App(): React.ReactElement {
 
   // Best-in-Class Privacy Hygiene: browser tab title never exposes patient medications
   useEffect(() => {
-    document.title = 'MedLedger — Medication Safety Check';
+    document.title = getDocumentTitleForRoute(activeRoute);
+  }, [activeRoute]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      setActiveRoute(resolveAppRoute(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const handleNavigateRoute = useCallback((nextRoute: AppRoute) => {
+    setActiveRoute(nextRoute);
+    if (typeof window !== 'undefined') {
+      const current = resolveAppRoute(window.location.pathname);
+      if (current !== nextRoute) {
+        window.history.pushState({}, '', nextRoute);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }, []);
 
   const announceClinically = useCallback((message: string) => {
@@ -950,6 +983,9 @@ export function App(): React.ReactElement {
   };
 
   const handleSelectUseCase = (useCase: UseCaseId) => {
+    if (activeRoute !== '/') {
+      handleNavigateRoute('/');
+    }
     setActiveUseCase(useCase);
     setStatusBanner(null);
 
@@ -979,6 +1015,16 @@ export function App(): React.ReactElement {
     setActiveUseCase(null);
     setAuditDrawerOpen(false);
     setStatusBanner(null);
+    handleNavigateRoute('/');
+  };
+
+  const handleLaunchRegionCheck = (country: TravelCountry) => {
+    handleNavigateRoute('/');
+    setActiveUseCase('TRAVEL');
+    setAuditDrawerOpen(false);
+    setStatusBanner(null);
+    setTravelCountry(country);
+    void handleRunTravelDemo(country);
   };
 
   // Frontier #2 Challenge C: Doctor's Table 15-Second 4-Bottle US · BD · SG Challenge
@@ -1787,8 +1833,10 @@ export function App(): React.ReactElement {
 
   return (
     <div className="dose-paper-canvas flex min-h-screen flex-col text-[var(--color-ink)]">
-      {/* Serene 64px Header — Max 4 Clean Items */}
+      {/* Relaxed Editorial Header with 4 Dedicated Pages & Live Controls */}
       <TopTelemetryBar
+        activeRoute={activeRoute}
+        onNavigate={handleNavigateRoute}
         activeUseCase={activeUseCase}
         onReturnToOnboarding={handleReturnToOnboarding}
         airplaneMode={airplaneMode}
@@ -1802,24 +1850,56 @@ export function App(): React.ReactElement {
         ceilingProfileId={ceilingProfileId}
         onChangeCeilingProfile={(id) => void handleChangeCeilingProfile(id)}
         isRunningFlagship={isRunningFlagship}
-        onRunFlagshipDemo={() => void handleRunFlagshipDemo()}
+        onRunFlagshipDemo={() => {
+          if (activeRoute !== '/') {
+            handleNavigateRoute('/');
+          }
+          void handleRunFlagshipDemo();
+        }}
         onOpenSyncModal={() => setSyncModalOpen(true)}
         onOpenBenchmark={() => setBenchmarkModalOpen(true)}
         onOpenArchitecture={() => setArchitectureModalOpen(true)}
       />
 
-      {/* Centered Warm Morning-Paper Workspace or 1-Page Use-Case Onboarding Hub */}
-      {activeUseCase === null ? (
-        <main className={`flex flex-1 flex-col justify-center ${auditDrawerOpen ? 'pb-[440px]' : 'pb-16'}`}>
+      {/* Active Editorial Page or Warm Morning-Paper Workspace / 1-Page Onboarding Hub */}
+      {activeRoute === '/how-it-works' ? (
+        <div className={`flex-1 ${auditDrawerOpen ? 'pb-[440px]' : 'pb-20'}`}>
+          <HowItWorksPage
+            onStartCheck={handleSelectUseCase}
+            onNavigate={handleNavigateRoute}
+          />
+        </div>
+      ) : activeRoute === '/jurisdictions' ? (
+        <div className={`flex-1 ${auditDrawerOpen ? 'pb-[440px]' : 'pb-20'}`}>
+          <JurisdictionsPage onLaunchRegionCheck={handleLaunchRegionCheck} />
+        </div>
+      ) : activeRoute === '/for-pros' ? (
+        <div className={`flex-1 ${auditDrawerOpen ? 'pb-[440px]' : 'pb-20'}`}>
+          <ForProsPage
+            onStartCheck={handleSelectUseCase}
+            onNavigate={handleNavigateRoute}
+            onOpenBenchmark={() => setBenchmarkModalOpen(true)}
+          />
+        </div>
+      ) : activeRoute === '/faq' ? (
+        <div className={`flex-1 ${auditDrawerOpen ? 'pb-[440px]' : 'pb-20'}`}>
+          <FaqPage
+            onStartCheck={handleSelectUseCase}
+            onNavigate={handleNavigateRoute}
+          />
+        </div>
+      ) : activeUseCase === null ? (
+        <main className={`flex flex-1 flex-col justify-center ${auditDrawerOpen ? 'pb-[440px]' : 'pb-20'}`}>
           <OnboardingHub
             onSelectUseCase={handleSelectUseCase}
+            onNavigate={handleNavigateRoute}
             isBusy={isScanning || isRunningFlagship}
           />
         </main>
       ) : (
         <main
-          className={`mx-auto w-full max-w-[1360px] flex-1 px-5 py-6 ${
-            auditDrawerOpen ? 'pb-[440px]' : 'pb-20'
+          className={`mx-auto w-full max-w-[1360px] flex-1 px-5 py-8 sm:px-8 sm:py-10 ${
+            auditDrawerOpen ? 'pb-[440px]' : 'pb-24'
           }`}
         >
           {/* Quiet Dismissible Feedback Toast */}
@@ -1827,7 +1907,7 @@ export function App(): React.ReactElement {
             <div
               key={statusBanner.id}
               role="status"
-              className={`mb-5 flex items-center justify-between gap-3 rounded-[14px] border px-4 py-3 text-sm font-medium ${
+              className={`mb-6 flex items-center justify-between gap-3 rounded-[14px] border px-5 py-3.5 text-[15px] font-medium ${
                 statusBanner.tone === 'emerald'
                   ? 'border-[var(--color-accent)]/25 bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
                   : statusBanner.tone === 'amber'
@@ -1835,7 +1915,7 @@ export function App(): React.ReactElement {
                     : 'border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)]'
               }`}
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-3">
                 {statusBanner.tone === 'emerald' ? (
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-accent)]" strokeWidth={2} aria-hidden="true" />
                 ) : statusBanner.tone === 'amber' ? (
@@ -1849,7 +1929,7 @@ export function App(): React.ReactElement {
                 type="button"
                 onClick={() => setStatusBanner(null)}
                 aria-label="Dismiss notice"
-                className="flex min-h-[32px] min-w-[32px] cursor-pointer items-center justify-center rounded-[8px] opacity-75 transition-opacity hover:opacity-100"
+                className="flex min-h-[34px] min-w-[34px] cursor-pointer items-center justify-center rounded-[8px] opacity-75 transition-opacity hover:opacity-100"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -1870,7 +1950,7 @@ export function App(): React.ReactElement {
           )}
 
           {/* Calm 2-Column Split with Strict minmax(0, 1fr) Discipline */}
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             {/* Left Column: Scanner & Privacy Curtain */}
             <ScannerPanel
               activeUseCase={activeUseCase}
@@ -1921,24 +2001,47 @@ export function App(): React.ReactElement {
               onOpenTravelLookup={() => setActiveUseCase('TRAVEL')}
             />
           </div>
-
-          {/* Calm Hairline Non-Diagnostic Notice (App Store Guideline 1.4.2 compliant) */}
-          <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-rule)] pt-4 text-xs text-[var(--color-ink-muted)]">
-            <div className="flex items-start gap-2">
-              <ShieldCheck
-                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-accent)]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <p>
-                MedLedger checks medication labels against hospital discharge sheets for overlapping
-                ingredients. It is not a medical diagnosis—always confirm any medication changes with
-                your pharmacist or doctor.
-              </p>
-            </div>
-          </footer>
         </main>
       )}
+
+      {/* Site-Wide Relaxed Editorial Footer + Non-Diagnostic Notice (App Store 1.4.2 compliant) */}
+      <footer
+        className={`border-t border-[var(--color-rule)] bg-[var(--color-paper)] ${
+          auditDrawerOpen ? 'hidden' : 'pb-16'
+        }`}
+      >
+        <div className="editorial-container flex flex-col gap-5 py-8 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex max-w-2xl items-start gap-2.5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
+            <ShieldCheck
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-accent)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <p>
+              MedLedger checks medication labels against hospital discharge sheets for overlapping
+              ingredients. It is not a medical diagnosis—always confirm any medication changes with
+              your pharmacist or doctor.
+            </p>
+          </div>
+
+          <nav aria-label="Footer navigation" className="flex shrink-0 flex-wrap items-center gap-5 text-sm">
+            {NAV_PAGES.map((page) => (
+              <a
+                key={page.path}
+                href={page.path}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  handleNavigateRoute(page.path);
+                }}
+                className="font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-ink)]"
+              >
+                {page.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+      </footer>
 
       {/* Best-in-Class Screen-Reader Live Clinical Status Announcer */}
       <div className="sr-only" role="status" aria-live="assertive" aria-atomic="true">

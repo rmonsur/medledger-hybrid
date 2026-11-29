@@ -15,11 +15,13 @@ import {
   CardFooter,
   CardHeader,
 } from '@/components/affectui';
+import type { AppRoute } from '@/lib/routes';
 
 export type UseCaseId = 'DISCHARGE' | 'TRAVEL' | 'CABINET' | 'AUDIT';
 
 export interface OnboardingHubProps {
   onSelectUseCase: (useCase: UseCaseId) => void;
+  onNavigate?: (route: AppRoute) => void;
   isBusy?: boolean;
 }
 
@@ -69,34 +71,39 @@ const USE_CASE_CARDS: readonly UseCaseCardSpec[] = [
 
 export const OnboardingHub: React.FC<OnboardingHubProps> = ({
   onSelectUseCase,
+  onNavigate,
   isBusy = false,
 }) => {
   return (
     <section
       aria-label="Choose a medication check"
-      className="mx-auto w-full max-w-[1040px] px-5 py-8"
+      className="editorial-container py-12 sm:py-16"
     >
-      {/* Calm Hero Header */}
-      <div className="max-w-2xl">
+      {/* Relaxed Editorial Hero Header */}
+      <div className="max-w-[720px]">
         <Badge
           tone="success"
           size="md"
-          icon={<Lock className="h-3 w-3" strokeWidth={2} aria-hidden="true" />}
+          icon={<Lock className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />}
         >
           On-device privacy · 0 B personal data sent
         </Badge>
 
-        <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[var(--color-ink)] sm:text-4xl">
-          What are you checking today?
+        <h2
+          className="mt-5 font-display font-bold tracking-tight text-[var(--color-ink)]"
+          style={{ fontSize: 'var(--text-display)', lineHeight: 1.08 }}
+        >
+          Different labels. Same molecule.
         </h2>
 
-        <p className="mt-2.5 text-[15px] leading-relaxed text-[var(--color-ink-muted)]">
-          Names and birthdates stay on your device (0 B sent). Pick a check to start.
+        <p className="mt-4 max-w-[60ch] text-[17px] leading-[1.65] text-[var(--color-ink-muted)] sm:text-[18px]">
+          Catch hidden double doses across hospital discharges and 7 countries offline—with
+          names, birthdates, and bottle photos staying on your device. Pick a check to start.
         </p>
       </div>
 
-      {/* 4 Serene Task Cards (2x2 Grid, Zero Clutter) */}
-      <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-2">
+      {/* 4 Serene Task Cards (Airy 2x2 Grid) */}
+      <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
         {USE_CASE_CARDS.map((card) => {
           const Icon = card.icon;
           return (
@@ -104,13 +111,13 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
               key={card.id}
               as="article"
               interactive
-              className="justify-between p-6"
+              className="justify-between p-7 sm:p-8"
             >
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <CardHeader
                   titleAs="h3"
                   icon={
-                    <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
                       <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden={true} />
                     </span>
                   }
@@ -119,7 +126,7 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => onSelectUseCase(card.id)}
-                      className="text-left font-display text-[18px] font-bold leading-snug text-[var(--color-ink)]"
+                      className="text-left font-display text-[20px] font-bold leading-snug text-[var(--color-ink)]"
                     >
                       {card.title}
                     </button>
@@ -128,20 +135,20 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
                 />
 
                 <CardContent>
-                  <p className="rounded-[12px] bg-[var(--color-paper)] px-3.5 py-2.5 text-xs font-medium text-[var(--color-ink-muted)]">
+                  <p className="rounded-[12px] bg-[var(--color-paper)] px-4 py-3 text-[13.5px] leading-relaxed font-medium text-[var(--color-ink-muted)]">
                     {card.concreteLine}
                   </p>
                 </CardContent>
               </div>
 
-              <CardFooter className="pt-1">
+              <CardFooter className="pt-2">
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size="md"
                   disabled={isBusy}
                   onClick={() => onSelectUseCase(card.id)}
-                  iconRight={<ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />}
-                  className="-ml-2 font-semibold text-[var(--color-accent)] hover:text-[var(--color-accent-deep)]"
+                  iconRight={<ArrowRight className="h-4 w-4" strokeWidth={2} />}
+                  className="-ml-3 font-semibold text-[var(--color-accent)] hover:text-[var(--color-accent-deep)]"
                 >
                   {card.ctaLabel}
                 </Button>
@@ -151,10 +158,37 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
         })}
       </div>
 
-      {/* Quiet Attribution Line */}
-      <p className="mt-7 text-center text-xs text-[var(--color-ink-muted)]">
-        Works in Airplane Mode · 0 B personal data sent · UI crafted with AffectUI (MIT)
-      </p>
+      {/* Relaxed Editorial Explore Strip */}
+      {onNavigate && (
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--color-rule)] pt-7 text-[15px]">
+          <p className="text-[var(--color-ink-muted)]">
+            Works in Airplane Mode · 44 active ingredients &amp; 121 brands offline across 7 jurisdictions.
+          </p>
+          <div className="flex flex-wrap items-center gap-6">
+            {(
+              [
+                { path: '/how-it-works', label: 'How it works' },
+                { path: '/jurisdictions', label: 'Explore full drug list' },
+                { path: '/for-pros', label: 'For clinicians' },
+                { path: '/faq', label: 'FAQ' },
+              ] as const
+            ).map((item) => (
+              <a
+                key={item.path}
+                href={item.path}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  onNavigate(item.path);
+                }}
+                className="font-medium text-[var(--color-accent)] underline decoration-[var(--color-accent)]/35 underline-offset-4 transition-colors hover:text-[var(--color-accent-deep)] hover:decoration-[var(--color-accent-deep)]"
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 };
