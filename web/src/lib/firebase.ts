@@ -68,6 +68,9 @@ export const DEFAULT_REMOTE_CONFIG_STATE: RemoteConfigState = {
   strictPiiRedaction: true,
   allowCloudFallback: true,
   minExtractionConfidence: 0.75,
+  supportedJurisdictions: 'US,IN,UK,EU,CN,BD,SG',
+  minReadableOcrChars: 15,
+  enableFdaStreaming: true,
   source: 'default',
   fetchedAt: new Date(0).toISOString(),
 };
@@ -157,6 +160,9 @@ function initRemoteConfigSafe(app: FirebaseApp): RemoteConfig | null {
       strict_pii_redaction: DEFAULT_REMOTE_CONFIG_STATE.strictPiiRedaction,
       allow_cloud_fallback: DEFAULT_REMOTE_CONFIG_STATE.allowCloudFallback,
       min_extraction_confidence: DEFAULT_REMOTE_CONFIG_STATE.minExtractionConfidence,
+      supported_jurisdictions: DEFAULT_REMOTE_CONFIG_STATE.supportedJurisdictions ?? 'US,IN,UK,EU,CN,BD,SG',
+      min_readable_ocr_chars: DEFAULT_REMOTE_CONFIG_STATE.minReadableOcrChars ?? 15,
+      enable_fda_streaming: DEFAULT_REMOTE_CONFIG_STATE.enableFdaStreaming ?? true,
     };
     return rc;
   } catch {
@@ -289,6 +295,18 @@ export async function loadRemoteConfigState(airplaneMode = false): Promise<Remot
     minExtractionConfidence: readNumber(
       'min_extraction_confidence',
       DEFAULT_REMOTE_CONFIG_STATE.minExtractionConfidence,
+    ),
+    supportedJurisdictions: readString(
+      'supported_jurisdictions',
+      DEFAULT_REMOTE_CONFIG_STATE.supportedJurisdictions ?? 'US,IN,UK,EU,CN,BD,SG',
+    ),
+    minReadableOcrChars: readNumber(
+      'min_readable_ocr_chars',
+      DEFAULT_REMOTE_CONFIG_STATE.minReadableOcrChars ?? 15,
+    ),
+    enableFdaStreaming: readBool(
+      'enable_fda_streaming',
+      DEFAULT_REMOTE_CONFIG_STATE.enableFdaStreaming ?? true,
     ),
     source: activatedRemote ? 'remote' : 'cached',
     fetchedAt: nowIso,

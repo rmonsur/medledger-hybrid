@@ -560,9 +560,35 @@ public final class HybridAIRouter: NSObject {
         return response.content
     }
 
+    /// Standard safety guardrails for cloud Gemini models per `firebase-ai-logic-basics/references/ios_setup.md`.
+    private static let cloudSafetySettings: [SafetySetting] = [
+        SafetySetting(harmCategory: .harassment, threshold: .blockLowAndAbove),
+        SafetySetting(harmCategory: .hateSpeech, threshold: .blockMediumAndAbove)
+    ]
+
+    /// Formal structured JSON schema for cloud medication extraction fallback (`Schema.array`).
+    private static let medicationExtractionResponseSchema: Schema = .array(
+        items: .object(
+            properties: [
+                "brandName": .string(),
+                "genericIngredients": .array(
+                    items: .object(
+                        properties: [
+                            "name": .string(),
+                            "strengthMg": .double()
+                        ]
+                    )
+                ),
+                "sigRaw": .string(),
+                "dosesPerDay": .double(),
+                "confidence": .double()
+            ]
+        )
+    )
+
     /// Hybrid inference session:
     /// - iOS 26+ / iOS 27: `HybridModel(primary: SystemLanguageModel.default, secondary: cloudModel)` via Firebase AI Logic.
-    /// - iOS 17–25 (e.g., iPhone SE 3rd Gen on iOS 17/18): direct PII-scrubbed Cloud Gemini via `ai.generativeModel(modelName:)`.
+    /// - iOS 17–25 (e.g., iPhone SE 3rd Gen on iOS 17/18): schema-enforced PII-scrubbed Cloud Gemini via `ai.generativeModel(modelName:generationConfig:safetySettings:)`.
     private func runHybridSession(
         ai: FirebaseAI,
         prompt: String,
@@ -588,7 +614,16 @@ public final class HybridAIRouter: NSObject {
             return (response.content, source)
         }
 
-        let legacyCloudModel = ai.generativeModel(modelName: cloudModelName)
+        let structuredConfig = GenerationConfig(
+            temperature: 0.1,
+            responseMIMEType: "application/json",
+            responseSchema: Self.medicationExtractionResponseSchema
+        )
+        let legacyCloudModel = ai.generativeModel(
+            modelName: cloudModelName,
+            generationConfig: structuredConfig,
+            safetySettings: Self.cloudSafetySettings
+        )
         let response = try await legacyCloudModel.generateContent(prompt)
         return (response.text, .inCloud)
     }
@@ -616,6 +651,7 @@ public final class HybridAIRouter: NSObject {
     ) async throws -> (summary: String, citations: [String]) {
         let groundingModel = ai.generativeModel(
             modelName: cloudModelName,
+            safetySettings: Self.cloudSafetySettings,
             tools: [.googleSearch()]
         )
         let response = try await groundingModel.generateContent(prompt)

@@ -38,6 +38,7 @@ public final class FirebaseManager {
     private var itemsListener: ListenerRegistration?
     private var alertsListener: ListenerRegistration?
     private var auditLogsListener: ListenerRegistration?
+    private var remoteConfigUpdateListener: ConfigUpdateListenerRegistration?
 
     private init() {}
 
@@ -80,7 +81,7 @@ public final class FirebaseManager {
         settings.cacheSettings = PersistentCacheSettings()
         db.settings = settings
 
-        // Register Remote Config in-app clinical safety defaults.
+        // Register Remote Config in-app clinical safety defaults (plist-first per `firebase-remote-config-basics`).
         let rc = RemoteConfig.remoteConfig()
         let rcSettings = RemoteConfigSettings()
         #if DEBUG
@@ -89,15 +90,20 @@ public final class FirebaseManager {
         rcSettings.minimumFetchInterval = 3600
         #endif
         rc.configSettings = rcSettings
-        rc.setDefaults([
-            "cloud_model_name": RemoteClinicalConfig.defaults.cloudModelName as NSObject,
-            "tts_model_name": RemoteClinicalConfig.defaults.ttsModelName as NSObject,
-            "acetaminophen_ceiling_mg": RemoteClinicalConfig.defaults.acetaminophenCeilingMg as NSObject,
-            "ibuprofen_ceiling_mg": RemoteClinicalConfig.defaults.ibuprofenCeilingMg as NSObject,
-            "strict_pii_redaction": RemoteClinicalConfig.defaults.strictPiiRedaction as NSObject,
-            "allow_cloud_fallback": RemoteClinicalConfig.defaults.allowCloudFallback as NSObject,
-            "min_extraction_confidence": RemoteClinicalConfig.defaults.minExtractionConfidence as NSObject
-        ])
+        if let plistPath = Bundle.main.path(forResource: "RemoteConfigDefaults", ofType: "plist", inDirectory: "ClinicalData"),
+           let plistDefaults = NSDictionary(contentsOfFile: plistPath) as? [String: NSObject] {
+            rc.setDefaults(plistDefaults)
+        } else {
+            rc.setDefaults([
+                "cloud_model_name": RemoteClinicalConfig.defaults.cloudModelName as NSObject,
+                "tts_model_name": RemoteClinicalConfig.defaults.ttsModelName as NSObject,
+                "acetaminophen_ceiling_mg": RemoteClinicalConfig.defaults.acetaminophenCeilingMg as NSObject,
+                "ibuprofen_ceiling_mg": RemoteClinicalConfig.defaults.ibuprofenCeilingMg as NSObject,
+                "strict_pii_redaction": RemoteClinicalConfig.defaults.strictPiiRedaction as NSObject,
+                "allow_cloud_fallback": RemoteClinicalConfig.defaults.allowCloudFallback as NSObject,
+                "min_extraction_confidence": RemoteClinicalConfig.defaults.minExtractionConfidence as NSObject
+            ])
+        }
 
         isConfigured = true
         syncState = .synced
@@ -128,6 +134,24 @@ public final class FirebaseManager {
         }
 
         await refreshRemoteConfig()
+        startRemoteConfigRealtimeListener()
+    }
+
+    /// Real-time Remote Config update listener per `firebase-remote-config-basics` so clinical safety
+    /// ceilings and Gemini model strings update live without requiring an app restart.
+    public func startRemoteConfigRealtimeListener() {
+        guard isConfigured, remoteConfigUpdateListener == nil else { return }
+        remoteConfigUpdateListener = RemoteConfig.remoteConfig().addOnConfigUpdateListener { configUpdate, error in
+            guard error == nil, configUpdate != nil else { return }
+            Task { @MainActor in
+                let manager = FirebaseManager.shared
+                guard manager.isConfigured else { return }
+                let rc = RemoteConfig.remoteConfig()
+                if (try? await rc.activate()) != nil {
+                    manager.applyRemoteConfigValues(rc: rc, sourceLabel: "Firebase Remote Config (Real-Time)")
+                }
+            }
+        }
     }
 
     public func refreshRemoteConfig() async {
@@ -141,28 +165,31 @@ public final class FirebaseManager {
             case .successUsingPreFetchedData: "Firebase Remote Config (Cached)"
             default: "In-App Defaults"
             }
-
-            let cloudModel = rc.configValue(forKey: "cloud_model_name").stringValue
-            let ttsModel = rc.configValue(forKey: "tts_model_name").stringValue
-            let apapCeiling = rc.configValue(forKey: "acetaminophen_ceiling_mg").numberValue.doubleValue
-            let ibuCeiling = rc.configValue(forKey: "ibuprofen_ceiling_mg").numberValue.doubleValue
-            let strictPii = rc.configValue(forKey: "strict_pii_redaction").boolValue
-            let allowFallback = rc.configValue(forKey: "allow_cloud_fallback").boolValue
-            let minConfidence = rc.configValue(forKey: "min_extraction_confidence").numberValue.doubleValue
-
-            remoteConfig = RemoteClinicalConfig(
-                cloudModelName: cloudModel.isEmpty ? RemoteClinicalConfig.defaults.cloudModelName : cloudModel,
-                ttsModelName: ttsModel.isEmpty ? RemoteClinicalConfig.defaults.ttsModelName : ttsModel,
-                acetaminophenCeilingMg: apapCeiling > 0 ? apapCeiling : RemoteClinicalConfig.defaults.acetaminophenCeilingMg,
-                ibuprofenCeilingMg: ibuCeiling > 0 ? ibuCeiling : RemoteClinicalConfig.defaults.ibuprofenCeilingMg,
-                strictPiiRedaction: strictPii,
-                allowCloudFallback: allowFallback,
-                minExtractionConfidence: minConfidence > 0 ? minConfidence : RemoteClinicalConfig.defaults.minExtractionConfidence,
-                sourceLabel: sourceLabel
-            )
+            applyRemoteConfigValues(rc: rc, sourceLabel: sourceLabel)
         } catch {
             remoteConfig.sourceLabel = "In-App Defaults (Offline Fallback)"
         }
+    }
+
+    private func applyRemoteConfigValues(rc: RemoteConfig, sourceLabel: String) {
+        let cloudModel = rc.configValue(forKey: "cloud_model_name").stringValue
+        let ttsModel = rc.configValue(forKey: "tts_model_name").stringValue
+        let apapCeiling = rc.configValue(forKey: "acetaminophen_ceiling_mg").numberValue.doubleValue
+        let ibuCeiling = rc.configValue(forKey: "ibuprofen_ceiling_mg").numberValue.doubleValue
+        let strictPii = rc.configValue(forKey: "strict_pii_redaction").boolValue
+        let allowFallback = rc.configValue(forKey: "allow_cloud_fallback").boolValue
+        let minConfidence = rc.configValue(forKey: "min_extraction_confidence").numberValue.doubleValue
+
+        remoteConfig = RemoteClinicalConfig(
+            cloudModelName: cloudModel.isEmpty ? RemoteClinicalConfig.defaults.cloudModelName : cloudModel,
+            ttsModelName: ttsModel.isEmpty ? RemoteClinicalConfig.defaults.ttsModelName : ttsModel,
+            acetaminophenCeilingMg: apapCeiling > 0 ? apapCeiling : RemoteClinicalConfig.defaults.acetaminophenCeilingMg,
+            ibuprofenCeilingMg: ibuCeiling > 0 ? ibuCeiling : RemoteClinicalConfig.defaults.ibuprofenCeilingMg,
+            strictPiiRedaction: strictPii,
+            allowCloudFallback: allowFallback,
+            minExtractionConfidence: minConfidence > 0 ? minConfidence : RemoteClinicalConfig.defaults.minExtractionConfidence,
+            sourceLabel: sourceLabel
+        )
     }
 
     // MARK: - Firestore Offline-First Ledger & Caregiver Sync Room Writes
@@ -413,6 +440,12 @@ public final class FirebaseManager {
         auditLogsListener?.remove()
         auditLogsListener = nil
         activeRoomListenersConnected = false
+    }
+
+    public func stopAllListeners() {
+        stopRealtimeListeners()
+        remoteConfigUpdateListener?.remove()
+        remoteConfigUpdateListener = nil
     }
 
     // MARK: - Private Queue Helpers

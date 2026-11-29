@@ -22,6 +22,7 @@ import {
   GoogleAIBackend,
   InferenceMode,
   ResponseModality,
+  Schema,
   type GenerationConfig,
 } from 'firebase/ai';
 import { DEFAULT_REMOTE_CONFIG_STATE, getFirebaseServices } from '@/lib/firebase';
@@ -258,6 +259,163 @@ export interface HybridExtractionResult {
 export interface FdaGroundingOptions {
   airplaneMode: boolean;
   remoteConfig?: RemoteConfigState;
+  /** Optional streaming callback receiving progressive FDA safety text chunks via `generateContentStream`. */
+  onChunk?: (partialText: string) => void;
+}
+
+/**
+ * Official Firebase AI Logic Structured Output Schema (`firebase-ai-logic-basics` skill)
+ * for medication label JSON extraction on cloud fallback.
+ */
+export const MEDICATION_EXTRACTION_SCHEMA = Schema.object({
+  properties: {
+    items: Schema.array({
+      items: Schema.object({
+        properties: {
+          brandName: Schema.string(),
+          sigRaw: Schema.string(),
+          dosesPerDay: Schema.number(),
+          ingredients: Schema.array({
+            items: Schema.object({
+              properties: {
+                name: Schema.string(),
+                strengthMg: Schema.number(),
+              },
+            }),
+          }),
+          confidence: Schema.number(),
+        },
+      }),
+    }),
+  },
+});
+
+/**
+ * Official Firebase AI Logic Structured Output Schema for 7-jurisdiction
+ * long-tail foreign brand equivalence lookups (`US · IN · UK · EU · CN · BD · SG`).
+ */
+export const FOREIGN_BRAND_SCHEMA = Schema.object({
+  properties: {
+    whoInnName: Schema.string(),
+    usGenericName: Schema.string(),
+    equivalents: Schema.object({
+      properties: {
+        US: Schema.string(),
+        BD: Schema.string(),
+        SG: Schema.string(),
+        IN: Schema.string(),
+        UK: Schema.string(),
+        CN: Schema.string(),
+        EU: Schema.string(),
+      },
+      optionalProperties: ['US', 'BD', 'SG', 'IN', 'UK', 'CN', 'EU'],
+    }),
+    strengthMg: Schema.number(),
+    summary: Schema.string(),
+  },
+});
+
+function writeAsciiToDataView(view: DataView, offset: number, text: string): void {
+  for (let i = 0; i < text.length; i += 1) {
+    view.setUint8(offset + i, text.charCodeAt(i));
+  }
+}
+
+/**
+ * Prepends a standard 44-byte RIFF/WAV header to raw 24 kHz 16-bit mono Linear PCM
+ * (`audio/l16` / `audio/pcm`) bytes per `firebase-ai-logic-basics/references/tts_generation.md`
+ * so browser `<audio>` elements play Gemini TTS responses reliably without silent decode failures.
+ */
+export function pcmBytesToWavBytes(pcmBytes: Uint8Array, sampleRate = 24000): Uint8Array {
+  const header = new ArrayBuffer(44);
+  const view = new DataView(header);
+  const numChannels = 1;
+  const bitsPerSample = 16;
+  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+  const blockAlign = (numChannels * bitsPerSample) / 8;
+  const dataSize = pcmBytes.byteLength;
+
+  writeAsciiToDataView(view, 0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeAsciiToDataView(view, 8, 'WAVE');
+  writeAsciiToDataView(view, 12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, byteRate, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, bitsPerSample, true);
+  writeAsciiToDataView(view, 36, 'data');
+  view.setUint32(40, dataSize, true);
+
+  const combined = new Uint8Array(44 + dataSize);
+  combined.set(new Uint8Array(header), 0);
+  combined.set(pcmBytes, 44);
+  return combined;
+}
+
+function decodeBase64ToBytes(base64: string): Uint8Array {
+  if (typeof atob === 'function') {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  }
+  return Uint8Array.from(Buffer.from(base64, 'base64'));
+}
+
+function encodeBytesToBase64(bytes: Uint8Array): string {
+  if (typeof btoa === 'function') {
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  }
+  return Buffer.from(bytes).toString('base64');
+}
+
+/**
+ * Ensures any Gemini TTS audio payload (`audio/l16`, `audio/pcm`, or `audio/wav`)
+ * carries a valid RIFF/WAV container for immediate HTMLAudioElement playback.
+ */
+export function ensurePlayableWavAudio(
+  base64Data: string,
+  mimeType = 'audio/wav',
+): { audioBase64: string; mimeType: string } {
+  const normalizedMime = mimeType.toLowerCase();
+  const isRawPcm =
+    normalizedMime.includes('audio/l16') ||
+    normalizedMime.includes('audio/pcm') ||
+    normalizedMime.includes('pcm');
+
+  if (!isRawPcm) {
+    return { audioBase64: base64Data, mimeType };
+  }
+
+  const rateMatch = normalizedMime.match(/rate=(\d+)/);
+  const sampleRate = rateMatch ? Number.parseInt(rateMatch[1], 10) || 24000 : 24000;
+  const rawBytes = decodeBase64ToBytes(base64Data);
+  const hasRiffHeader =
+    rawBytes.length >= 4 &&
+    rawBytes[0] === 0x52 &&
+    rawBytes[1] === 0x49 &&
+    rawBytes[2] === 0x46 &&
+    rawBytes[3] === 0x46;
+
+  if (hasRiffHeader) {
+    return { audioBase64: base64Data, mimeType: 'audio/wav' };
+  }
+
+  const wavBytes = pcmBytesToWavBytes(rawBytes, sampleRate);
+  return {
+    audioBase64: encodeBytesToBase64(wavBytes),
+    mimeType: 'audio/wav',
+  };
 }
 
 export interface FdaGroundingResult {
@@ -821,6 +979,7 @@ export async function extractMedicationHybrid(
                 generationConfig: {
                   temperature: 0.1,
                   responseMimeType: 'application/json',
+                  responseSchema: MEDICATION_EXTRACTION_SCHEMA,
                 },
               },
             }
@@ -933,6 +1092,7 @@ export async function extractMedicationHybrid(
           generationConfig: {
             temperature: 0.1,
             responseMimeType: 'application/json',
+            responseSchema: MEDICATION_EXTRACTION_SCHEMA,
           },
         },
       });
@@ -1125,7 +1285,10 @@ export async function escalateFdaGroundingCloud(
 
     assertZeroPii(prompt);
 
-    const invokeCloudGrounding = async (withSearchTool: boolean) => {
+    const invokeCloudGrounding = async (withSearchTool: boolean): Promise<{
+      response: ResponseWithHybridMetadata;
+      streamedText: string;
+    }> => {
       const groundingModel = getGenerativeModel(ai, {
         mode: InferenceMode.ONLY_IN_CLOUD,
         inCloudParams: {
@@ -1136,21 +1299,44 @@ export async function escalateFdaGroundingCloud(
           },
         },
       });
+
+      const streamingEnabled =
+        remoteConfig.enableFdaStreaming !== false &&
+        typeof (groundingModel as { generateContentStream?: unknown }).generateContentStream ===
+          'function' &&
+        typeof options.onChunk === 'function';
+
+      if (streamingEnabled) {
+        const streamResult = await groundingModel.generateContentStream(prompt);
+        let accumulated = '';
+        for await (const chunk of streamResult.stream) {
+          const piece = typeof chunk.text === 'function' ? chunk.text() : '';
+          if (piece) {
+            accumulated += piece;
+            options.onChunk?.(accumulated);
+          }
+        }
+        const finalResponse = (await streamResult.response) as unknown as ResponseWithHybridMetadata;
+        return { response: finalResponse, streamedText: accumulated };
+      }
+
       const result = await groundingModel.generateContent(prompt);
-      return result.response as unknown as ResponseWithHybridMetadata;
+      const response = result.response as unknown as ResponseWithHybridMetadata;
+      return { response, streamedText: response.text().trim() };
     };
 
     try {
-      let response: ResponseWithHybridMetadata;
+      let outcome: { response: ResponseWithHybridMetadata; streamedText: string };
       let usedSearchTool = true;
       try {
-        response = await invokeCloudGrounding(true);
+        outcome = await invokeCloudGrounding(true);
       } catch {
         // Free Spark-tier projects have a 0 RPD quota for Google Search grounding;
         // gracefully retry ONLY_IN_CLOUD Gemini without the search tool before offline fallback.
         usedSearchTool = false;
-        response = await invokeCloudGrounding(false);
+        outcome = await invokeCloudGrounding(false);
       }
+      const response = outcome.response;
 
       const groundingChunks =
         response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
@@ -1173,10 +1359,11 @@ export async function escalateFdaGroundingCloud(
         outboundPayload: wirePayloadObj,
       });
 
+      const finalSummaryText = outcome.streamedText.trim() || response.text().trim();
       const elapsed =
         (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt;
       return {
-        summary: response.text().trim() || fallbackRefs.summary,
+        summary: finalSummaryText || fallbackRefs.summary,
         citationUrls,
         groundingSource: 'LIVE_CLOUD_SEARCH',
         latencyMs: Math.max(1, Math.round(elapsed)),
@@ -1349,14 +1536,23 @@ export async function generateCaregiverAudioTTS(
         },
       });
 
-      const result = await ttsModel.generateContent(
-        `Read this calm, clear caregiver medication label notice aloud in language ${language}: ${spokenScript}`,
-      );
+      const directedTtsPrompt = [
+        `[Audio Profile: Warm, calm clinical pharmacist speaking clearly in ${language} to a family caregiver]`,
+        "[Director's Note: Speak steadily and reassuringly. Pause briefly before stating daily milligram totals.]",
+        '',
+        spokenScript,
+      ].join('\n');
+
+      const result = await ttsModel.generateContent(directedTtsPrompt);
       const response = result.response as unknown as ResponseWithHybridMetadata;
       const parts = response.candidates?.[0]?.content?.parts ?? [];
       const audioPart = parts.find((p) => p.inlineData?.data);
 
       if (audioPart?.inlineData?.data) {
+        const playableAudio = ensurePlayableWavAudio(
+          audioPart.inlineData.data,
+          audioPart.inlineData.mimeType ?? 'audio/wav',
+        );
         const auditLog = await createChainedAuditLog({
           operation: `CLOUD_GEMINI_TTS_AUDIO (${language})`,
           mode: 'IN_CLOUD',
@@ -1367,8 +1563,8 @@ export async function generateCaregiverAudioTTS(
         const elapsed =
           (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt;
         return {
-          audioBase64: audioPart.inlineData.data,
-          mimeType: audioPart.inlineData.mimeType ?? 'audio/wav',
+          audioBase64: playableAudio.audioBase64,
+          mimeType: playableAudio.mimeType,
           playbackMode: 'CLOUD_GEMINI_TTS',
           spokenScript,
           language,
@@ -1603,6 +1799,7 @@ export async function resolveInternationalBrandHybrid(
           generationConfig: {
             temperature: 0.1,
             responseMimeType: 'application/json',
+            responseSchema: FOREIGN_BRAND_SCHEMA,
           },
         },
       });

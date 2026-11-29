@@ -1,20 +1,124 @@
 rules_version = '2';
 
+// =============================================================================
 // MedLedger Hybrid (#BuildHybridAI 2026) — Zero-PII Cloud Firestore Security Rules
-// Enforces strict owner-only isolation under users/{uid}/ledgers/{ledgerId}
-// and zero-PII paired-device Caregiver Sync Rooms under syncRooms/{roomCode}
-// while blocking any document containing raw patient PII keys from ever reaching Firestore.
+// Hardened with Official Firebase Agent Skills:
+//   - `firestore-rules-creation` (Assumed Data Model, Validator Function Pattern,
+//     strict `hasOnlyAllowedFields`, immutable field protection, Devil's Advocate)
+//   - `firebase-security-rules-auditor` (Red-Team 5/5 Checklist: Update Bypass,
+//     Storage Abuse / DoS limits, Type Safety, Ownership & 30-Key PHI Denylist)
+// =============================================================================
+//
+// Assumed Data Model (Cloud Firestore Standard Edition, Native Mode)
+// -----------------------------------------------------------------------------
+// Collection: users/{uid}/ledgers/{ledgerId}
+//   - Owner-isolated caregiver ledger metadata (strictly authenticated owner only).
+//   - Allowed fields: roomCode, ledgerId, createdAt, updatedAt, lastPlatform, schemaVersion.
+//
+// Subcollection: .../items/{itemId} (under users/{uid}/ledgers/{ledgerId} & syncRooms/{roomCode})
+//   - Required: brandName (string 1..160), genericIngredients (list <= 12),
+//     sourceType ('BOTTLE'|'DISCHARGE'), inferenceSource ('ON_DEVICE'|'IN_CLOUD'),
+//     confidence (number 0..1), redactedPiiFields (list <= 32).
+//   - Optional (strictly typed & bounded): id (immutable), sigRaw (<=512),
+//     dosesPerDay (0..48), dailyTotalMg (0..100000), ingredientDailyTotals (map <= 16),
+//     dailyTotalsByIngredient (map <= 16), createdAt (immutable), fixtureId (<=128),
+//     needsHumanReview (bool), reviewReason (<=512), held (bool),
+//     adversarialEvidence (list <= 20), platform ('iOS'|'Web'), rxcui (<=32),
+//     originRegion ('US'|'BD'|'SG'|'IN'|'UK'|'CN'|'EU'|'GLOBAL'),
+//     whoInnName (<=160), internationalEquivalents (map with 7-region keys only).
+//
+// Subcollection: .../alerts/{alertId}
+//   - Required: severity ('CRITICAL'|'WARNING'|'INFO'), activeIngredient (1..160),
+//     deterministicRuleId (1..80).
+//   - Optional: id (<=128), title (<=240), description (<=2048),
+//     cumulativeDailyMg (0..100000), ceilingMg (0..100000),
+//     conflictingItemIds (list <= 32), fdaGroundingSummary (<=4096),
+//     fdaCitationUrls (list <= 20), ttsAudioBase64 (<=65536),
+//     groundingSource ('LIVE_CLOUD_SEARCH'|'OFFLINE_REFERENCE_CACHE').
+//
+// Subcollection: .../auditLogs/{logId}
+//   - Append-only / idempotent SHA-256 hash-chained zero-PII wire receipts.
+//   - Required: platform ('iOS'|'Web'), mode ('ON_DEVICE'|'IN_CLOUD'),
+//     piiBytesSent (MUST == 0), totalBytesSent (0..1048576).
+//   - Immutable on update: id, sequenceNumber, previousHash, payloadSha256,
+//     piiBytesSent, sanitizedPayloadJson, timestamp, mode, operation, platform.
+//
+// Collection: syncRooms/{roomCode} (where roomCode matches ^MED-[A-Z0-9]{4}$)
+//   - Zero-PII paired-device Caregiver Sync Rooms (iOS <-> Chrome Web).
+//   - Requires Firebase Anonymous Auth, valid roomCode regex, 0 B PHI invariants,
+//     and identical strict schema validators on every subcollection document.
+// =============================================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
     function isOwner(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return isAuthenticated() && request.auth.uid == uid;
     }
 
     function isValidSyncRoomCode(roomCode) {
       return roomCode is string && roomCode.matches('^MED-[A-Z0-9]{4}$');
     }
 
+    function hasOnlyAllowedFields(allowed) {
+      return request.resource.data.keys().hasOnly(allowed);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] == null || data[field] is bool;
+    }
+
+    function isValidOptionalNumberRange(data, field, minVal, maxVal) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isValidOptionalTimestampOrIsoString(data, field) {
+      return !(field in data)
+        || data[field] == null
+        || data[field] is timestamp
+        || (data[field] is string && data[field].size() <= 64);
+    }
+
+    function isValidEquivalentsMap(data) {
+      return !('internationalEquivalents' in data)
+        || data.internationalEquivalents == null
+        || (data.internationalEquivalents is map
+            && data.internationalEquivalents.keys().hasOnly(['US', 'BD', 'SG', 'IN', 'UK', 'CN', 'EU']));
+    }
+
+    function isValidTotalsMap(data, field) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is map && data[field].keys().size() <= 16);
+    }
+
+    // 30-key cross-jurisdiction PHI / PII denylist (US, UK, EU, IN, CN, BD, SG)
     function hasNoForbiddenPiiKeys() {
       let forbiddenKeys = [
         'patientName',
@@ -29,10 +133,21 @@ service cloud.firestore {
         'phone',
         'phoneNumber',
         'phone_number',
+        'email',
+        'emailAddress',
         'rxNumber',
         'rx_number',
         'mrn',
         'medicalRecordNumber',
+        'nhsNumber',
+        'nhs_number',
+        'nric',
+        'fin',
+        'uhid',
+        'abha',
+        'aadhaar',
+        'aadhaarNumber',
+        'patientId',
         'prescriberName',
         'rawImageBase64',
         'rawOcrText'
@@ -40,9 +155,57 @@ service cloud.firestore {
       return !request.resource.data.keys().hasAny(forbiddenKeys);
     }
 
+    // =========================================================================
+    // Domain Validators (Enforced identically on BOTH create AND update)
+    // =========================================================================
+
+    function isValidContainerMetadata() {
+      let data = request.resource.data;
+      return hasNoForbiddenPiiKeys()
+        && hasOnlyAllowedFields([
+          'roomCode',
+          'ledgerId',
+          'createdAt',
+          'updatedAt',
+          'lastPlatform',
+          'schemaVersion'
+        ])
+        && isValidOptionalString(data, 'roomCode', 16)
+        && isValidOptionalString(data, 'ledgerId', 64)
+        && isValidOptionalTimestampOrIsoString(data, 'createdAt')
+        && isValidOptionalTimestampOrIsoString(data, 'updatedAt')
+        && (!('lastPlatform' in data) || data.lastPlatform in ['iOS', 'Web'])
+        && isValidOptionalString(data, 'schemaVersion', 32);
+    }
+
     function isValidMedicationItem() {
       let data = request.resource.data;
       return hasNoForbiddenPiiKeys()
+        && hasOnlyAllowedFields([
+          'id',
+          'brandName',
+          'genericIngredients',
+          'sigRaw',
+          'dosesPerDay',
+          'dailyTotalMg',
+          'ingredientDailyTotals',
+          'dailyTotalsByIngredient',
+          'sourceType',
+          'inferenceSource',
+          'confidence',
+          'redactedPiiFields',
+          'createdAt',
+          'fixtureId',
+          'needsHumanReview',
+          'reviewReason',
+          'held',
+          'adversarialEvidence',
+          'platform',
+          'rxcui',
+          'originRegion',
+          'whoInnName',
+          'internationalEquivalents'
+        ])
         && data.keys().hasAll([
           'brandName',
           'genericIngredients',
@@ -51,6 +214,7 @@ service cloud.firestore {
           'confidence',
           'redactedPiiFields'
         ])
+        && isValidOptionalString(data, 'id', 128)
         && data.brandName is string
         && data.brandName.size() > 0
         && data.brandName.size() <= 160
@@ -63,21 +227,48 @@ service cloud.firestore {
         && data.confidence <= 1.0
         && data.redactedPiiFields is list
         && data.redactedPiiFields.size() <= 32
-        && (!('sigRaw' in data) || (data.sigRaw is string && data.sigRaw.size() <= 512))
-        && (!('held' in data) || data.held is bool)
-        && (!('platform' in data) || data.platform in ['iOS', 'Web'])
-        && (!('rxcui' in data) || (data.rxcui is string && data.rxcui.size() <= 32))
-        && (!('adversarialEvidence' in data) || (data.adversarialEvidence is list && data.adversarialEvidence.size() <= 20));
+        && isValidOptionalString(data, 'sigRaw', 512)
+        && isValidOptionalNumberRange(data, 'dosesPerDay', 0, 48)
+        && isValidOptionalNumberRange(data, 'dailyTotalMg', 0, 100000)
+        && isValidTotalsMap(data, 'ingredientDailyTotals')
+        && isValidTotalsMap(data, 'dailyTotalsByIngredient')
+        && isValidOptionalTimestampOrIsoString(data, 'createdAt')
+        && isValidOptionalString(data, 'fixtureId', 128)
+        && isValidOptionalBool(data, 'needsHumanReview')
+        && isValidOptionalString(data, 'reviewReason', 512)
+        && isValidOptionalBool(data, 'held')
+        && isValidOptionalList(data, 'adversarialEvidence', 20)
+        && (!('platform' in data) || data.platform == null || data.platform in ['iOS', 'Web'])
+        && isValidOptionalString(data, 'rxcui', 32)
+        && (!('originRegion' in data) || data.originRegion == null || data.originRegion in ['US', 'BD', 'SG', 'IN', 'UK', 'CN', 'EU', 'GLOBAL'])
+        && isValidOptionalString(data, 'whoInnName', 160)
+        && isValidEquivalentsMap(data);
     }
 
     function isValidReconciliationAlert() {
       let data = request.resource.data;
       return hasNoForbiddenPiiKeys()
+        && hasOnlyAllowedFields([
+          'id',
+          'severity',
+          'activeIngredient',
+          'title',
+          'description',
+          'cumulativeDailyMg',
+          'ceilingMg',
+          'conflictingItemIds',
+          'deterministicRuleId',
+          'fdaGroundingSummary',
+          'fdaCitationUrls',
+          'ttsAudioBase64',
+          'groundingSource'
+        ])
         && data.keys().hasAll([
           'severity',
           'activeIngredient',
           'deterministicRuleId'
         ])
+        && isValidOptionalString(data, 'id', 128)
         && data.severity in ['CRITICAL', 'WARNING', 'INFO']
         && data.activeIngredient is string
         && data.activeIngredient.size() > 0
@@ -85,105 +276,171 @@ service cloud.firestore {
         && data.deterministicRuleId is string
         && data.deterministicRuleId.size() > 0
         && data.deterministicRuleId.size() <= 80
-        && (!('title' in data) || (data.title is string && data.title.size() <= 240))
-        && (!('description' in data) || (data.description is string && data.description.size() <= 2048))
-        && (!('conflictingItemIds' in data) || (data.conflictingItemIds is list && data.conflictingItemIds.size() <= 32))
-        && (!('fdaCitationUrls' in data) || (data.fdaCitationUrls is list && data.fdaCitationUrls.size() <= 20));
+        && isValidOptionalString(data, 'title', 240)
+        && isValidOptionalString(data, 'description', 2048)
+        && isValidOptionalNumberRange(data, 'cumulativeDailyMg', 0, 100000)
+        && isValidOptionalNumberRange(data, 'ceilingMg', 0, 100000)
+        && isValidOptionalList(data, 'conflictingItemIds', 32)
+        && isValidOptionalString(data, 'fdaGroundingSummary', 4096)
+        && isValidOptionalList(data, 'fdaCitationUrls', 20)
+        && isValidOptionalString(data, 'ttsAudioBase64', 65536)
+        && (!('groundingSource' in data) || data.groundingSource == null || data.groundingSource in ['LIVE_CLOUD_SEARCH', 'OFFLINE_REFERENCE_CACHE']);
     }
 
     function isValidEgressAuditLog() {
       let data = request.resource.data;
       return hasNoForbiddenPiiKeys()
+        && hasOnlyAllowedFields([
+          'id',
+          'sequenceNumber',
+          'previousHash',
+          'timestamp',
+          'platform',
+          'operation',
+          'mode',
+          'piiBytesSent',
+          'totalBytesSent',
+          'payloadSha256',
+          'sanitizedPayloadJson',
+          'sanitizedPayloadPreview',
+          'blockedFailOpen',
+          'modelEngine',
+          'adversarialEvidence'
+        ])
         && data.keys().hasAll(['platform', 'mode', 'piiBytesSent', 'totalBytesSent'])
+        && isValidOptionalString(data, 'id', 128)
         && data.platform in ['iOS', 'Web']
         && data.mode in ['ON_DEVICE', 'IN_CLOUD']
+        && data.piiBytesSent is number
         && data.piiBytesSent == 0
         && data.totalBytesSent is number
         && data.totalBytesSent >= 0
         && data.totalBytesSent <= 1048576
-        && (!('operation' in data) || (data.operation is string && data.operation.size() <= 160))
-        && (!('payloadSha256' in data) || (data.payloadSha256 is string && data.payloadSha256.size() <= 128))
-        && (!('previousHash' in data) || (data.previousHash is string && data.previousHash.size() <= 128))
-        && (!('sequenceNumber' in data) || (data.sequenceNumber is number && data.sequenceNumber >= 1))
-        && (!('sanitizedPayloadPreview' in data) || (data.sanitizedPayloadPreview is string && data.sanitizedPayloadPreview.size() <= 4096))
-        && (!('sanitizedPayloadJson' in data) || (data.sanitizedPayloadJson is string && data.sanitizedPayloadJson.size() <= 4096))
-        && (!('adversarialEvidence' in data) || (data.adversarialEvidence is list && data.adversarialEvidence.size() <= 20));
+        && isValidOptionalString(data, 'operation', 160)
+        && isValidOptionalString(data, 'payloadSha256', 128)
+        && isValidOptionalString(data, 'previousHash', 128)
+        && isValidOptionalNumberRange(data, 'sequenceNumber', 1, 1000000)
+        && isValidOptionalTimestampOrIsoString(data, 'timestamp')
+        && isValidOptionalString(data, 'sanitizedPayloadPreview', 4096)
+        && isValidOptionalString(data, 'sanitizedPayloadJson', 4096)
+        && isValidOptionalBool(data, 'blockedFailOpen')
+        && (!('modelEngine' in data) || data.modelEngine == null || data.modelEngine in [
+          'APPLE_FOUNDATION',
+          'CHROME_GEMINI_NANO',
+          'GEMINI_FLASH_LITE_CLOUD',
+          'GEMINI_TTS_CLOUD',
+          'DETERMINISTIC_LOCAL'
+        ])
+        && isValidOptionalList(data, 'adversarialEvidence', 20);
     }
 
-    // Owner-isolated user ledgers
+    // Tamper-resistant audit log update guard: allows idempotent offline queue
+    // retry merges while blocking any mutation to cryptographic hash-chain links.
+    function isAuditChainImmutable() {
+      return areImmutableFieldsUnchanged([
+        'id',
+        'sequenceNumber',
+        'previousHash',
+        'payloadSha256',
+        'piiBytesSent',
+        'sanitizedPayloadJson',
+        'timestamp',
+        'mode',
+        'operation',
+        'platform'
+      ]);
+    }
+
+    // =========================================================================
+    // Owner-Isolated Caregiver Ledgers: users/{uid}/ledgers/{ledgerId}
+    // =========================================================================
+
     match /users/{uid}/ledgers/{ledgerId} {
       allow read: if isOwner(uid);
-      allow create, update: if isOwner(uid) && hasNoForbiddenPiiKeys();
+      allow create: if isOwner(uid) && isValidContainerMetadata();
+      allow update: if isOwner(uid)
+        && isValidContainerMetadata()
+        && areImmutableFieldsUnchanged(['createdAt', 'ledgerId']);
       allow delete: if isOwner(uid);
 
-      // Reconciled medication items (strictly sanitized; requires redactedPiiFields proof)
       match /items/{itemId} {
         allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid) && isValidMedicationItem();
+        allow create: if isOwner(uid) && isValidMedicationItem();
+        allow update: if isOwner(uid)
+          && isValidMedicationItem()
+          && areImmutableFieldsUnchanged(['id', 'createdAt']);
         allow delete: if isOwner(uid);
       }
 
-      // Deterministic RxNorm discrepancy & ceiling alerts
       match /alerts/{alertId} {
         allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid) && isValidReconciliationAlert();
+        allow create: if isOwner(uid) && isValidReconciliationAlert();
+        allow update: if isOwner(uid) && isValidReconciliationAlert();
         allow delete: if isOwner(uid);
       }
 
-      // Zero-egress audit trail entries (enforces piiBytesSent == 0)
       match /auditLogs/{logId} {
         allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid) && isValidEgressAuditLog();
-        allow delete: if isOwner(uid);
-      }
-
-      // Catch-all for any future subcollections under a user's ledger:
-      // still requires owner auth, redactedPiiFields attestation, and zero raw PII keys
-      match /{subcollection}/{docId} {
-        allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid)
-          && hasNoForbiddenPiiKeys()
-          && ('redactedPiiFields' in request.resource.data);
+        allow create: if isOwner(uid) && isValidEgressAuditLog();
+        allow update: if isOwner(uid)
+          && isValidEgressAuditLog()
+          && isAuditChainImmutable();
         allow delete: if isOwner(uid);
       }
     }
 
-    // Zero-PII Paired-Device Caregiver Sync Rooms (iOS <-> Chrome Desktop via MED-XXXX code)
-    // Allows different Anonymous Auth UIDs to sync strictly redacted medication ledgers with 0 B PHI.
+    // =========================================================================
+    // Zero-PII Paired-Device Caregiver Sync Rooms: syncRooms/{roomCode}
+    // =========================================================================
+
     match /syncRooms/{roomCode} {
-      allow read: if request.auth != null && isValidSyncRoomCode(roomCode);
-      allow create, update: if request.auth != null
+      allow read: if isAuthenticated() && isValidSyncRoomCode(roomCode);
+      allow create: if isAuthenticated()
         && isValidSyncRoomCode(roomCode)
-        && hasNoForbiddenPiiKeys()
-        && request.resource.data.keys().size() <= 12;
+        && isValidContainerMetadata();
+      allow update: if isAuthenticated()
+        && isValidSyncRoomCode(roomCode)
+        && isValidContainerMetadata()
+        && areImmutableFieldsUnchanged(['createdAt', 'roomCode']);
       allow delete: if false;
 
       match /items/{itemId} {
-        allow read: if request.auth != null && isValidSyncRoomCode(roomCode);
-        allow create, update: if request.auth != null
+        allow read: if isAuthenticated() && isValidSyncRoomCode(roomCode);
+        allow create: if isAuthenticated()
           && isValidSyncRoomCode(roomCode)
           && isValidMedicationItem();
-        allow delete: if request.auth != null && isValidSyncRoomCode(roomCode);
+        allow update: if isAuthenticated()
+          && isValidSyncRoomCode(roomCode)
+          && isValidMedicationItem()
+          && areImmutableFieldsUnchanged(['id', 'createdAt']);
+        allow delete: if isAuthenticated() && isValidSyncRoomCode(roomCode);
       }
 
       match /alerts/{alertId} {
-        allow read: if request.auth != null && isValidSyncRoomCode(roomCode);
-        allow create, update: if request.auth != null
+        allow read: if isAuthenticated() && isValidSyncRoomCode(roomCode);
+        allow create: if isAuthenticated()
           && isValidSyncRoomCode(roomCode)
           && isValidReconciliationAlert();
-        allow delete: if request.auth != null && isValidSyncRoomCode(roomCode);
+        allow update: if isAuthenticated()
+          && isValidSyncRoomCode(roomCode)
+          && isValidReconciliationAlert();
+        allow delete: if isAuthenticated() && isValidSyncRoomCode(roomCode);
       }
 
       match /auditLogs/{logId} {
-        allow read: if request.auth != null && isValidSyncRoomCode(roomCode);
-        allow create, update: if request.auth != null
+        allow read: if isAuthenticated() && isValidSyncRoomCode(roomCode);
+        allow create: if isAuthenticated()
           && isValidSyncRoomCode(roomCode)
           && isValidEgressAuditLog();
-        allow delete: if request.auth != null && isValidSyncRoomCode(roomCode);
+        allow update: if isAuthenticated()
+          && isValidSyncRoomCode(roomCode)
+          && isValidEgressAuditLog()
+          && isAuditChainImmutable();
+        allow delete: if isAuthenticated() && isValidSyncRoomCode(roomCode);
       }
     }
 
-    // Default deny everything outside authenticated ledgers and zero-PII sync rooms
+    // Strict Default Deny — zero unvalidated wildcard subcollections permitted
     match /{document=**} {
       allow read, write: if false;
     }

@@ -308,6 +308,11 @@ public struct ContentView: View {
         .onChange(of: viewModel.selectedTab) { _, _ in
             DoseHaptics.selection()
         }
+        // Tie Firestore realtime listener lifecycle to room identity via `.task(id:)` (never `.onDisappear`)
+        // per `firebase-firestore/references/standard/ios_setup.md` Section 5.
+        .task(id: viewModel.syncRoomCode) {
+            viewModel.bindSyncRoomListener(roomCode: viewModel.syncRoomCode)
+        }
         .tint(DoseTheme.accent)
         .sheet(isPresented: $viewModel.showDisclaimerSheet) {
             ClinicalDisclaimerSheet(viewModel: viewModel)
@@ -687,7 +692,7 @@ struct ClinicalDisclaimerSheet: View {
                         Label("Medication organization only", systemImage: "cross.case.fill")
                             .font(.headline)
                             .foregroundStyle(DoseTheme.accent)
-                        Text("MedLedger helps families compare hospital discharge papers, home pill bottles, and international brands (US · BD · SG) using on-device optical redaction and deterministic RxNorm dosage arithmetic.")
+                        Text("MedLedger helps families compare hospital discharge papers, home pill bottles, and international packs across 7 jurisdictions (US · IN · UK · EU · CN · BD · SG) using on-device optical redaction and deterministic RxNorm dosage arithmetic.")
                             .font(.subheadline)
                             .foregroundStyle(DoseTheme.ink)
                         Text("This app does not diagnose medical conditions or prescribe treatment. Always confirm dosage changes, duplicate ingredients, or drug interactions with a pharmacist or doctor.")

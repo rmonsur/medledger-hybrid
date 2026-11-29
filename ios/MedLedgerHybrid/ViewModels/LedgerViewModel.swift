@@ -365,6 +365,12 @@ public final class LedgerViewModel {
         scanStatusBanner = "Paired with Caregiver Sync Room \(cleaned)"
     }
 
+    /// Public entry point bound from SwiftUI `.task(id: viewModel.syncRoomCode)` per `firebase-firestore` lifecycle guidelines.
+    public func bindSyncRoomListener(roomCode: String) {
+        guard didBootstrap else { return }
+        connectSyncRoomListeners(roomCode: roomCode)
+    }
+
     private func connectSyncRoomListeners(roomCode: String) {
         firebaseManager.startRealtimeListeners(
             roomCode: roomCode,

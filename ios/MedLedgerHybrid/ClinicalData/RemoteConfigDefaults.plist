@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>cloud_model_name</key>
+	<string>gemini-3.5-flash-lite</string>
+	<key>tts_model_name</key>
+	<string>gemini-3.8-flash-tts</string>
+	<key>acetaminophen_ceiling_mg</key>
+	<real>4000</real>
+	<key>ibuprofen_ceiling_mg</key>
+	<real>3200</real>
+	<key>strict_pii_redaction</key>
+	<true/>
+	<key>allow_cloud_fallback</key>
+	<true/>
+	<key>min_extraction_confidence</key>
+	<real>0.75</real>
+	<key>supported_jurisdictions</key>
+	<string>US,IN,UK,EU,CN,BD,SG</string>
+	<key>min_readable_ocr_chars</key>
+	<integer>15</integer>
+	<key>enable_fda_streaming</key>
+	<true/>
+</dict>
+</plist>

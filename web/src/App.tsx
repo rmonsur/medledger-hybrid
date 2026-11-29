@@ -1424,6 +1424,19 @@ export function App(): React.ReactElement {
       const result = await escalateFdaGroundingCloud(allUniqueGenerics, alert.title, {
         airplaneMode,
         remoteConfig: remoteConfigRef.current,
+        onChunk: (partialSummary) => {
+          setAlerts((prev) =>
+            prev.map((a) =>
+              a.id === alert.id
+                ? {
+                    ...a,
+                    fdaGroundingSummary: partialSummary,
+                    groundingSource: 'LIVE_CLOUD_SEARCH',
+                  }
+                : a,
+            ),
+          );
+        },
       });
 
       const updatedAlerts = alerts.map((a) =>

@@ -217,6 +217,12 @@ export interface RemoteConfigState {
   strictPiiRedaction: boolean;
   allowCloudFallback: boolean;
   minExtractionConfidence: number;
+  /** Comma-separated active cross-border jurisdictions (v3 Remote Config) */
+  supportedJurisdictions?: string;
+  /** Minimum readable OCR characters required before auto-commit (blur refusal gate) */
+  minReadableOcrChars?: number;
+  /** Feature flag enabling progressive `generateContentStream` FDA safety summaries */
+  enableFdaStreaming?: boolean;
   source: 'remote' | 'default' | 'cached';
   fetchedAt: string;
 }

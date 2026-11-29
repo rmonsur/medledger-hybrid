@@ -79,9 +79,19 @@ This architecture also neutralizes **indirect prompt injection hidden inside bot
 
 ---
 
-## 50-Bottle Empirical Benchmark & Honest Engineering Candor
+## Hardening the Full Firebase Stack with Official Firebase Agent Skills
 
-We built a standalone, reproducible Node 22 evaluation harness (`node scripts/run-benchmark.mjs`) that runs our real deterministic Layer 1 PII Firewall and Layer 3 RxNorm Reconciliation Engine across **50 synthetic pill bottles and discharge orders** (`shared/benchmark-50-bottles.json`).
+Beyond the hybrid inference router, we systematically audited and hardened both Web and native iOS (`iOS 17.0–27.2`, tuned down to `375×667 pt` iPhone SE) using Google's official [Firebase Agent Skills](https://firebase.google.com/docs/ai-assistance/agent-skills?hl=en) (`firebase/agent-skills`)—catching and fixing **6 real production gaps** documented in [`docs/FIREBASE_AGENT_SKILLS_AUDIT.md`](FIREBASE_AGENT_SKILLS_AUDIT.md):
+
+- **`firebase-security-rules-auditor` + `firestore-rules-creation` (`3/5 → 5/5`):** Replaced loose allowlists and a catch-all subcollection with strict `hasOnlyAllowedFields(...)` schemas, a **30-key 7-jurisdiction PHI denylist** (adding UK `nhsNumber`, SG `nric`, India `uhid`/`abha`/`aadhaar`, `email`), immutable `items` timestamps, and idempotent append-only `isAuditChainImmutable()` hash-chain protection (`firebase deploy --only firestore:rules --dry-run` verified).
+- **`firebase-ai-logic-basics` (`usage_patterns_web.md`, `ios_setup.md`, `tts_generation.md`):** Upgraded cloud JSON extraction and 7-region brand lookup to formal **`Schema.object` / `Schema.array`** structured outputs, upgraded FDA guidance to **`generateContentStream`** progressive streaming, added Gemini TTS `[Audio Profile]` / `[Director's Note]` directives plus a **44-byte RIFF/WAV PCM normalizer (`ensurePlayableWavAudio`)** for raw `audio/l16` Web playback, and added iOS **`SafetySetting`** guardrails.
+- **`firebase-firestore`, `firebase-remote-config-basics`, `firebase-hosting-basics`, & `firebase-analytics` hygiene:** Verified live `(default)` database edition via CLI (`STANDARD`), bound iOS Firestore listeners to **`.task(id: viewModel.syncRoomCode)`** instead of `.onDisappear`, added real-time **`addOnConfigUpdateListener`** + **`RemoteConfigDefaults.plist`** on iOS, added `cleanUrls` / `stale-while-revalidate` Hosting cache rules, and set `FirebaseAppDelegateProxyEnabled = false` / `FirebaseAutomaticScreenReportingEnabled = false` while intentionally withholding behavioral tracking beacons to uphold `0 B` privacy.
+
+---
+
+## 218-Artifact Empirical Proof (68 Real Packaging Photos + 100 Live openFDA Labels + 50 Synthetic Bottles)
+
+To prove MedLedger Hybrid holds up outside synthetic mocks, we expanded offline coverage to **7 jurisdictions (`US · IN · UK · EU · CN · BD · SG` — 44 ingredients, 121 brand products)** and stress-tested our compiled Apple Vision OCR + PII Firewall + RxNorm verifier against **68 real, attributed packaging photographs** (`node tests/ocr-pipeline/run-ocr-stress-test.mjs` — `51/56` / `91.1%` exact match, `12/12` / `100%` loose-pill & bare-blister refusals, `27/27` pack-count traps blocked, `232 ms/photo`, `5/5` real misses publicly logged) alongside **100 real U.S. FDA labels fetched live from `api.fda.gov`** (`0/100` false matches, `15/15` holdout refusals) and our **50 synthetic pill bottles** (`node scripts/run-benchmark.mjs`):
 
 | Evaluation Metric | MedLedger Hybrid | Cloud-Only / Manual Baseline | Verified Result |
 | :--- | :--- | :--- | :--- |
