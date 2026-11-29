@@ -34,6 +34,7 @@
 		AA02001D0000000000000001 /* SwipeActionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01001D0000000000000001 /* SwipeActionRow.swift */; };
 		AA02001E0000000000000001 /* StatusTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01001E0000000000000001 /* StatusTimeline.swift */; };
 		AA02001F0000000000000001 /* GlassSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01001F0000000000000001 /* GlassSurface.swift */; };
+		AA0200200000000000000001 /* DoseBestInClassKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0100200000000000000001 /* DoseBestInClassKit.swift */; };
 		AA0200120000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0100120000000000000001 /* Assets.xcassets */; };
 		AA0200130000000000000001 /* ClinicalData in Resources */ = {isa = PBXBuildFile; fileRef = AA0100130000000000000001 /* ClinicalData */; };
 		AA0201010000000000000001 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0800010000000000000001 /* FirebaseCore */; };
@@ -72,6 +73,7 @@
 		AA01001D0000000000000001 /* SwipeActionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeActionRow.swift; sourceTree = "<group>"; };
 		AA01001E0000000000000001 /* StatusTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusTimeline.swift; sourceTree = "<group>"; };
 		AA01001F0000000000000001 /* GlassSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassSurface.swift; sourceTree = "<group>"; };
+		AA0100200000000000000001 /* DoseBestInClassKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoseBestInClassKit.swift; sourceTree = "<group>"; };
 		AA0100100000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0100110000000000000001 /* GoogleService-Info.plist.example */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "GoogleService-Info.plist.example"; sourceTree = "<group>"; };
 		AA0100120000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -128,6 +130,7 @@
 				AA0100050000000000000001 /* RxNormVerifier.swift */,
 				AA0100060000000000000001 /* HybridAIRouter.swift */,
 				AA01000D0000000000000001 /* LiveCameraSession.swift */,
+				AA0100200000000000000001 /* DoseBestInClassKit.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -290,6 +293,7 @@
 				AA02001D0000000000000001 /* SwipeActionRow.swift in Sources */,
 				AA02001E0000000000000001 /* StatusTimeline.swift in Sources */,
 				AA02001F0000000000000001 /* GlassSurface.swift in Sources */,
+				AA0200200000000000000001 /* DoseBestInClassKit.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

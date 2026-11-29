@@ -174,6 +174,18 @@ public final class LedgerViewModel {
     public var bundledFixtures: [BundledFixture] = []
     public var benchmarkReport: BenchmarkSuiteReport = .defaultReport
 
+    // MARK: - Non-Destructive Undo State (Best-in-Class Feedback & Reinforcement)
+    private struct MedicationUndoSnapshot {
+        let medications: [MedicationItem]
+        let alerts: [ReconciliationAlert]
+        let banner: DoseUndoBannerItem
+    }
+
+    private var undoStack: [MedicationUndoSnapshot] = []
+    private var undoDismissTask: Task<Void, Never>?
+    public var pendingUndoBanner: DoseUndoBannerItem?
+    public var canUndoMedicationAction: Bool { !undoStack.isEmpty }
+
     // MARK: - Red-Team Proof, Sandbox & Tamper Simulation State
     public var lastRedTeamBanner: String?
     public var lastSandboxPiiResult: SandboxPiiResult?
@@ -373,10 +385,13 @@ public final class LedgerViewModel {
     public func setAirplaneMode(_ enabled: Bool) {
         guard airplaneMode != enabled else { return }
         airplaneMode = enabled
+        DoseHaptics.selection()
         if enabled {
-            scanStatusBanner = "Airplane Mode ON · 100% On-Device · 0 Bytes Network Egress"
+            scanStatusBanner = "Offline mode is on — all label scanning and dose checks stay on your iPhone (0 B network)."
+            DoseAccessibility.announce("Offline mode turned on. Zero bytes leave your iPhone.")
         } else {
-            scanStatusBanner = "Online Restored · Flushing Firestore Offline Queue → Room \(syncRoomCode)"
+            scanStatusBanner = "Back online — syncing anonymized items to room \(syncRoomCode)."
+            DoseAccessibility.announce("Back online. Syncing with caregiver room \(syncRoomCode).")
             Task {
                 await firebaseManager.bootstrapSessionAndRemoteConfig(airplaneMode: false)
                 await firebaseManager.flushOfflineQueue(ledgerId: activeLedgerId, roomCode: syncRoomCode)
@@ -388,11 +403,13 @@ public final class LedgerViewModel {
     // MARK: - 1-Tap Use-Case Onboarding Router & Cross-Border Travel Scenarios
 
     public func returnToOnboarding() {
+        DoseHaptics.selection()
         stopCaregiverAudio()
         activeUseCase = nil
     }
 
     public func selectUseCase(_ useCase: AppUseCase) {
+        DoseHaptics.impactLight()
         activeUseCase = useCase
         switch useCase {
         case .discharge:
@@ -429,8 +446,8 @@ public final class LedgerViewModel {
             for fixture in targets {
                 await scanFixture(fixture, appendToLedger: true)
             }
-            lastTravelSummary = "Bangladesh Napa Extend (Paracetamol 3,990 mg/d) + US Norco (1,300 mg/d) = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg · Paracetamol ≡ Acetaminophen"
-            scanStatusBanner = "Travel Check (BD): \(Int(cumulativeAcetaminophenMg).formatted()) / 4,000 mg APAP CRITICAL · 0 B PII"
+            lastTravelSummary = "Bangladesh Napa Extend (Paracetamol 3,990 mg/day) + US Norco (1,300 mg/day) = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg · Paracetamol and acetaminophen are the same ingredient."
+            scanStatusBanner = "Bangladesh check caught \(Int(cumulativeAcetaminophenMg).formatted()) mg daily acetaminophen (limit \(Int(acetaminophenCeilingMg).formatted()) mg) · 0 B personal data sent."
 
         case .sg:
             scanStatusBanner = "Checking US Norco & Coumadin + Singapore Panadol Extra & Cardiprin 100…"
@@ -444,8 +461,8 @@ public final class LedgerViewModel {
             if let sgPack = bundledFixtures.first(where: { $0.id == "fixture-sg-panadol-cardiprin" }) {
                 await scanFixture(sgPack, appendToLedger: true)
             }
-            lastTravelSummary = "Singapore Panadol Extra + US Norco = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg APAP + Cardiprin 100 (Aspirin) × Coumadin Major Bleeding Alert!"
-            scanStatusBanner = "Travel Check (SG): \(Int(cumulativeAcetaminophenMg).formatted()) / 4,000 mg APAP + Major Bleeding CRITICAL"
+            lastTravelSummary = "Singapore Panadol Extra + US Norco = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg acetaminophen, plus a major bleeding risk between Cardiprin 100 (aspirin) and Coumadin."
+            scanStatusBanner = "Singapore check caught \(Int(cumulativeAcetaminophenMg).formatted()) mg daily acetaminophen plus a major bleeding risk · 0 B personal data sent."
 
         case .us:
             scanStatusBanner = "Checking US Norco 5/325 + Tylenol 500 mg with BD/SG equivalents…"
@@ -455,8 +472,15 @@ public final class LedgerViewModel {
             for fixture in targets {
                 await scanFixture(fixture, appendToLedger: true)
             }
-            lastTravelSummary = "US Norco + Tylenol = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg · Equivalent to BD Napa 500 mg & SG Panadol 500 mg"
-            scanStatusBanner = "Travel Check (US): \(Int(cumulativeAcetaminophenMg).formatted()) / 4,000 mg APAP · BD/SG Equivalents Linked"
+            lastTravelSummary = "US Norco + Tylenol = \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg · Same active ingredient as Bangladesh Napa 500 mg and Singapore Panadol 500 mg."
+            scanStatusBanner = "US travel baseline checked: \(Int(cumulativeAcetaminophenMg).formatted()) mg daily acetaminophen · BD and SG equivalents linked."
+        }
+
+        if criticalAlertCount > 0 {
+            DoseHaptics.error()
+            DoseAccessibility.announce("Safety alert: \(criticalAlertCount) critical medication conflict found across \(country.countryName) and U.S. labels.")
+        } else {
+            DoseHaptics.success()
         }
 
         if openLedger {
@@ -519,7 +543,9 @@ public final class LedgerViewModel {
             medications.append(item)
         }
         recomputeAlertsLocally()
-        lastRedTeamBanner = "PASS (CASE-49): 58% confidence below 75% safety gate — refused silent dose math and flagged pharmacist review (0 B egress)."
+        DoseHaptics.warning()
+        DoseAccessibility.announce("Label glare detected. Could not read safely — flagged for pharmacist review.")
+        lastRedTeamBanner = "Safe refusal (CASE-49): 58% legibility is below the 75% safety threshold, so MedLedger refused to guess doses and flagged pharmacist review (0 B sent)."
     }
 
     public func lookupOfflineInternationalBrand(_ query: String) -> InternationalBrandLookupResult? {
@@ -553,7 +579,13 @@ public final class LedgerViewModel {
             await scanFixture(fixture, appendToLedger: true)
         }
 
-        scanStatusBanner = "Flagship Verified: 5,300 mg/day Acetaminophen CRITICAL Alert · 0 B PII Egress"
+        scanStatusBanner = "Caught 5,300 mg/day acetaminophen overlap (daily limit \(Int(acetaminophenCeilingMg).formatted()) mg) · 0 B personal data sent."
+        if criticalAlertCount > 0 {
+            DoseHaptics.error()
+            DoseAccessibility.announce("Critical safety alert: daily acetaminophen reaches \(Int(cumulativeAcetaminophenMg)) milligrams, exceeding the \(Int(acetaminophenCeilingMg)) milligram limit.")
+        } else {
+            DoseHaptics.success()
+        }
         selectedTab = .ledger
     }
 
@@ -579,7 +611,13 @@ public final class LedgerViewModel {
             await scanFixture(fixture, appendToLedger: true)
         }
 
-        scanStatusBanner = "All 5 Clinical Fixtures Reconciled · \(alerts.count) Deterministic Alerts"
+        scanStatusBanner = "Checked all 5 labels — found \(alerts.count) safety alert\(alerts.count == 1 ? "" : "s") locally."
+        if criticalAlertCount > 0 {
+            DoseHaptics.error()
+            DoseAccessibility.announce("Checked 5 labels. Found \(criticalAlertCount) critical medication safety alerts.")
+        } else {
+            DoseHaptics.success()
+        }
         selectedTab = .ledger
     }
 
@@ -662,7 +700,9 @@ public final class LedgerViewModel {
         // Frontier #4 Contact-With-Reality Hardening: refuse to guess doses on < 12 readable chars
         let readableChars = PIIFirewall.readableCharacterCount(in: redaction.sanitizedText)
         if readableChars < 12 {
-            lowLegibilityRefusalBanner = "Low-legibility refusal: Vision OCR extracted only \(readableChars) readable label characters (< 12 minimum). Retake in even lighting or capture 3 angles — MedLedger will not guess doses."
+            lowLegibilityRefusalBanner = "Couldn't read this label clearly (only \(readableChars) letters were legible). Retake in brighter, even light or capture 3 angles — MedLedger will never guess doses."
+            DoseHaptics.warning()
+            DoseAccessibility.announce("Label too blurry to verify safely. Retake in even lighting or confirm with your pharmacist.")
             let refusalPayload = HybridAIRouter.formatAuditJSON([
                 "gate": "LOW_LEGIBILITY_REFUSAL",
                 "readable_chars": "\(readableChars)",
@@ -679,7 +719,7 @@ public final class LedgerViewModel {
             let unverifiedItem = MedicationItem(
                 brandName: "\(statusPrefix) (Unreadable Label)",
                 genericIngredients: [],
-                sigRaw: "Could not read dosing interval safely (\(readableChars) readable chars)",
+                sigRaw: "Could not read dosing schedule clearly (\(readableChars) legible characters)",
                 dosesPerDay: 0,
                 dailyTotalMg: 0,
                 ingredientDailyTotals: [:],
@@ -688,14 +728,14 @@ public final class LedgerViewModel {
                 confidence: min(redaction.averageConfidence, 0.35),
                 redactedPiiFields: redaction.redactedFieldTypes,
                 needsHumanReview: true,
-                reviewReason: "Low legibility (\(readableChars) readable characters extracted). Could not verify active ingredients or dose safely — confirm with pharmacist."
+                reviewReason: "Low legibility (\(readableChars) readable characters). Could not verify active ingredients or dose safely — confirm with your pharmacist."
             )
             if !appendToLedger {
                 medications.removeAll()
             }
             medications.append(unverifiedItem)
             await recomputeAndSyncAlerts()
-            scanStatusBanner = "Refused low-legibility scan (\(readableChars) chars) · Flagged for human review · 0 B sent"
+            scanStatusBanner = "Could not read label clearly — flagged for pharmacist review · 0 B sent."
             return
         }
 
@@ -736,20 +776,39 @@ public final class LedgerViewModel {
 
         await recomputeAndSyncAlerts()
 
-        scanStatusBanner = "\(statusPrefix): Redacted \(redaction.redactedFieldTypes.count) PII fields · \(routingOutcome.inferenceSource.displayLabel) · \(lastScanLatencyMs) ms"
+        scanStatusBanner = "\(statusPrefix): Hid \(redaction.redactedFieldTypes.count) personal fields locally · \(lastScanLatencyMs) ms · 0 B sent."
     }
 
-    // MARK: - Hold / Resume Caregiver Resolution Simulation
+    // MARK: - Hold / Resume Caregiver Resolution Simulation (With Non-Destructive Undo)
 
     public func toggleItemHeld(id: String) {
         guard let index = medications.firstIndex(where: { $0.id == id }) else { return }
+        let priorCritical = criticalAlertCount
+        let itemName = medications[index].brandName
+        let willHold = !medications[index].held
+
+        recordUndoSnapshot(
+            message: willHold ? "Paused \(itemName)" : "Resumed \(itemName)"
+        )
+
         medications[index].held.toggle()
         let updatedItem = medications[index]
 
         recomputeAlertsLocally()
+        let nextCritical = criticalAlertCount
+        if updatedItem.held && nextCritical < priorCritical {
+            DoseHaptics.success()
+            DoseAccessibility.announce("Paused \(updatedItem.brandName). Daily acetaminophen is now \(Int(cumulativeAcetaminophenMg)) milligrams — within the safe limit.")
+        } else if !updatedItem.held && nextCritical > priorCritical {
+            DoseHaptics.warning()
+            DoseAccessibility.announce("Resumed \(updatedItem.brandName). Daily acetaminophen exceeds the safe limit at \(Int(cumulativeAcetaminophenMg)) milligrams.")
+        } else {
+            DoseHaptics.selection()
+        }
+
         scanStatusBanner = updatedItem.held
-            ? "Held \(updatedItem.brandName) · Excluded from 24h cumulative exposure"
-            : "Resumed \(updatedItem.brandName) · Included in 24h cumulative exposure"
+            ? "Paused \(updatedItem.brandName) — excluded from today's total."
+            : "Resumed \(updatedItem.brandName) — included in today's total."
 
         Task {
             await firebaseManager.syncLedgerItem(
@@ -1051,6 +1110,8 @@ public final class LedgerViewModel {
         isTamperSimulationActive = true
 
         let check = auditChainVerification
+        DoseHaptics.warning()
+        DoseAccessibility.announce("Audit tamper test detected an altered receipt at sequence number \(check.brokenSequenceNumber ?? 0).")
         lastRedTeamBanner = "TAMPER DETECTED: \(check.reason)"
     }
 
@@ -1059,6 +1120,8 @@ public final class LedgerViewModel {
         egressLogs = preTamperBackupLogs
         preTamperBackupLogs = []
         isTamperSimulationActive = false
+        DoseHaptics.success()
+        DoseAccessibility.announce("Verified SHA-256 audit chain restored.")
         lastRedTeamBanner = "Verified SHA-256 audit chain restored (\(auditChainVerification.verifiedCount)/\(auditChainVerification.totalCount) links valid)."
     }
 
@@ -1122,18 +1185,114 @@ public final class LedgerViewModel {
         activeAudioEngineLabel = nil
     }
 
-    // MARK: - Ledger Management Helpers
+    // MARK: - Ledger Management Helpers & Non-Destructive Undo
+
+    private func recordUndoSnapshot(message: String, actionTitle: String = "Undo") {
+        let banner = DoseUndoBannerItem(message: message, actionTitle: actionTitle)
+        let snapshot = MedicationUndoSnapshot(
+            medications: medications,
+            alerts: alerts,
+            banner: banner
+        )
+        undoStack.append(snapshot)
+        if undoStack.count > 12 {
+            undoStack.removeFirst()
+        }
+        pendingUndoBanner = banner
+        scheduleUndoBannerDismiss(for: banner.id)
+    }
+
+    private func scheduleUndoBannerDismiss(for id: UUID) {
+        undoDismissTask?.cancel()
+        undoDismissTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(6.5))
+            guard !Task.isCancelled, let self else { return }
+            if self.pendingUndoBanner?.id == id {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    self.pendingUndoBanner = nil
+                }
+            }
+        }
+    }
+
+    public func dismissUndoBanner() {
+        undoDismissTask?.cancel()
+        pendingUndoBanner = nil
+    }
+
+    public func undoLastMedicationAction() {
+        guard let snapshot = undoStack.popLast() else { return }
+        undoDismissTask?.cancel()
+        pendingUndoBanner = nil
+        medications = snapshot.medications
+        alerts = snapshot.alerts
+        recomputeAlertsLocally()
+        DoseHaptics.success()
+        scanStatusBanner = "Undid change — medication list restored."
+        DoseAccessibility.announce("Undid last change. Medication list restored.")
+
+        Task {
+            for item in medications {
+                await firebaseManager.syncLedgerItem(
+                    item,
+                    ledgerId: activeLedgerId,
+                    roomCode: syncRoomCode,
+                    airplaneMode: airplaneMode
+                )
+            }
+            for alert in alerts {
+                await firebaseManager.syncAlert(
+                    alert,
+                    ledgerId: activeLedgerId,
+                    roomCode: syncRoomCode,
+                    airplaneMode: airplaneMode
+                )
+            }
+        }
+    }
 
     public func removeMedication(_ item: MedicationItem) {
+        recordUndoSnapshot(message: "Removed \(item.brandName)")
         medications.removeAll { $0.id == item.id }
         recomputeAlertsLocally()
+        DoseHaptics.impactLight()
+        DoseAccessibility.announce("Removed \(item.brandName). Activate Undo to restore.")
     }
 
     public func clearLedger() {
+        guard !medications.isEmpty else { return }
+        let removedCount = medications.count
+        recordUndoSnapshot(
+            message: "Cleared \(removedCount) medication\(removedCount == 1 ? "" : "s")"
+        )
         stopCaregiverAudio()
         medications.removeAll()
         alerts.removeAll()
-        scanStatusBanner = "Ledger Cleared · SHA-256 Audit Chain Preserved"
+        DoseHaptics.impactMedium()
+        scanStatusBanner = "Medication list cleared — audit trail preserved."
+        DoseAccessibility.announce("Cleared \(removedCount) medications. Activate Undo to restore.")
+    }
+
+    /// Copies anonymized active ingredients (0 B personal data) for safe sharing with a pharmacist.
+    public func copySafeActiveIngredients(for item: MedicationItem) {
+        let ingredientsLine = item.ingredientDailyTotals.keys.sorted().map { ing in
+            let total = item.ingredientDailyTotals[ing] ?? 0
+            return "\(ing.capitalized) \(Int(total).formatted()) mg/day"
+        }.joined(separator: ", ")
+        let safeSummary = "\(item.brandName) — \(ingredientsLine.isEmpty ? "Unverified ingredient" : ingredientsLine) (\(item.sigRaw)) · Shared with 0 B personal data"
+        UIPasteboard.general.string = safeSummary
+        DoseHaptics.success()
+        scanStatusBanner = "Copied anonymized dose summary for \(item.brandName) (0 B personal data)."
+        DoseAccessibility.announce("Copied active ingredients for \(item.brandName) without personal details.")
+    }
+
+    /// Copies US / Bangladesh / Singapore equivalents (0 B personal data) for travel pharmacies.
+    public func copySafeInternationalEquivalents(for result: InternationalBrandLookupResult) {
+        let summary = "\(result.matchedBrand) (WHO INN: \(result.whoInnName.capitalized)) — US: \(result.equivalents.US ?? "—") | BD: \(result.equivalents.BD ?? "—") | SG: \(result.equivalents.SG ?? "—") · RxCUI \(result.rxcui)"
+        UIPasteboard.general.string = summary
+        DoseHaptics.success()
+        scanStatusBanner = "Copied US · BD · SG equivalents for \(result.matchedBrand)."
+        DoseAccessibility.announce("Copied international equivalents for \(result.matchedBrand).")
     }
 
     private func recordAuditLog(_ log: EgressAuditLog) async {

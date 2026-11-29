@@ -7,6 +7,7 @@ import SwiftUI
 /// with `GlassSegments` ingredient switch and 1-tap `ElasticButton` resolution (`Hold Tylenol / Hold Napa / Hold Panadol`).
 public struct ToxicityTimelineView: View {
     @Bindable var viewModel: LedgerViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedIngredient: String = "acetaminophen"
 
     public init(viewModel: LedgerViewModel) {
@@ -50,7 +51,7 @@ public struct ToxicityTimelineView: View {
         let lineTint: Color = isBreached ? DoseTheme.danger : DoseTheme.accent
 
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center, spacing: 10) {
+            AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("24-hour \(activeIngredient) exposure")
                         .font(.headline)
@@ -157,11 +158,11 @@ public struct ToxicityTimelineView: View {
                 }
             }
             .frame(height: 186)
-            .animation(.spring(response: 0.45, dampingFraction: 0.8), value: peakMg)
+            .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.8), value: peakMg)
 
             // 1-Tap ElasticButton Caregiver Resolution Action (supports US Tylenol, BD Napa, SG Panadol)
             if let candidate = homeBottleCandidate {
-                HStack(spacing: 12) {
+                AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .center, spacing: 12) {
                     Text(candidate.held
                          ? "\(candidate.brandName) paused · Peak \(Int(peakMg).formatted()) mg"
                          : "Pause \(candidate.brandName) to stay under \(Int(ceilingMg).formatted()) mg")
@@ -170,7 +171,7 @@ public struct ToxicityTimelineView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button {
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
                             viewModel.toggleItemHeld(id: candidate.id)
                         }
                     } label: {
@@ -200,9 +201,10 @@ public struct ToxicityTimelineView: View {
         }
         .padding(DoseTheme.spaceMD)
         .glassSurface(.rect(cornerRadius: DoseTheme.outerRadius), style: DosePiecesStyle.glassCard)
-        .overlay(
-            RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
-                .strokeBorder(isBreached ? DoseTheme.danger.opacity(0.35) : DoseTheme.borderSubtle, lineWidth: 1)
+        .doseCardBorder(
+            cornerRadius: DoseTheme.outerRadius,
+            accentColor: isBreached ? DoseTheme.danger.opacity(0.35) : DoseTheme.borderSubtle,
+            isEmphasized: isBreached
         )
     }
 }

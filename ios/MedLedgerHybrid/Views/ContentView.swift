@@ -251,25 +251,63 @@ public enum DosePiecesStyle {
 public struct ContentView: View {
     @Bindable var viewModel: LedgerViewModel
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(viewModel: LedgerViewModel) {
         self.viewModel = viewModel
     }
 
     public var body: some View {
-        Group {
-            if viewModel.activeUseCase == nil {
-                OnboardingView(viewModel: viewModel)
+        ZStack {
+            Group {
+                if viewModel.activeUseCase == nil {
+                    OnboardingView(viewModel: viewModel)
+                        .transition(.opacity)
+                } else if sizeClass == .regular {
+                    iPadWorkspace
+                        .transition(.opacity)
+                } else {
+                    iPhoneWorkspace
+                        .transition(.opacity)
+                }
+            }
+            .animation(reduceMotion ? nil : .spring(duration: 0.32, bounce: 0.12), value: viewModel.activeUseCase == nil)
+
+            // Non-destructive floating Undo banner (Book Two: Feedback & Reinforcement)
+            if let undoBanner = viewModel.pendingUndoBanner {
+                VStack {
+                    Spacer()
+                    DoseUndoToast(
+                        banner: undoBanner,
+                        onUndo: {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.82)) {
+                                viewModel.undoLastMedicationAction()
+                            }
+                        },
+                        onDismiss: {
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                                viewModel.dismissUndoBanner()
+                            }
+                        }
+                    )
+                    .padding(.bottom, viewModel.activeUseCase == nil ? 16 : 60)
+                }
+                .zIndex(20)
+            }
+
+            // App Switcher Privacy Shield (Book Four: Security & Privacy)
+            if scenePhase != .active {
+                DoseAppSwitcherPrivacyOverlay()
                     .transition(.opacity)
-            } else if sizeClass == .regular {
-                iPadWorkspace
-                    .transition(.opacity)
-            } else {
-                iPhoneWorkspace
-                    .transition(.opacity)
+                    .zIndex(50)
             }
         }
-        .animation(.spring(duration: 0.32, bounce: 0.12), value: viewModel.activeUseCase == nil)
+        .animation(reduceMotion ? nil : .spring(duration: 0.28, bounce: 0.1), value: viewModel.pendingUndoBanner?.id)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: scenePhase == .active)
+        .onChange(of: viewModel.selectedTab) { _, _ in
+            DoseHaptics.selection()
+        }
         .tint(DoseTheme.accent)
         .sheet(isPresented: $viewModel.showDisclaimerSheet) {
             ClinicalDisclaimerSheet(viewModel: viewModel)

@@ -8,6 +8,7 @@ import SwiftUI
 public struct ReconciliationLedgerView: View {
     @Bindable var viewModel: LedgerViewModel
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var openSwipeRowId: AnyHashable? = nil
 
     public init(viewModel: LedgerViewModel) {
@@ -44,9 +45,20 @@ public struct ReconciliationLedgerView: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                if viewModel.canUndoMedicationAction {
+                    Button {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.82)) {
+                            viewModel.undoLastMedicationAction()
+                        }
+                    } label: {
+                        Image(systemName: "arrow.uturn.backward.circle")
+                    }
+                    .keyboardShortcut("z", modifiers: .command)
+                    .accessibilityLabel("Undo last medication change")
+                }
                 if !viewModel.medications.isEmpty {
                     Button(role: .destructive) {
-                        withAnimation { viewModel.clearLedger() }
+                        withAnimation(reduceMotion ? nil : .default) { viewModel.clearLedger() }
                     } label: {
                         Image(systemName: "trash")
                     }
@@ -80,40 +92,26 @@ public struct ReconciliationLedgerView: View {
         let overage = Int(max(0, current - ceiling))
 
         return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center) {
+            AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .center, spacing: 8) {
                 Text("Daily acetaminophen")
                     .font(.headline)
                     .foregroundStyle(DoseTheme.ink)
                 Spacer()
                 if isExceeded {
-                    Text("Over limit")
-                        .font(.caption.bold())
-                        .foregroundStyle(DoseTheme.danger)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(DoseTheme.softCrimson, in: Capsule())
+                    DoseStatusPill("Over limit", systemImage: "exclamationmark.octagon.fill", tone: .danger)
                 } else if needsReview {
-                    Text("Needs review")
-                        .font(.caption.bold())
-                        .foregroundStyle(DoseTheme.warningAmber)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(DoseTheme.softAmber, in: Capsule())
+                    DoseStatusPill("Needs review", systemImage: "exclamationmark.triangle.fill", tone: .warning)
                 } else if current > 0 {
-                    Text(isWarning ? "Near limit" : "Safe")
-                        .font(.caption.bold())
-                        .foregroundStyle(isWarning ? DoseTheme.warningAmber : DoseTheme.accent)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(
-                            isWarning ? DoseTheme.softAmber : DoseTheme.softMint,
-                            in: Capsule()
-                        )
+                    DoseStatusPill(
+                        isWarning ? "Near limit" : "Safe",
+                        systemImage: isWarning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill",
+                        tone: isWarning ? .warning : .safe
+                    )
                 }
             }
 
             // Rolling SwiftPieces Odometer for cumulative daily mg total (e.g., 5,300 -> 1,300 or 5,290 -> 1,300)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .firstTextBaseline, spacing: 6) {
                 Odometer(
                     value: current,
                     showsDelta: true,
@@ -142,15 +140,16 @@ public struct ReconciliationLedgerView: View {
                     Capsule()
                         .fill(barColor)
                         .frame(width: max(current > 0 ? 12 : 0, geo.size.width * progress))
-                        .animation(.spring(response: 0.45, dampingFraction: 0.78), value: current)
+                        .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.78), value: current)
                 }
             }
             .frame(height: 10)
+            .accessibilityHidden(true)
 
             // Direct 1-tap caregiver resolution button right inside the card when ceiling is breached
             if isExceeded {
                 Button {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
                         viewModel.togglePrimaryConflictingHomeBottleHeld(ingredient: "acetaminophen")
                     }
                 } label: {
@@ -175,9 +174,10 @@ public struct ReconciliationLedgerView: View {
         }
         .padding(20)
         .glassSurface(.rect(cornerRadius: DoseTheme.outerRadius), style: DosePiecesStyle.glassCard)
-        .overlay(
-            RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
-                .strokeBorder(isExceeded ? DoseTheme.danger.opacity(0.45) : DoseTheme.borderSubtle, lineWidth: isExceeded ? 1.5 : 1)
+        .doseCardBorder(
+            cornerRadius: DoseTheme.outerRadius,
+            accentColor: isExceeded ? DoseTheme.danger.opacity(0.45) : DoseTheme.borderSubtle,
+            isEmphasized: isExceeded
         )
     }
 
@@ -361,12 +361,15 @@ public struct ReconciliationLedgerView: View {
                         MedicationItemCard(
                             item: item,
                             onToggleHeld: {
-                                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.8)) {
                                     viewModel.toggleItemHeld(id: item.id)
                                 }
                             },
+                            onCopySafeIngredients: {
+                                viewModel.copySafeActiveIngredients(for: item)
+                            },
                             onDelete: {
-                                withAnimation { viewModel.removeMedication(item) }
+                                withAnimation(reduceMotion ? nil : .default) { viewModel.removeMedication(item) }
                             }
                         )
                     }
@@ -413,6 +416,7 @@ public struct ReconciliationLedgerView: View {
 struct AlertClinicalCard: View {
     let alert: ReconciliationAlert
     @Bindable var viewModel: LedgerViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showCitationsExpanded = true
 
     private var severityColor: Color {
@@ -479,7 +483,7 @@ struct AlertClinicalCard: View {
                     HStack(spacing: 6) {
                         Image(systemName: isSpeaking ? "stop.fill" : "speaker.wave.2.fill")
                             .font(.caption.bold())
-                            .symbolEffect(.pulse, isActive: isSpeaking)
+                            .symbolEffect(.pulse, isActive: isSpeaking && !reduceMotion)
                         Text(isSpeaking ? "Stop" : "Listen (\(viewModel.selectedAudioLanguage.shortCode))")
                     }
                     .frame(maxWidth: .infinity)
@@ -518,7 +522,7 @@ struct AlertClinicalCard: View {
                 HStack(spacing: 6) {
                     Image(systemName: "waveform")
                         .foregroundStyle(DoseTheme.accent)
-                        .symbolEffect(.variableColor.iterative)
+                        .symbolEffect(.variableColor.iterative, isActive: !reduceMotion)
                     Text("Playing in \(viewModel.selectedAudioLanguage.nativeDisplayName) · \(engine)")
                         .font(.caption2)
                         .foregroundStyle(DoseTheme.accent)
@@ -571,20 +575,30 @@ struct AlertClinicalCard: View {
         }
         .padding(DoseTheme.spaceMD)
         .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
-                .strokeBorder(severityColor.opacity(0.35), lineWidth: 1.2)
+        .doseCardBorder(
+            cornerRadius: DoseTheme.outerRadius,
+            accentColor: severityColor.opacity(0.35),
+            isEmphasized: alert.severity == .critical
         )
         .shadow(color: DoseTheme.cardShadow, radius: 10, y: 4)
+        .accessibilityAction(named: isSpeaking ? "Stop audio notice" : "Listen in \(viewModel.selectedAudioLanguage.nativeDisplayName)") {
+            Task { await viewModel.toggleCaregiverAudio(for: alert) }
+        }
+        .accessibilityAction(named: "Check official FDA guidance") {
+            Task { await viewModel.escalateToFDAGrounding(alert: alert) }
+        }
     }
 }
 
-// MARK: - Airy Medication Card with Explicit Active/Hold Toggle + Quiet International Equivalence Pill
+// MARK: - Airy Medication Card with Explicit Active/Hold Toggle, Context Menu & VoiceOver Custom Actions
 
 struct MedicationItemCard: View {
     let item: MedicationItem
     let onToggleHeld: () -> Void
+    let onCopySafeIngredients: () -> Void
     let onDelete: () -> Void
+
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     private var dailyBreakdownLine: String {
         item.ingredientDailyTotals.keys.sorted().map { ing in
@@ -593,9 +607,25 @@ struct MedicationItemCard: View {
         }.joined(separator: " · ")
     }
 
+    private var voiceOverSummary: String {
+        var parts: [String] = [
+            item.brandName,
+            item.held ? "Paused" : "Active",
+            dailyBreakdownLine.isEmpty ? "Unverified active ingredients" : dailyBreakdownLine,
+            item.sigRaw
+        ]
+        if let eqText = item.internationalEquivalencePillText {
+            parts.append("International equivalents: \(eqText)")
+        }
+        if item.needsHumanReview {
+            parts.append("Needs pharmacist review")
+        }
+        return parts.joined(separator: ". ")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 10) {
+            AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.brandName)
                         .font(.subheadline.bold())
@@ -608,19 +638,33 @@ struct MedicationItemCard: View {
 
                 Spacer(minLength: 8)
 
-                // Clean Active / Hold Capsule Toggle (44pt accessible tap target, always visible alongside swipe)
+                // Clean Active / Hold Capsule Toggle (44pt accessible tap target + icon for Differentiate Without Color)
                 Button(action: onToggleHeld) {
-                    Text(item.held ? "Held" : "Active")
-                        .font(.caption.bold())
-                        .foregroundStyle(item.held ? DoseTheme.warningAmber : DoseTheme.accent)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(
-                            item.held ? DoseTheme.softAmber : DoseTheme.softMint,
-                            in: Capsule()
-                        )
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 4) {
+                        Image(systemName: item.held ? "pause.circle.fill" : "checkmark.circle.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .symbolRenderingMode(.hierarchical)
+                            .accessibilityHidden(true)
+                        Text(item.held ? "Held" : "Active")
+                            .font(.caption.bold())
+                    }
+                    .foregroundStyle(item.held ? DoseTheme.warningAmber : DoseTheme.accent)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(
+                        item.held ? DoseTheme.softAmber : DoseTheme.softMint,
+                        in: Capsule()
+                    )
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(
+                                (item.held ? DoseTheme.warningAmber : DoseTheme.accent)
+                                    .opacity(differentiateWithoutColor ? 0.65 : 0),
+                                lineWidth: 1
+                            )
+                    )
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.elastic)
                 .accessibilityLabel(item.held ? "Resume \(item.brandName)" : "Hold \(item.brandName)")
@@ -687,10 +731,37 @@ struct MedicationItemCard: View {
         .padding(DoseTheme.spaceMD)
         .opacity(item.held ? 0.76 : 1.0)
         .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: DoseTheme.cardRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: DoseTheme.cardRadius, style: .continuous)
-                .strokeBorder(item.held ? DoseTheme.warningAmber.opacity(0.45) : DoseTheme.borderSubtle, lineWidth: 1)
+        .doseCardBorder(
+            cornerRadius: DoseTheme.cardRadius,
+            accentColor: item.held ? DoseTheme.warningAmber.opacity(0.45) : DoseTheme.borderSubtle,
+            isEmphasized: item.held
         )
         .shadow(color: DoseTheme.cardShadow, radius: 8, y: 3)
+        .contextMenu {
+            Button(action: onToggleHeld) {
+                Label(
+                    item.held ? "Resume in daily total" : "Pause (hold) medication",
+                    systemImage: item.held ? "play.circle" : "pause.circle"
+                )
+            }
+            Button(action: onCopySafeIngredients) {
+                Label("Copy active ingredients (0 B personal data)", systemImage: "doc.on.doc")
+            }
+            Divider()
+            Button(role: .destructive, action: onDelete) {
+                Label("Remove from list", systemImage: "trash")
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(voiceOverSummary)
+        .accessibilityAction(named: item.held ? "Resume \(item.brandName)" : "Pause \(item.brandName)") {
+            onToggleHeld()
+        }
+        .accessibilityAction(named: "Copy active ingredients without personal data") {
+            onCopySafeIngredients()
+        }
+        .accessibilityAction(named: "Remove \(item.brandName)") {
+            onDelete()
+        }
     }
 }

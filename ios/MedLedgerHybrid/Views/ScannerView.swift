@@ -8,6 +8,7 @@ import UIKit
 /// draggable privacy curtain, and collapsed-by-default OCR inspector.
 public struct ScannerView: View {
     @Bindable var viewModel: LedgerViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var showCameraSheet = false
     @State private var showLiveARCamera = false
@@ -189,17 +190,18 @@ public struct ScannerView: View {
 
     private var liveARCameraCard: some View {
         MotionCard(
-            maxAngle: 4,
+            maxAngle: reduceMotion ? 0 : 4,
             cornerRadius: DoseTheme.outerRadius,
             attitude: .zero,
             style: .init(
                 fill: DoseTheme.surface,
                 foreground: DoseTheme.ink,
-                sheen: 0.14,
+                sheen: reduceMotion ? 0 : 0.14,
                 shadowOpacity: 0.08,
-                pressScale: 0.98
+                pressScale: reduceMotion ? 1.0 : 0.98
             ),
             action: {
+                DoseHaptics.impactLight()
                 showLiveARCamera = true
             }
         ) {
@@ -372,7 +374,8 @@ public struct ScannerView: View {
                 }
                 Spacer()
                 Button {
-                    withAnimation(.spring(response: 0.35)) {
+                    DoseHaptics.selection()
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.35)) {
                         curtainSplit = curtainSplit > 0.5 ? 0.14 : 0.88
                     }
                 } label: {

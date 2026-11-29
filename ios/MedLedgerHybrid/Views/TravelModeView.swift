@@ -5,6 +5,7 @@ import SwiftUI
 /// in our calm adaptive "Dose" palette for < 1 ms offline international brand equivalence & overlap detection.
 public struct TravelModeView: View {
     @Bindable var viewModel: LedgerViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var searchFocused: Bool
 
     public init(viewModel: LedgerViewModel) {
@@ -39,6 +40,9 @@ public struct TravelModeView: View {
         .background(DoseTheme.paper.ignoresSafeArea())
         .navigationTitle("Travel")
         .navigationBarTitleDisplayMode(.large)
+        .onChange(of: viewModel.selectedTravelCountry) { _, _ in
+            DoseHaptics.selection()
+        }
     }
 
     // MARK: - SwiftPieces GlassSegments Country Selector (`BD · SG · US`)
@@ -71,15 +75,15 @@ public struct TravelModeView: View {
     private var scenarioActionCard: some View {
         let country = viewModel.selectedTravelCountry
         return MotionCard(
-            maxAngle: 4,
+            maxAngle: reduceMotion ? 0 : 4,
             cornerRadius: DoseTheme.outerRadius,
             attitude: .zero,
             style: .init(
                 fill: DoseTheme.surface,
                 foreground: DoseTheme.ink,
-                sheen: 0.14,
+                sheen: reduceMotion ? 0 : 0.14,
                 shadowOpacity: 0.08,
-                pressScale: 0.99
+                pressScale: reduceMotion ? 1.0 : 0.99
             )
         ) {
             VStack(alignment: .leading, spacing: 14) {
@@ -146,20 +150,19 @@ public struct TravelModeView: View {
         let accentColor: Color = isExceeded ? DoseTheme.danger : DoseTheme.accent
 
         return VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .center, spacing: 8) {
                 Text("Cross-border daily check")
                     .font(.headline)
                     .foregroundStyle(DoseTheme.ink)
                 Spacer()
-                Text(isExceeded ? "Over limit" : "Safe")
-                    .font(.caption.bold())
-                    .foregroundStyle(accentColor)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(isExceeded ? DoseTheme.softCrimson : DoseTheme.softMint, in: Capsule())
+                DoseStatusPill(
+                    isExceeded ? "Over limit" : "Safe",
+                    systemImage: isExceeded ? "exclamationmark.octagon.fill" : "checkmark.circle.fill",
+                    tone: isExceeded ? .danger : .safe
+                )
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .firstTextBaseline, spacing: 6) {
                 Odometer(
                     value: current,
                     showsDelta: true,
@@ -169,7 +172,7 @@ public struct TravelModeView: View {
                 .font(.system(size: 34, weight: .bold, design: .rounded))
                 .foregroundStyle(current == 0 ? DoseTheme.secondaryInk : accentColor)
 
-                Text("/ \(Int(ceiling).formatted()) mg APAP")
+                Text("/ \(Int(ceiling).formatted()) mg acetaminophen")
                     .font(.subheadline.weight(.medium))
                     .monospacedDigit()
                     .foregroundStyle(DoseTheme.secondaryInk)
@@ -366,7 +369,7 @@ public struct TravelModeView: View {
 
     private func equivalenceResultCard(_ result: InternationalBrandLookupResult) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .firstTextBaseline, spacing: 6) {
                 Text(result.matchedBrand)
                     .font(.subheadline.bold())
                     .foregroundStyle(DoseTheme.ink)
@@ -400,10 +403,19 @@ public struct TravelModeView: View {
         }
         .padding(14)
         .glassSurface(.rect(cornerRadius: DoseTheme.cardRadius), style: DosePiecesStyle.glassCard)
-        .overlay(
-            RoundedRectangle(cornerRadius: DoseTheme.cardRadius, style: .continuous)
-                .strokeBorder(DoseTheme.borderSubtle, lineWidth: 1)
-        )
+        .doseCardBorder(cornerRadius: DoseTheme.cardRadius)
+        .contextMenu {
+            Button {
+                viewModel.copySafeInternationalEquivalents(for: result)
+            } label: {
+                Label("Copy US · BD · SG equivalents", systemImage: "doc.on.doc")
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(result.matchedBrand), WHO generic \(result.whoInnName). US equivalent \(result.equivalents.US ?? "none"). Bangladesh equivalent \(result.equivalents.BD ?? "none"). Singapore equivalent \(result.equivalents.SG ?? "none").")
+        .accessibilityAction(named: "Copy international equivalents") {
+            viewModel.copySafeInternationalEquivalents(for: result)
+        }
     }
 
     private func equivalentRow(flag: String, code: String, value: String, highlight: Bool) -> some View {

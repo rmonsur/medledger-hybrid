@@ -5,6 +5,7 @@ import SwiftUI
 /// and a quiet `StatusMorph` privacy indicator — zero multi-step wizards or clutter.
 public struct OnboardingView: View {
     @Bindable var viewModel: LedgerViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(viewModel: LedgerViewModel) {
         self.viewModel = viewModel
@@ -30,7 +31,7 @@ public struct OnboardingView: View {
     // MARK: - Subtle Brand + StatusMorph Privacy Header
 
     private var headerBar: some View {
-        HStack(spacing: 10) {
+        AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .center, spacing: 10) {
             HStack(spacing: 8) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -61,7 +62,7 @@ public struct OnboardingView: View {
                 Text("0 B private · Offline ready")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(DoseTheme.accent)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 6)
@@ -99,15 +100,15 @@ public struct OnboardingView: View {
 
     private func useCaseCard(for useCase: AppUseCase) -> some View {
         MotionCard(
-            maxAngle: 5,
+            maxAngle: reduceMotion ? 0 : 5,
             cornerRadius: DoseTheme.outerRadius,
             attitude: .zero,
             style: .init(
                 fill: DoseTheme.surface,
                 foreground: DoseTheme.ink,
-                sheen: 0.15,
+                sheen: reduceMotion ? 0 : 0.15,
                 shadowOpacity: 0.08,
-                pressScale: 0.98
+                pressScale: reduceMotion ? 1.0 : 0.98
             ),
             action: {
                 viewModel.selectUseCase(useCase)
@@ -120,17 +121,17 @@ public struct OnboardingView: View {
                         .frame(width: 48, height: 48)
                     Image(systemName: useCase.systemImage)
                         .font(.system(size: 19, weight: .semibold))
+                        .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(DoseTheme.accent)
                         .accessibilityHidden(true)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
+                    AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .center, spacing: 6) {
                         Text(useCase.title)
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(DoseTheme.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.9)
+                            .fixedSize(horizontal: false, vertical: true)
                             .layoutPriority(1)
 
                         Spacer(minLength: 4)
@@ -159,12 +160,11 @@ public struct OnboardingView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
-            .overlay(
-                RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
-                    .strokeBorder(DoseTheme.borderSubtle, lineWidth: 1)
-            )
+            .doseCardBorder(cornerRadius: DoseTheme.outerRadius)
         }
-        .accessibilityLabel("\(useCase.title). \(useCase.subtitle)")
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(useCase.title), \(useCase.badgeText). \(useCase.subtitle)")
+        .accessibilityAddTraits(.isButton)
     }
 
     // MARK: - Quiet Secondary Action + Attribution Footer
