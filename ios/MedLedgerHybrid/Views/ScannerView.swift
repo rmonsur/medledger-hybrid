@@ -760,6 +760,12 @@ public struct DualPrescriptionCompareCard: View {
                 .disabled(viewModel.isScanning)
             }
 
+            // In Travel mode, lead with the 7-Country Equivalents Grid right under the snapped strip/pack!
+            let equivalentsList = viewModel.allActiveMedicationEquivalents
+            if mode == .travel && !equivalentsList.isEmpty {
+                allMedicationsEquivalentsSection(equivalentsList)
+            }
+
             // OUTCOME 1: Immediate Double-Dosage & Interaction Verdict + 5-Language TTS Bar
             if let alert = primaryAlert {
                 inlineVerdictAndVoiceBar(alert: alert)
@@ -776,9 +782,8 @@ public struct DualPrescriptionCompareCard: View {
                 .background(DoseTheme.softMint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
-            // OUTCOME 2: Per-Medication 7-Jurisdiction International Equivalents (ALWAYS visible for every extracted drug!)
-            let equivalentsList = viewModel.allActiveMedicationEquivalents
-            if !equivalentsList.isEmpty {
+            // OUTCOME 2: Per-Medication 7-Jurisdiction International Equivalents (for Discharge & Disaster modes)
+            if mode != .travel && !equivalentsList.isEmpty {
                 allMedicationsEquivalentsSection(equivalentsList)
             }
         }
@@ -793,7 +798,7 @@ public struct DualPrescriptionCompareCard: View {
         .sheet(isPresented: $showCameraSheet) {
             CameraCaptureRepresentable { captured in
                 Task { @MainActor in
-                    await viewModel.capturePhoto(captured)
+                    await viewModel.capturePhoto(captured, sourceType: mode == .travel ? .bottle : nil)
                 }
             }
             .ignoresSafeArea()
@@ -827,7 +832,7 @@ public struct DualPrescriptionCompareCard: View {
                 for item in selected {
                     if let data = try? await item.loadTransferable(type: Data.self),
                        let img = UIImage(data: data) {
-                        await viewModel.capturePhoto(img)
+                        await viewModel.capturePhoto(img, sourceType: mode == .travel ? .bottle : nil)
                     }
                 }
             }

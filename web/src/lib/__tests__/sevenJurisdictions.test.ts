@@ -363,4 +363,77 @@ describe('7-Jurisdiction Coverage (US · BD · SG · IN · UK · CN · EU) & Pac
     expect(dualRaas).toBeDefined();
     expect(dualRaas?.severity).toBe('CRITICAL');
   });
+
+  it('decodes handwritten Apple Vision OCR prescription (Ibuprofen 800 TDS + Naproxen 500 BID + Metformin 850 + Jardian 25 + AMLODIFNE 5 + Bisoprolol 5) and catches CRITICAL Double NSAID', () => {
+    const handwrittenVisionOcr = [
+      'SYNTHETIC CARDIAC CLINIC',
+      'D Tau IBUPROFEN',
+      '800mg',
+      'after meal 8 thously (T.D.S)',
+      '3 Tao/ NAPROXEN 500mg',
+      'affermeal 12 howrly (B.I.D)',
+      '3 Tao/',
+      'METFORMIN 850 mg',
+      '1+ot 1',
+      'after meal 12 housky (B.I.D)',
+      'A Tau/',
+      'JARDIAN 25mg',
+      '1+070 ouy Mooning',
+      'D Tau/',
+      '6 Tab',
+      'AMLODI ANE 5mg',
+      '12070',
+      'Morning',
+      'BISOPROLOL 5 mg',
+      'Otot /',
+      'Night',
+    ].join('\n');
+
+    const items = parseSanitizedLabelDeterministic(handwrittenVisionOcr, 'DISCHARGE');
+    expect(items).toHaveLength(6);
+
+    const byIng = new Map(items.map((i) => [i.genericIngredients[0]?.name, i]));
+    expect(byIng.get('ibuprofen')?.dailyTotalMg).toBe(2400);
+    expect(byIng.get('naproxen')?.dailyTotalMg).toBe(1000);
+    expect(byIng.get('metformin')?.dailyTotalMg).toBe(1700);
+    expect(byIng.get('empagliflozin')?.dailyTotalMg).toBe(25);
+    expect(byIng.get('amlodipine')?.dailyTotalMg).toBe(5);
+    expect(byIng.get('amlodipine')?.brandName).toBe('Amlodipine 5 mg');
+    expect(byIng.get('bisoprolol')?.dailyTotalMg).toBe(5);
+
+    const alerts = reconcileMedications(items);
+    const doubleNsaid = alerts.find((a) => a.deterministicRuleId === 'RXN-DUP-NSAID');
+    expect(doubleNsaid).toBeDefined();
+    expect(doubleNsaid?.severity).toBe('CRITICAL');
+    expect(doubleNsaid?.title).toContain('Double NSAID');
+
+    for (const item of items) {
+      expect(item.internationalEquivalents?.US).toBeTruthy();
+      expect(item.internationalEquivalents?.UK).toBeTruthy();
+      expect(item.internationalEquivalents?.EU).toBeTruthy();
+    }
+  });
+
+  it('decodes metallic blister foil antibiotic strip (Fimoxyl 500 / Amoxycillin BP 500mg) and resolves all 7 international equivalents offline', () => {
+    const antibioticStripOcr = [
+      'ANTIBIOTIC',
+      'Amoxycillin BP 500mg Capsule',
+      'Fimoxyl 500',
+      'Amoxycillin BP 500mg Capsule',
+      'Fimoxyl 500',
+    ].join('\n');
+
+    const items = parseSanitizedLabelDeterministic(antibioticStripOcr, 'BOTTLE');
+    expect(items).toHaveLength(1);
+    expect(items[0].genericIngredients[0]?.name).toBe('amoxicillin');
+    expect(items[0].genericIngredients[0]?.strengthMg).toBe(500);
+    expect(items[0].whoInnName).toBe('amoxicillin trihydrate');
+    expect(items[0].internationalEquivalents?.US).toContain('Amoxil');
+    expect(items[0].internationalEquivalents?.BD).toContain('Fimoxyl');
+    expect(items[0].internationalEquivalents?.IN).toContain('Mox');
+    expect(items[0].internationalEquivalents?.UK).toContain('Amoxicillin');
+    expect(items[0].internationalEquivalents?.EU).toContain('Clamoxyl');
+    expect(items[0].internationalEquivalents?.CN).toContain('阿莫西林');
+    expect(items[0].internationalEquivalents?.SG).toContain('Amoxycillin');
+  });
 });

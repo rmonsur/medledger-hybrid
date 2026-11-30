@@ -1235,7 +1235,11 @@
         "empaglif",
         "gibtulio",
         "empa",
-        "恩格列净"
+        "恩格列净",
+        "jardian",
+        "jardians",
+        "jardiance 25",
+        "jardiance 10"
       ]
     },
     {
@@ -1407,6 +1411,169 @@
         "metacard mr",
         "flavedon",
         "曲美他嗪"
+      ]
+    },
+    {
+      "rxcui": "723",
+      "genericName": "amoxicillin",
+      "displayName": "Amoxicillin (Amoxycillin BP)",
+      "dailyCeilingMg": 3000,
+      "warningThresholdMg": 2000,
+      "unit": "mg",
+      "riskCategory": "ANTIBIOTIC_PENICILLIN_ALLERGY",
+      "fdaReference": "FDA Amoxicillin Prescribing Information: Adult Max 3,000 mg/day; Penicillin Allergy & Duplicate Beta-Lactam Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=amoxicillin",
+      "synonyms": [
+        "amoxicillin",
+        "amoxycillin",
+        "amoxycillin bp",
+        "amoxicillin trihydrate",
+        "amoxicilline",
+        "fimoxyl",
+        "moxacil",
+        "tycil",
+        "amoxil",
+        "mox",
+        "novamox",
+        "almox",
+        "clamoxyl",
+        "阿莫西林",
+        "এ্যামোক্সিসিলিন",
+        "ফাইমক্সিল"
+      ]
+    },
+    {
+      "rxcui": "2592",
+      "genericName": "clavulanate",
+      "displayName": "Clavulanic Acid (Clavulanate)",
+      "dailyCeilingMg": 375,
+      "warningThresholdMg": 375,
+      "unit": "mg",
+      "riskCategory": "HEPATIC_GI_RISK",
+      "fdaReference": "FDA Amoxicillin and Clavulanate Potassium (Augmentin) Prescribing Information",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=amoxicillin+clavulanate",
+      "synonyms": [
+        "clavulanate",
+        "clavulanic acid",
+        "potassium clavulanate",
+        "克拉维酸"
+      ]
+    },
+    {
+      "rxcui": "18631",
+      "genericName": "azithromycin",
+      "displayName": "Azithromycin",
+      "dailyCeilingMg": 500,
+      "warningThresholdMg": 500,
+      "unit": "mg",
+      "riskCategory": "QT_PROLONGATION",
+      "fdaReference": "FDA Azithromycin (Zithromax) Safety Communication: QT Prolongation & Arrhythmia Risk",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=azithromycin",
+      "synonyms": [
+        "azithromycin",
+        "zithromax",
+        "zimax",
+        "azee",
+        "azithral",
+        "zmax",
+        "阿奇霉素",
+        "অ্যাজিথ্রোমাইসিন"
+      ]
+    },
+    {
+      "rxcui": "2187",
+      "genericName": "cefuroxime",
+      "displayName": "Cefuroxime Axetil",
+      "dailyCeilingMg": 1000,
+      "warningThresholdMg": 1000,
+      "unit": "mg",
+      "riskCategory": "ANTIBIOTIC_DUPLICATE",
+      "fdaReference": "FDA Cefuroxime Axetil (Ceftin) Prescribing Information: Max 1,000 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=cefuroxime",
+      "synonyms": [
+        "cefuroxime",
+        "cefuroxime axetil",
+        "ceftin",
+        "zinnat",
+        "kilbac",
+        "cefakind",
+        "头孢呋辛"
+      ]
+    },
+    {
+      "rxcui": "25033",
+      "genericName": "cefixime",
+      "displayName": "Cefixime",
+      "dailyCeilingMg": 400,
+      "warningThresholdMg": 400,
+      "unit": "mg",
+      "riskCategory": "ANTIBIOTIC_DUPLICATE",
+      "fdaReference": "FDA Cefixime (Suprax) Prescribing Information: Max 400 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=cefixime",
+      "synonyms": [
+        "cefixime",
+        "suprax",
+        "cef-3",
+        "cef3",
+        "taxim-o",
+        "zifi",
+        "头孢克肟"
+      ]
+    },
+    {
+      "rxcui": "2551",
+      "genericName": "ciprofloxacin",
+      "displayName": "Ciprofloxacin",
+      "dailyCeilingMg": 1500,
+      "warningThresholdMg": 1000,
+      "unit": "mg",
+      "riskCategory": "FLUOROQUINOLONE_TENDON_QT",
+      "fdaReference": "FDA Fluoroquinolone Boxed Warning: Tendinitis, Peripheral Neuropathy & CNS Effects",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=ciprofloxacin",
+      "synonyms": [
+        "ciprofloxacin",
+        "cipro",
+        "ciprocin",
+        "ciplox",
+        "cifran",
+        "环丙沙星"
+      ]
+    },
+    {
+      "rxcui": "3640",
+      "genericName": "doxycycline",
+      "displayName": "Doxycycline",
+      "dailyCeilingMg": 200,
+      "warningThresholdMg": 200,
+      "unit": "mg",
+      "riskCategory": "ANTIBIOTIC_DUPLICATE",
+      "fdaReference": "FDA Doxycycline Prescribing Information: Standard Adult Max 200 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=doxycycline",
+      "synonyms": [
+        "doxycycline",
+        "vibramycin",
+        "doxicap",
+        "doxt",
+        "多西环素"
+      ]
+    },
+    {
+      "rxcui": "6922",
+      "genericName": "metronidazole",
+      "displayName": "Metronidazole",
+      "dailyCeilingMg": 2250,
+      "warningThresholdMg": 1500,
+      "unit": "mg",
+      "riskCategory": "ANTIBIOTIC_WARFARIN_INTERACTION",
+      "fdaReference": "FDA Metronidazole (Flagyl) Prescribing Information: Warfarin INR Elevation & Disulfiram Reaction",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=metronidazole",
+      "synonyms": [
+        "metronidazole",
+        "flagyl",
+        "filmet",
+        "amodis",
+        "metrogyl",
+        "甲硝唑"
       ]
     }
   ],
@@ -1842,7 +2009,17 @@
           "genericName": "naproxen",
           "strengthMg": 220
         }
-      ]
+      ],
+      "equivalents": {
+        "US": "Aleve / Naprosyn (Naproxen)",
+        "BD": "Napa-Dol / Naprox / Napryn / Sonap",
+        "SG": "Synflex / Naprosyn",
+        "IN": "Naprosyn / Xenobid",
+        "UK": "Naprosyn / Naproxen (NHS)",
+        "CN": "萘普生 (Naproxen)",
+        "EU": "Apranax / Aleve / Naprosyn"
+      },
+      "whoInnName": "naproxen"
     },
     {
       "brandName": "Naprosyn 500 mg",
@@ -1856,7 +2033,17 @@
           "genericName": "naproxen",
           "strengthMg": 500
         }
-      ]
+      ],
+      "equivalents": {
+        "US": "Aleve / Naprosyn (Naproxen)",
+        "BD": "Napa-Dol / Naprox / Napryn / Sonap",
+        "SG": "Synflex / Naprosyn",
+        "IN": "Naprosyn / Xenobid",
+        "UK": "Naprosyn / Naproxen (NHS)",
+        "CN": "萘普生 (Naproxen)",
+        "EU": "Apranax / Aleve / Naprosyn"
+      },
+      "whoInnName": "naproxen"
     },
     {
       "brandName": "Mobic 15 mg",
@@ -4851,7 +5038,11 @@
         "empaglif 10",
         "empaglif 25",
         "gibtulio",
-        "欧唐静"
+        "欧唐静",
+        "jardian",
+        "jardian 25",
+        "jardian 10",
+        "jardians"
       ],
       "rxcui": "1545658",
       "region": "US",
@@ -5784,6 +5975,290 @@
           "strengthMg": 1.5
         }
       ]
+    },
+    {
+      "brandName": "Fimoxyl 500 mg",
+      "aliases": [
+        "fimoxyl",
+        "fimoxyl 500",
+        "fimoxyl 250",
+        "moxacil",
+        "moxacil 500",
+        "tycil",
+        "tycil 500",
+        "amoxycillin bp",
+        "amoxycillin",
+        "amoxicillin",
+        "ফাইমক্সিল",
+        "ফাইমক্সিল ৫০০",
+        "এ্যামোক্সিসিলিন"
+      ],
+      "rxcui": "308191",
+      "region": "BD",
+      "whoInnName": "amoxicillin trihydrate",
+      "equivalents": {
+        "US": "Amoxil / Amoxicillin 500 mg",
+        "BD": "Fimoxyl 500 / Moxacil 500 / Tycil",
+        "SG": "Amoxil / Amoxycillin 500 mg",
+        "IN": "Mox 500 / Novamox 500 / Almox",
+        "UK": "Amoxil / Amoxicillin 500 mg (NHS)",
+        "CN": "阿莫西林 (Amoxicillin) 500 mg",
+        "EU": "Clamoxyl / Amoxil / Amoxicilline"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "amoxicillin",
+          "strengthMg": 500
+        }
+      ]
+    },
+    {
+      "brandName": "Amoxil 500 mg",
+      "aliases": [
+        "amoxil",
+        "amoxil 500",
+        "amoxil 250",
+        "moxatag",
+        "clamoxyl",
+        "amoxicilline",
+        "novamox",
+        "almox",
+        "阿莫西林"
+      ],
+      "rxcui": "308191",
+      "region": "US",
+      "whoInnName": "amoxicillin trihydrate",
+      "equivalents": {
+        "US": "Amoxil / Amoxicillin 500 mg",
+        "BD": "Fimoxyl 500 / Moxacil 500 / Tycil",
+        "SG": "Amoxil / Amoxycillin 500 mg",
+        "IN": "Mox 500 / Novamox 500 / Almox",
+        "UK": "Amoxil / Amoxicillin 500 mg (NHS)",
+        "CN": "阿莫西林 (Amoxicillin) 500 mg",
+        "EU": "Clamoxyl / Amoxil / Amoxicilline"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "amoxicillin",
+          "strengthMg": 500
+        }
+      ]
+    },
+    {
+      "brandName": "Augmentin 625 mg",
+      "aliases": [
+        "augmentin",
+        "augmentin 625",
+        "augmentin 875",
+        "moxaclav",
+        "fimoxyclav",
+        "clavam",
+        "clavam 625",
+        "co-amoxiclav",
+        "安灭菌"
+      ],
+      "rxcui": "617296",
+      "region": "UK",
+      "whoInnName": "amoxicillin / clavulanic acid",
+      "equivalents": {
+        "US": "Augmentin 500/125 or 875/125 mg",
+        "BD": "Moxaclav 625 / Fimoxyclav 625",
+        "SG": "Augmentin 625 mg",
+        "IN": "Augmentin 625 Duo / Clavam 625",
+        "UK": "Co-amoxiclav 500/125 mg (NHS)",
+        "CN": "安灭菌 (Augmentin) 625 mg",
+        "EU": "Augmentin / Clamoxyl Plus 625 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "amoxicillin",
+          "strengthMg": 500
+        },
+        {
+          "genericName": "clavulanate",
+          "strengthMg": 125
+        }
+      ]
+    },
+    {
+      "brandName": "Zithromax 500 mg",
+      "aliases": [
+        "zithromax",
+        "zimax",
+        "zimax 500",
+        "azee",
+        "azee 500",
+        "azithral",
+        "zmax",
+        "希舒美",
+        "阿奇霉素"
+      ],
+      "rxcui": "308460",
+      "region": "US",
+      "whoInnName": "azithromycin",
+      "equivalents": {
+        "US": "Zithromax (Z-Pak) 250/500 mg",
+        "BD": "Zimax 500 / Azin 500",
+        "SG": "Zithromax 500 mg",
+        "IN": "Azee 500 / Azithral 500",
+        "UK": "Azithromycin 500 mg (NHS)",
+        "CN": "希舒美 (Zithromax) 500 mg",
+        "EU": "Zithromax / Azithromycine 500 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "azithromycin",
+          "strengthMg": 500
+        }
+      ]
+    },
+    {
+      "brandName": "Kilbac 500 mg",
+      "aliases": [
+        "kilbac",
+        "kilbac 500",
+        "kilbac 250",
+        "ceftin",
+        "zinnat",
+        "cefakind",
+        "头孢呋辛"
+      ],
+      "rxcui": "309097",
+      "region": "BD",
+      "whoInnName": "cefuroxime axetil",
+      "equivalents": {
+        "US": "Ceftin / Cefuroxime 500 mg",
+        "BD": "Kilbac 500 / Furocef 500",
+        "SG": "Zinnat 500 mg",
+        "IN": "Ceftum 500 / Cefakind 500",
+        "UK": "Zinnat / Cefuroxime 500 mg (NHS)",
+        "CN": "西力欣 (Zinnat) 500 mg",
+        "EU": "Zinnat / Cefuroxim 500 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "cefuroxime",
+          "strengthMg": 500
+        }
+      ]
+    },
+    {
+      "brandName": "Cef-3 200 mg",
+      "aliases": [
+        "cef-3",
+        "cef3",
+        "suprax",
+        "taxim-o",
+        "zifi",
+        "zifi 200",
+        "头孢克肟"
+      ],
+      "rxcui": "309043",
+      "region": "BD",
+      "whoInnName": "cefixime",
+      "equivalents": {
+        "US": "Suprax / Cefixime 400 mg",
+        "BD": "Cef-3 200 / Denvar 200",
+        "SG": "Suprax 200 mg",
+        "IN": "Taxim-O 200 / Zifi 200",
+        "UK": "Suprax / Cefixime 200 mg (NHS)",
+        "CN": "世福素 (Cefixime) 100/200 mg",
+        "EU": "Oroken / Suprax 200 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "cefixime",
+          "strengthMg": 200
+        }
+      ]
+    },
+    {
+      "brandName": "Ciprocin 500 mg",
+      "aliases": [
+        "ciprocin",
+        "ciprocin 500",
+        "cipro",
+        "cipro 500",
+        "ciplox",
+        "cifran",
+        "环丙沙星"
+      ],
+      "rxcui": "309309",
+      "region": "BD",
+      "whoInnName": "ciprofloxacin",
+      "equivalents": {
+        "US": "Cipro 500 mg",
+        "BD": "Ciprocin 500 / Neofloxin 500",
+        "SG": "Ciprobay 500 mg",
+        "IN": "Ciplox 500 / Cifran 500",
+        "UK": "Ciprofloxacin 500 mg (NHS)",
+        "CN": "西普乐 (Ciprobay) 500 mg",
+        "EU": "Ciflox / Ciprobay 500 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "ciprofloxacin",
+          "strengthMg": 500
+        }
+      ]
+    },
+    {
+      "brandName": "Flagyl 400 mg",
+      "aliases": [
+        "flagyl",
+        "flagyl 400",
+        "flagyl 500",
+        "filmet",
+        "amodis",
+        "metrogyl",
+        "甲硝唑"
+      ],
+      "rxcui": "311681",
+      "region": "UK",
+      "whoInnName": "metronidazole",
+      "equivalents": {
+        "US": "Flagyl / Metronidazole 500 mg",
+        "BD": "Filmet 400 / Amodis 400 / Flagyl",
+        "SG": "Flagyl 400 mg",
+        "IN": "Flagyl 400 / Metrogyl 400",
+        "UK": "Flagyl / Metronidazole 400 mg (NHS)",
+        "CN": "灭滴灵 (Metronidazole) 400 mg",
+        "EU": "Flagyl 500 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "metronidazole",
+          "strengthMg": 400
+        }
+      ]
+    },
+    {
+      "brandName": "Doxicap 100 mg",
+      "aliases": [
+        "doxicap",
+        "vibramycin",
+        "doxt",
+        "doxycycline 100",
+        "多西环素"
+      ],
+      "rxcui": "1650142",
+      "region": "BD",
+      "whoInnName": "doxycycline",
+      "equivalents": {
+        "US": "Vibramycin / Doxycycline 100 mg",
+        "BD": "Doxicap 100 / Doxy-A 100",
+        "SG": "Vibramycin 100 mg",
+        "IN": "Doxt-SL 100 / Microdox 100",
+        "UK": "Doxycycline 100 mg (NHS)",
+        "CN": "多西环素 (Doxycycline) 100 mg",
+        "EU": "Vibramycine / Doxycycline 100 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "doxycycline",
+          "strengthMg": 100
+        }
+      ]
     }
   ],
   "interactionPairs": [
@@ -6270,6 +6745,28 @@
       "caregiverActionPrompt": "DO NOT combine these medications. Call the prescribing cardiologist or pharmacist urgently.",
       "fdaReference": "FDA Entresto (Sacubitril/Valsartan) Contraindications: ACE Inhibitor Washout",
       "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=sacubitril"
+    },
+    {
+      "ruleId": "RXN-INT-WARFARIN-METRONIDAZOLE",
+      "ingredientA": "warfarin",
+      "ingredientB": "metronidazole",
+      "severity": "CRITICAL",
+      "title": "Severe INR Elevation & Bleeding Risk (Warfarin + Metronidazole)",
+      "mechanismSummary": "Metronidazole strongly inhibits CYP2C9 clearance of warfarin, sharply raising INR and major bleeding risk.",
+      "caregiverActionPrompt": "Notify the prescribing physician or anticoagulation clinic immediately before combining metronidazole with warfarin.",
+      "fdaReference": "FDA Warfarin & Metronidazole Prescribing Information: CYP2C9 Interaction",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=metronidazole"
+    },
+    {
+      "ruleId": "RXN-INT-WARFARIN-CIPROFLOXACIN",
+      "ingredientA": "warfarin",
+      "ingredientB": "ciprofloxacin",
+      "severity": "CRITICAL",
+      "title": "INR Elevation & Bleeding Risk (Warfarin + Ciprofloxacin)",
+      "mechanismSummary": "Ciprofloxacin can markedly elevate warfarin INR and bleeding risk within days of starting antibiotic therapy.",
+      "caregiverActionPrompt": "Confirm closer INR monitoring or alternative antibiotics with your prescribing doctor or pharmacist.",
+      "fdaReference": "FDA Ciprofloxacin & Warfarin Prescribing Information",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=ciprofloxacin"
     }
   ],
   "therapeuticClassDuplicates": [

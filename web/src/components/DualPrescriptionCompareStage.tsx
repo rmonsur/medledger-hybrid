@@ -126,7 +126,7 @@ const HEADER_PII_MASK_REGION: PiiRegion = {
   x: 0.0,
   y: 0.0,
   width: 1.0,
-  height: 0.18,
+  height: 0.11,
 };
 
 function stageRoleCopy(useCase: UseCaseId): {

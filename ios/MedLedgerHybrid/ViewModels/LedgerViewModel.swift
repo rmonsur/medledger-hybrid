@@ -589,7 +589,7 @@ public final class LedgerViewModel {
         let headerBand = RedactedRegion(
             label: "PATIENT HEADER MASKED",
             fieldType: "PATIENT_NAME",
-            normalizedRect: CGRect(x: 0, y: 0, width: 1.0, height: 0.18)
+            normalizedRect: CGRect(x: 0, y: 0, width: 1.0, height: 0.11)
         )
         let allRegions = [headerBand] + detectedRegions
         if let pngData = PIIFirewall.renderRedactedBitmap(image: image, regions: allRegions),

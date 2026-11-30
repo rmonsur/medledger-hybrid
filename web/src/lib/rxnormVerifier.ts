@@ -121,6 +121,49 @@ function matchesTermInText(normalizedText: string, normalizedTerm: string): bool
   return pattern.test(normalizedText);
 }
 
+/**
+ * Bounded Levenshtein edit distance for handwritten OCR typo recovery
+ * (e.g. "AMLODIFNE" / "AMLODI ANE" -> "amlodipine").
+ */
+function levenshteinDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 2) return 99;
+  const prev = new Array<number>(n + 1);
+  const curr = new Array<number>(n + 1);
+  for (let j = 0; j <= n; j += 1) prev[j] = j;
+  for (let i = 1; i <= m; i += 1) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= n; j += 1) prev[j] = curr[j];
+  }
+  return prev[n];
+}
+
+function fuzzyMatchesCanonicalName(normalizedText: string, canonicalTerm: string): boolean {
+  if (canonicalTerm.length < 7 || !/^[a-z]+$/.test(canonicalTerm)) return false;
+  const rawWords = normalizedText.match(/[a-z]{3,}/g) ?? [];
+  const candidates: string[] = [...rawWords];
+  // Also join adjacent OCR fragments split inside a single handwritten drug name (e.g. "amlodi" + "ane" -> "amlodiane")
+  for (let i = 0; i + 1 < rawWords.length; i += 1) {
+    const joined = rawWords[i] + rawWords[i + 1];
+    if (joined.length >= 7 && joined.length <= canonicalTerm.length + 2) {
+      candidates.push(joined);
+    }
+  }
+  const prefix = canonicalTerm.slice(0, 3);
+  const maxDist = canonicalTerm.length >= 8 ? 2 : 1;
+  return candidates.some(
+    (w) =>
+      w.length >= 6 &&
+      w.startsWith(prefix) &&
+      levenshteinDistance(w, canonicalTerm) <= maxDist,
+  );
+}
+
 function parseUnitCount(sig: string): { unitsPerDose: number; matched: boolean } {
   // Chinese dosing unit: "每次2片" / "一次1粒" / "每次1袋"
   const cjkUnitMatch = sig.match(/(?:每次|一次|服)\s*(\d+(?:\.\d+)?)\s*(?:片|粒|袋|包|丸|颗)/);
@@ -262,7 +305,7 @@ function parseFrequencyPerDay(sig: string): { frequencyPerDay: number; matched: 
     }
   }
 
-  // Exact hourly interval: "every 6 hours", "q6h", "q 8 hrs", "q12h", "toutes les 6 heures", "cada 8 horas", "alle 6 stunden"
+  // Exact hourly interval: "every 6 hours", "q6h", "8 hourly", "12 hourly" (incl. handwritten OCR variants like "8 hously", "12 howrly")
   const hourlyMatch = sig.match(
     /(?:\bevery\s+|\bq\s*|\btoutes\s+les\s+|\bcada\s+|\balle\s+)(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|heures?|horas?|stunden|h)\b/i,
   );
@@ -272,15 +315,22 @@ function parseFrequencyPerDay(sig: string): { frequencyPerDay: number; matched: 
       return { frequencyPerDay: Math.round((24 / hours) * 100) / 100, matched: true };
     }
   }
+  const postHourlyMatch = sig.match(/\b(4|6|8|12|24)\s*(?:hourly|h[a-z]{3,5}y|thously)\b/i);
+  if (postHourlyMatch) {
+    const hours = Number.parseFloat(postHourlyMatch[1]);
+    if (Number.isFinite(hours) && hours > 0) {
+      return { frequencyPerDay: Math.round((24 / hours) * 100) / 100, matched: true };
+    }
+  }
 
-  // Latin, English, Commonwealth (OD / BD / TDS / QDS / HS / OM / ON) & EU clinical abbreviations
-  if (/\b(?:qid|q\.i\.d\.|qds|q\.d\.s\.|4\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|four\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
+  // Latin, English, Commonwealth (OD / BD / TDS / QDS / HS / OM / ON, with or without trailing periods) & EU abbreviations
+  if (/\b(?:q[.:]?i[.:]?d\.?|q[.:]?d[.:]?s\.?|4\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|four\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
     return { frequencyPerDay: 4, matched: true };
   }
-  if (/\b(?:tid|t\.i\.d\.|tds|t\.d\.s\.|3\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|three\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
+  if (/\b(?:t[.:]?i[.:]?d\.?|t[.:]?d[.:]?s\.?|3\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|three\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
     return { frequencyPerDay: 3, matched: true };
   }
-  if (/\b(?:bid|b\.i\.d\.|bd|b\.d\.|twice\s*(?:daily|a\s*day|per\s*day)|2\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|two\s*times\s*(?:daily|a\s*day)|matin\s+et\s+soir)\b/i.test(sig)) {
+  if (/\b(?:b[.:]?i[.:]?d\.?|b[.:]?d\.?|twice\s*(?:daily|a\s*day|per\s*day)|2\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|two\s*times\s*(?:daily|a\s*day)|matin\s+et\s+soir)\b/i.test(sig)) {
     return { frequencyPerDay: 2, matched: true };
   }
   if (/\b(?:qod|every\s*other\s*day)\b/i.test(sig)) {
@@ -290,7 +340,7 @@ function parseFrequencyPerDay(sig: string): { frequencyPerDay: number; matched: 
     return { frequencyPerDay: Math.round((1 / 7) * 100) / 100, matched: true };
   }
   if (
-    /\b(?:qd|q\.d\.|qday|od|o\.d\.|qhs|q\.h\.s\.|hs|h\.s\.|qam|qpm|om|o\.m\.|on|o\.n\.|once\s*(?:daily|a\s*day|per\s*day)|1\s*(?:fois\s*par\s*jour|vez\s*al\s*d[ií]a|mal\s*t[aä]glich)|daily|every\s*(?:morning|evening|night|day)|at\s*(?:bedtime|night)|nightly|after\s*(?:breakfast|dinner|lunch|meal)|before\s*(?:breakfast|dinner|meal))\b/i.test(
+    /\b(?:q[.:]?d\.?|qday|o[.:]?d\.?|q[.:]?h[.:]?s\.?|h[.:]?s\.?|qam|qpm|o[.:]?m\.?|o[.:]?n\.?|once\s*(?:daily|a\s*day|per\s*day)|1\s*(?:fois\s*par\s*jour|vez\s*al\s*d[ií]a|mal\s*t[aä]glich)|daily|every\s*(?:morning|evening|night|day)|only\s*m[a-z]{4,6}|m[ao][ro]ning|morning|night|nightly|at\s*(?:bedtime|night)|after\s*(?:breakfast|dinner|lunch|meal)|before\s*(?:breakfast|dinner|meal))\b/i.test(
       sig,
     )
   ) {
@@ -611,6 +661,28 @@ export function resolveProductIngredients(
     }
   }
 
+  // Secondary fuzzy OCR pass ONLY if exact match returned zero ingredients
+  // Recovers handwritten OCR splits/typos like "AMLODIFNE" or "AMLODI ANE" -> "amlodipine"
+  let usedFuzzyRecovery = false;
+  if (matchedIngredients.length === 0) {
+    for (const ing of table.ingredients) {
+      const canonical = normalizeToken(ing.genericName);
+      if (
+        fuzzyMatchesCanonicalName(primarySearch, canonical) ||
+        fuzzyMatchesCanonicalName(combinedSearch, canonical)
+      ) {
+        if (!seen.has(ing.genericName.toLowerCase())) {
+          seen.add(ing.genericName.toLowerCase());
+          usedFuzzyRecovery = true;
+          matchedIngredients.push({
+            name: ing.genericName.toLowerCase(),
+            strengthMg: explicitSingle !== null && explicitSingle <= 2000 ? explicitSingle : 0,
+          });
+        }
+      }
+    }
+  }
+
   if (matchedIngredients.length === 2 && explicitCombo) {
     matchedIngredients[0].strengthMg = explicitCombo[0];
     matchedIngredients[1].strengthMg = explicitCombo[1];
@@ -635,9 +707,18 @@ export function resolveProductIngredients(
               Boolean(p.equivalents),
           );
     const cleanEquivalents = sanitizeEquivalents(eqProduct?.equivalents);
+    const cleanGenericTitle = matchedIngredients
+      .map((i) =>
+        i.strengthMg > 0
+          ? `${i.name.charAt(0).toUpperCase() + i.name.slice(1)} ${i.strengthMg} mg`
+          : i.name.charAt(0).toUpperCase() + i.name.slice(1),
+      )
+      .join(' / ');
 
     return {
-      canonicalBrandName: rawDrugName.trim() || matchedIngredients.map((i) => i.name).join(' / '),
+      canonicalBrandName: usedFuzzyRecovery
+        ? cleanGenericTitle
+        : rawDrugName.trim() || cleanGenericTitle,
       ingredients: matchedIngredients,
       rxcui: eqProduct?.rxcui,
       matched: true,
@@ -804,15 +885,15 @@ const INLINE_CARDIO_SIG_PATTERN =
   /^(.+?)\s+((?:(?:\d+(?:\.\d+)?|1\/2|½)\s*(?:\+|-)\s*(?:\d+(?:\.\d+)?|1\/2|½)\s*(?:\+|-)\s*(?:\d+(?:\.\d+)?|1\/2|½)(?:\s*\+\s*(?:\d+(?:\.\d+)?|1\/2|½))?|\b(?:OD|O\.D\.|BD|B\.D\.|TDS|T\.D\.S\.|QDS|Q\.D\.S\.|BID|TID|QID|QD|QHS|HS|OM|ON|q\d+h)\b).*)$/i;
 
 const STANDALONE_SIG_LINE_PATTERN =
-  /^(?:(?:Take|Administer|Use|Apply|Chew|Dissolve|Swallow|Prendre|1\s+tab|2\s+tab)\b|(?:(?:\d+(?:\.\d+)?|1\/2|½)\s*(?:\+|-)\s*(?:\d+(?:\.\d+)?|1\/2|½)\s*(?:\+|-)\s*(?:\d+(?:\.\d+)?|1\/2|½))|\b(?:OD|O\.D\.|BD|B\.D\.|TDS|T\.D\.S\.|QDS|Q\.D\.S\.|BID|TID|QID|QD|QHS|HS|OM|ON)\b|after\s+(?:meal|food|breakfast|dinner|lunch)|before\s+(?:meal|food|breakfast|dinner|lunch))/i;
+  /^(?:(?:Take|Administer|Use|Apply|Chew|Dissolve|Swallow|Prendre|1\s+tab|2\s+tab)\b|(?:(?:\d+(?:\.\d+)?|1\/2|½)\s*(?:\+|-)\s*(?:\d+(?:\.\d+)?|1\/2|½)\s*(?:\+|-)\s*(?:\d+(?:\.\d+)?|1\/2|½))|\b(?:O\.?D\.?|B[.:]?D\.?|B[.:]?I[.:]?D\.?|T[.:]?D[.:]?S\.?|T[.:]?I[.:]?D\.?|Q[.:]?D[.:]?S\.?|Q[.:]?I[.:]?D\.?|Q\.?D\.?|Q\.?H\.?S\.?|H\.?S\.?|O\.?M\.?|O\.?N\.?)\b|(?:af+er|before)\s*(?:meal|food|breakfast|dinner|lunch)|(?:only\s*)?(?:m[ao][ro]ning|morning|night|evening|bedtime)\b|\b(?:4|6|8|12|24)\s*(?:hourly|h[a-z]{3,5}y|thously)\b|\*\s*night\b)/i;
 
 const RX_FORM_PREFIX_PATTERN =
-  /^(?:\d+[.)]\s*|[-•*]\s*)?(?:Tab\.?|Tabs\.?|Tablet|Cap\.?|Caps\.?|Capsule|Inj\.?|Syp\.?|Syrup|Susp\.?|Drops?|Spray|Patch|Sachet|Rx\.?)\s+[A-Za-z\u4E00-\u9FFF\u0980-\u09FF]/i;
+  /^(?:\(?[0-9A-Za-z•]\s*[.)]?\s*|[-•*]\s*)?(?:Tab|Tabs|Tablet|Tao|Tau|Tal|Cap|Caps|Capsule|Inj|Syp|Syrup|Susp|Drops?|Spray|Patch|Sachet|Rx)[./\\]?\s+[A-Za-z\u4E00-\u9FFF\u0980-\u09FF]/i;
 
 function stripLeadingRxFormPrefix(raw: string): string {
   return raw
-    .replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '')
-    .replace(/^(?:(?:Tab|Tabs|Tablet|Cap|Caps|Capsule|Inj|Syp|Syrup|Susp|Rx)\.?\s+)+/i, '')
+    .replace(/^\s*(?:\(?\d+[.)]?|[-•*])\s*/, '')
+    .replace(/^(?:\(?[0-9A-Za-z•]\s*)?(?:(?:Tab|Tabs|Tablet|Tao|Tau|Tal|Cap|Caps|Capsule|Inj|Syp|Syrup|Susp|Rx)[./\\]?\s+)+/i, '')
     .trim();
 }
 
@@ -871,9 +952,17 @@ function extractDrugLineAndSig(
 
     if (
       !sigRaw &&
-      (STANDALONE_SIG_LINE_PATTERN.test(line) || /(?:每次|每日|一日)\s*\d/.test(line))
+      (STANDALONE_SIG_LINE_PATTERN.test(line) ||
+        /\b(?:t[.:]?d[.:]?s|b[.:]?i[.:]?d|q[.:]?i[.:]?d|hourly|h[a-z]{3,5}y|thously|only\s*m[a-z]{4,6}|after\s*meal|affer\s*meal)\b/i.test(
+          line,
+        ) ||
+        /(?:每次|每日|一日)\s*\d/.test(line))
     ) {
       sigRaw = line;
+      continue;
+    }
+
+    if (/^\d+(?:\.\d+)?\s*(?:mg|mcg|g)\b/i.test(line)) {
       continue;
     }
 
@@ -971,8 +1060,44 @@ function splitLabelBlocks(
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
 
-  // 1. Prescription sheet with Tab./Cap./Inj./Rx. or numbered/bulleted medication lines
-  // Works on BOTH DISCHARGE and single-photo BOTTLE captures so a single Rx page extracts ALL drugs!
+  // 1. Primary multi-drug prescription sheet splitter: detect EVERY line resolving to a drug (exact OR fuzzy)
+  // Handles printed & handwritten cardiologist Rx pads where "Tab/" may appear on the line above or beside the drug!
+  const lineMatches: Array<{ idx: number; key: string }> = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const key = lineMatchesDistinctProductKey(lines[i], table);
+    if (key) {
+      lineMatches.push({ idx: i, key });
+    }
+  }
+  const distinctKeys = new Set(lineMatches.map((m) => m.key));
+
+  if (!hasDrugFacts && lineMatches.length >= 2 && (distinctKeys.size >= 2 || sourceType === 'DISCHARGE')) {
+    const multiBlocks: string[] = [];
+    for (let m = 0; m < lineMatches.length; m += 1) {
+      const start = lineMatches[m].idx;
+      const end = m + 1 < lineMatches.length ? lineMatches[m + 1].idx : lines.length;
+      const chunkLines = [lines[start]];
+      for (let j = start + 1; j < end; j += 1) {
+        const candidateLine = lines[j];
+        if (
+          /^(?:\d+(?:\.\d+)?\s*(?:mg|mcg|g)\b)/i.test(candidateLine) ||
+          STANDALONE_SIG_LINE_PATTERN.test(candidateLine) ||
+          /\b(?:t[.:]?d[.:]?s|b[.:]?i[.:]?d|q[.:]?i[.:]?d|hourly|h[a-z]{3,5}y|thously|morning|mooning|morming|night|after\s*meal|affer\s*meal)\b/i.test(
+            candidateLine,
+          ) ||
+          /^(?:Sig|Directions?|Dosage|Posologie|用法用量)/i.test(candidateLine)
+        ) {
+          chunkLines.push(candidateLine);
+        }
+      }
+      multiBlocks.push(chunkLines.join('\n'));
+    }
+    if (multiBlocks.length >= 2) {
+      return multiBlocks;
+    }
+  }
+
+  // 2. Fallback: numbered or bulleted discharge items when drug names did not match offline table yet
   const groupedBlocks: string[] = [];
   let currentBlock: string[] = [];
   let explicitRxLineCount = 0;
@@ -1000,38 +1125,6 @@ function splitLabelBlocks(
 
   if (explicitRxLineCount >= 2 && groupedBlocks.length >= 2) {
     return groupedBlocks;
-  }
-
-  // 2. Unprefixed multi-drug prescription sheet (e.g. plain lines "Comet 500 mg 1+0+1\nJanumet 50/500 1+0+1\nAmdocal 5 mg 0+0+1")
-  // Guard against splitting a single OTC carton by requiring >= 2 lines that resolve to >= 2 DIFFERENT ingredient signatures OR distinct brand lines with inline/following sigs.
-  const lineMatches: Array<{ idx: number; key: string }> = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    const key = lineMatchesDistinctProductKey(lines[i], table);
-    if (key) {
-      lineMatches.push({ idx: i, key });
-    }
-  }
-  const distinctKeys = new Set(lineMatches.map((m) => m.key));
-
-  if (!hasDrugFacts && lineMatches.length >= 2 && (distinctKeys.size >= 2 || sourceType === 'DISCHARGE')) {
-    const multiBlocks: string[] = [];
-    for (let m = 0; m < lineMatches.length; m += 1) {
-      const start = lineMatches[m].idx;
-      const end = m + 1 < lineMatches.length ? lineMatches[m + 1].idx : lines.length;
-      const chunkLines = [lines[start]];
-      for (let j = start + 1; j < end; j += 1) {
-        if (
-          STANDALONE_SIG_LINE_PATTERN.test(lines[j]) ||
-          /^(?:Sig|Directions?|Dosage|Posologie|用法用量)/i.test(lines[j])
-        ) {
-          chunkLines.push(lines[j]);
-        }
-      }
-      multiBlocks.push(chunkLines.join('\n'));
-    }
-    if (multiBlocks.length >= 2) {
-      return multiBlocks;
-    }
   }
 
   return [sanitizedText];
@@ -1297,15 +1390,21 @@ export function reconcileMedications(
       );
       const primaryIng = matchedIngredientNames[0] ?? classRule.ingredients[0];
       const primarySummary = dailySummaries.find((s) => s.ingredient === primaryIng);
-      const involvedNames = matchingItems.map((i) => i.brandName).join(' + ');
       const primaryRule = findIngredientRule(primaryIng, table, overrides);
+
+      const isDoubleNsaid = classRule.ruleId === 'RXN-DUP-NSAID';
+      const doseBreakdown = matchingItems
+        .map((item) => `${item.brandName} (${Math.round(item.dailyTotalMg).toLocaleString()} mg/day)`)
+        .join(' + ');
 
       alerts.push({
         id: `alert-${classRule.ruleId.toLowerCase()}`,
         severity: classRule.severity,
         activeIngredient: matchedIngredientNames.join(' + '),
-        title: `Therapeutic Class Duplication: ${classRule.className}`,
-        description: `${involvedNames}: ${classRule.summary} ${classRule.caregiverActionPrompt}`,
+        title: isDoubleNsaid
+          ? `CRITICAL Double NSAID Dosage: ${matchedIngredientNames.map((n) => n.charAt(0).toUpperCase() + n.slice(1)).join(' + ')}`
+          : `Double Dose / Duplicate Class: ${classRule.className}`,
+        description: `${doseBreakdown}: ${classRule.summary} ${classRule.caregiverActionPrompt}`,
         cumulativeDailyMg: primarySummary?.cumulativeDailyMg ?? 0,
         ceilingMg: primarySummary?.ceilingMg ?? primaryRule?.dailyCeilingMg ?? 0,
         conflictingItemIds: matchingItems.map((i) => i.id),

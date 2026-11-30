@@ -372,12 +372,55 @@ public final class RxNormVerifier: Sendable {
         }
     }
 
+    private static func levenshteinDistance(_ a: String, _ b: String) -> Int {
+        let s = Array(a)
+        let t = Array(b)
+        if abs(s.count - t.count) > 2 { return 99 }
+        var prev = Array(0...t.count)
+        var curr = Array(repeating: 0, count: t.count + 1)
+        for i in 1...s.count {
+            curr[0] = i
+            for j in 1...t.count {
+                let cost = s[i - 1] == t[j - 1] ? 0 : 1
+                curr[j] = min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+            }
+            prev = curr
+        }
+        return prev[t.count]
+    }
+
+    private static func fuzzyMatchesCanonical(_ normalizedText: String, canonical: String) -> Bool {
+        guard canonical.count >= 7, canonical.allSatisfy({ $0 >= "a" && $0 <= "z" }) else { return false }
+        let rawWords = normalizedText
+            .components(separatedBy: CharacterSet.letters.inverted)
+            .filter { $0.count >= 3 }
+        var candidates = rawWords
+        if rawWords.count >= 2 {
+            for i in 0..<(rawWords.count - 1) {
+                let joined = rawWords[i] + rawWords[i + 1]
+                if joined.count >= 7 && joined.count <= canonical.count + 2 {
+                    candidates.append(joined)
+                }
+            }
+        }
+        let prefix3 = String(canonical.prefix(3))
+        let maxDist = canonical.count >= 8 ? 2 : 1
+        return candidates.contains { word in
+            word.count >= 6
+                && word.hasPrefix(prefix3)
+                && levenshteinDistance(word, canonical) <= maxDist
+        }
+    }
+
     public func lookupEntry(for text: String) -> RxNormEntry? {
         let normalized = Self.foldSearchText(text)
-        // Prefer longest matching alias first (e.g. "napa extend 665 mg" before "napa", "泰诺" (2 CJK chars) supported).
+        // 1. Exact brand, alias, or single-ingredient canonical generic name match (longest first)
         var bestMatch: (entry: RxNormEntry, length: Int)?
         for entry in entries {
-            let candidates = [entry.brandName] + entry.brandAliases
+            var candidates = [entry.brandName] + entry.brandAliases
+            if entry.canonicalIngredients.count == 1, let ingName = entry.canonicalIngredients.first?.name {
+                candidates.append(ingName)
+            }
             for alias in candidates {
                 let key = Self.foldSearchText(alias)
                 let minLen = Self.containsNonLatinScript(key) ? 2 : 3
@@ -389,7 +432,19 @@ public final class RxNormVerifier: Sendable {
                 }
             }
         }
-        return bestMatch?.entry
+        if let exact = bestMatch?.entry {
+            return exact
+        }
+
+        // 2. Bounded fuzzy OCR recovery for handwritten prescriptions (e.g., "AMLODIFNE" / "AMLODI ANE" -> "amlodipine")
+        for entry in entries where entry.canonicalIngredients.count == 1 {
+            guard let ingName = entry.canonicalIngredients.first?.name else { continue }
+            let canonical = Self.foldSearchText(ingName)
+            if Self.fuzzyMatchesCanonical(normalized, canonical: canonical) {
+                return entry
+            }
+        }
+        return nil
     }
 
     /// Sub-millisecond 100% offline cross-border brand lookup across 7 jurisdictions (`US · BD · SG · IN · UK · CN · EU`).
@@ -567,17 +622,20 @@ public final class RxNormVerifier: Sendable {
             frequencyPerDay = 3.0
         } else if sig.contains("每日两次") || sig.contains("一日两次") || sig.contains("每日二次") {
             frequencyPerDay = 2.0
+        } else if let postHourly = firstCaptureDouble(in: lower, pattern: #"\b(4|6|8|12|24)\s*(?:hourly|h[a-z]{3,5}y|thously)\b"#),
+                  postHourly > 0 {
+            frequencyPerDay = (24.0 / postHourly * 100).rounded() / 100
         } else if matches(lower, pattern: #"\b(q4h|every\s+4\s*h|every\s+4\s+hours|toutes\s+les\s+4\s+heures|cada\s+4\s+horas|alle\s+4\s+stunden)\b"#) {
             frequencyPerDay = 6.0
         } else if matches(lower, pattern: #"\b(q4-6h|every\s+4\s*(?:-|to)\s*6\s*(?:h|hours))\b"#) {
             frequencyPerDay = 6.0
-        } else if matches(lower, pattern: #"\b(q6h|every\s+6\s*h|every\s+6\s+hours|toutes\s+les\s+6\s+heures|cada\s+6\s+horas|alle\s+6\s+stunden|qid|q\.i\.d\.|qds|q\.d\.s\.|four\s+times\s+daily|4x\s*/?\s*day|4\s*fois\s*par\s*jour)\b"#) {
+        } else if matches(lower, pattern: #"\b(q6h|every\s+6\s*h|every\s+6\s+hours|toutes\s+les\s+6\s+heures|cada\s+6\s+horas|alle\s+6\s+stunden|q[.:]?i[.:]?d\.?|q[.:]?d[.:]?s\.?|four\s+times\s+daily|4x\s*/?\s*day|4\s*fois\s*par\s*jour)\b"#) {
             frequencyPerDay = 4.0
-        } else if matches(lower, pattern: #"\b(q8h|every\s+8\s*h|every\s+8\s+hours|toutes\s+les\s+8\s+heures|cada\s+8\s+horas|alle\s+8\s+stunden|tid|t\.i\.d\.|tds|t\.d\.s\.|three\s+times\s+daily|3x\s*/?\s*day|3\s*fois\s*par\s*jour)\b"#) {
+        } else if matches(lower, pattern: #"\b(q8h|every\s+8\s*h|every\s+8\s+hours|toutes\s+les\s+8\s+heures|cada\s+8\s+horas|alle\s+8\s+stunden|t[.:]?i[.:]?d\.?|t[.:]?d[.:]?s\.?|three\s+times\s+daily|3x\s*/?\s*day|3\s*fois\s*par\s*jour)\b"#) {
             frequencyPerDay = 3.0
-        } else if matches(lower, pattern: #"\b(q12h|every\s+12\s*h|every\s+12\s+hours|bid|b\.i\.d\.|bd|b\.d\.|twice\s+daily|2x\s*/?\s*day|2\s*fois\s*par\s*jour|matin\s+et\s+soir)\b"#) {
+        } else if matches(lower, pattern: #"\b(q12h|every\s+12\s*h|every\s+12\s+hours|b[.:]?i[.:]?d\.?|b[.:]?d\.?|twice\s+daily|2x\s*/?\s*day|2\s*fois\s*par\s*jour|matin\s+et\s+soir)\b"#) {
             frequencyPerDay = 2.0
-        } else if matches(lower, pattern: #"\b(qd|q\.d\.|od|o\.d\.|q24h|qhs|hs|h\.s\.|om|on|once\s+daily|daily|at\s+(?:bedtime|night)|every\s+morning|every\s+evening|after\s+(?:breakfast|dinner|meal)|before\s+(?:breakfast|dinner|meal)|1\s*fois\s*par\s*jour)\b"#) {
+        } else if matches(lower, pattern: #"\b(q[.:]?d\.?|o[.:]?d\.?|q24h|q[.:]?h[.:]?s\.?|h[.:]?s\.?|o[.:]?m\.?|o[.:]?n\.?|once\s+daily|daily|at\s+(?:bedtime|night)|every\s+morning|every\s+evening|only\s*m[a-z]{4,6}|m[ao][ro]ning|morning|night|after\s*(?:breakfast|dinner|meal)|before\s*(?:breakfast|dinner|meal)|1\s*fois\s*par\s*jour)\b"#) {
             frequencyPerDay = 1.0
         }
 
@@ -708,100 +766,76 @@ public final class RxNormVerifier: Sendable {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && !$0.hasPrefix("[REDACTED") && !isWarningOrFooterLine($0) }
 
-        // 2. Numbered or prescription-form multi-medication lists (Hospital Discharge Summaries & Cardiologist Rx Sheets)
-        // Works regardless of sourceType so a SINGLE prescription photo extracts ALL drugs written on the page!
-        let rxListPattern = #"^(?:(?:\d+[\.\)]|[-•*])\s+|(?:Tab|Tabs|Tablet|Cap|Caps|Capsule|Inj|Syp|Syrup|Rx)\.?\s+)"#
-        let rxTaggedLines = lines.filter { matches($0, pattern: rxListPattern) && lookupEntry(for: $0) != nil }
-        if rxTaggedLines.count >= 2 || (sourceType == .discharge && !rxTaggedLines.isEmpty) {
-            var drafts: [ExtractedMedicationDraft] = []
-            for (index, line) in lines.enumerated() {
-                guard matches(line, pattern: rxListPattern), let entry = lookupEntry(for: line) else { continue }
-                var sigParts: [String] = []
-                if containsStrictSigInstruction(line) {
-                    sigParts.append(extractSigSegment(from: line))
-                } else if index + 1 < lines.count, containsStrictSigInstruction(lines[index + 1]) {
-                    sigParts.append(lines[index + 1])
-                }
-                let sigRaw = sigParts.isEmpty ? "Take 1 tablet by mouth daily" : sigParts.joined(separator: " · ")
-                let brandLabel = cleanBrandTitle(from: line, fallback: entry.brandAliases.first?.capitalized ?? line)
-                let adjustedConfidence = line.lowercased().contains("handwritten") || line.lowercased().contains("q?h")
-                    ? min(ocrConfidence, 0.52)
-                    : ocrConfidence
-
-                drafts.append(
-                    ExtractedMedicationDraft(
-                        brandName: brandLabel,
-                        genericIngredients: resolveStrengthOverrides(
-                            baseIngredients: entry.canonicalIngredients,
-                            contextText: "\(line) \(sigRaw)"
-                        ),
-                        sigRaw: sigRaw,
-                        confidence: adjustedConfidence
-                    )
-                )
-            }
-            if !drafts.isEmpty {
-                return drafts.map { draft in
-                    verifyAndNormalize(
-                        draft: draft,
-                        sourceType: sourceType,
-                        inferenceSource: inferenceSource,
-                        redactedFields: redactedFields,
-                        minConfidence: minConfidence,
-                        adversarialEvidence: adversarialEvidence
-                    )
-                }
-            }
-        }
-
-        // 2b. Unprefixed multi-drug prescription sheet (2+ distinct active-ingredient lines without Drug Facts carton)
+        // 2. Primary multi-drug prescription sheet splitter (detects EVERY drug line via exact OR fuzzy match!)
+        // Handles printed & handwritten cardiologist Rx pads where "Tab/" may appear on the line above or beside the drug,
+        // and attaches standalone strength lines ("800mg") + sig lines ("after meal 8 hourly (T.D.S)", "Morning", "Night").
         let hasDrugFacts = text.lowercased().contains("drug facts") || text.lowercased().contains("inactive ingredients")
         if !hasDrugFacts {
-            let distinctMatchedKeys = Set(lines.compactMap { line -> String? in
+            let matchedLineIndices: [(idx: Int, entry: RxNormEntry)] = lines.enumerated().compactMap { index, line in
                 guard !isMetaOrGenericLine(line), let entry = lookupEntry(for: line) else { return nil }
-                return entry.canonicalIngredients.map { $0.name.lowercased() }.sorted().joined(separator: "+")
+                return (index, entry)
+            }
+            let distinctKeys = Set(matchedLineIndices.map {
+                $0.entry.canonicalIngredients.map { $0.name.lowercased() }.sorted().joined(separator: "+")
             })
-            if distinctMatchedKeys.count >= 2 {
-                // Fall through directly to section 4 line-by-line multi-drug extraction!
+            if matchedLineIndices.count >= 2 && (distinctKeys.count >= 2 || sourceType == .discharge) {
                 var multiDrafts: [ExtractedMedicationDraft] = []
-                var idx = 0
-                while idx < lines.count {
-                    let line = lines[idx]
-                    if !isMetaOrGenericLine(line), let entry = lookupEntry(for: line) {
-                        var sigParts: [String] = []
-                        if containsStrictSigInstruction(line) {
-                            sigParts.append(extractSigSegment(from: line))
-                        }
-                        var lookahead = idx + 1
-                        while lookahead < min(lines.count, idx + 4) {
-                            let nextLine = lines[lookahead]
-                            if lookupEntry(for: nextLine) != nil && !containsStrictSigInstruction(nextLine) {
-                                break
-                            }
-                            if containsStrictSigInstruction(nextLine) {
-                                sigParts.append(nextLine)
-                                lookahead += 1
-                            } else {
-                                break
-                            }
-                        }
-                        let sigRaw = sigParts.isEmpty ? "Take 1 tablet by mouth daily" : sigParts.joined(separator: " · ")
-                        let brandLabel = cleanBrandTitle(from: line, fallback: entry.brandAliases.first?.capitalized ?? line)
-                        multiDrafts.append(
-                            ExtractedMedicationDraft(
-                                brandName: brandLabel,
-                                genericIngredients: resolveStrengthOverrides(
-                                    baseIngredients: entry.canonicalIngredients,
-                                    contextText: "\(line) \(sigRaw)"
-                                ),
-                                sigRaw: sigRaw,
-                                confidence: ocrConfidence
-                            )
-                        )
-                        idx = max(idx + 1, lookahead)
-                    } else {
-                        idx += 1
+                for m in 0..<matchedLineIndices.count {
+                    let start = matchedLineIndices[m].idx
+                    let end = (m + 1 < matchedLineIndices.count) ? matchedLineIndices[m + 1].idx : lines.count
+                    let entry = matchedLineIndices[m].entry
+                    let headerLine = lines[start]
+
+                    var sigParts: [String] = []
+                    var strengthParts: [String] = [headerLine]
+                    if containsStrictSigInstruction(headerLine) {
+                        sigParts.append(extractSigSegment(from: headerLine))
                     }
+                    if start + 1 < end {
+                        for j in (start + 1)..<end {
+                            let nextLine = lines[j]
+                            if matches(nextLine.lowercased(), pattern: #"^\d+(?:\.\d+)?\s*(?:mg|mcg|g)\b"#) {
+                                strengthParts.append(nextLine)
+                            } else if containsStrictSigInstruction(nextLine) {
+                                sigParts.append(nextLine)
+                            }
+                        }
+                    }
+
+                    let sigRaw = sigParts.isEmpty ? "Take 1 tablet by mouth daily" : sigParts.joined(separator: " · ")
+                    let strengthContext = (strengthParts + [sigRaw]).joined(separator: " ")
+                    let resolvedIngs = resolveStrengthOverrides(
+                        baseIngredients: entry.canonicalIngredients,
+                        contextText: strengthContext
+                    )
+                    let canonicalTitle: String
+                    if resolvedIngs.count == 1, let only = resolvedIngs.first, only.strengthMg > 0 {
+                        let cleaned = cleanBrandTitle(from: headerLine, fallback: only.name.capitalized)
+                        // Replace OCR-mangled drug line (like "AMLODI ANE 5mg") with clean canonical title
+                        if !Self.foldSearchText(cleaned).contains(Self.foldSearchText(only.name))
+                            && !entry.brandAliases.contains(where: { Self.foldSearchText(cleaned).contains(Self.foldSearchText($0)) }) {
+                            canonicalTitle = "\(only.name.capitalized) \(formatMg(only.strengthMg)) mg"
+                        } else if !cleaned.lowercased().contains("mg") {
+                            canonicalTitle = "\(cleaned) \(formatMg(only.strengthMg)) mg"
+                        } else {
+                            canonicalTitle = cleaned
+                        }
+                    } else {
+                        canonicalTitle = cleanBrandTitle(from: headerLine, fallback: entry.brandName)
+                    }
+
+                    let adjustedConfidence = headerLine.lowercased().contains("handwritten") || headerLine.lowercased().contains("q?h")
+                        ? min(ocrConfidence, 0.52)
+                        : max(ocrConfidence, 0.86)
+
+                    multiDrafts.append(
+                        ExtractedMedicationDraft(
+                            brandName: canonicalTitle,
+                            genericIngredients: resolvedIngs,
+                            sigRaw: sigRaw,
+                            confidence: adjustedConfidence
+                        )
+                    )
                 }
                 if multiDrafts.count >= 2 {
                     return multiDrafts.map { draft in
@@ -1039,7 +1073,7 @@ public final class RxNormVerifier: Sendable {
             || line.contains("用法用量")
             || line.contains("每次")
             || line.contains("每日")
-            || matches(lower, pattern: #"\b(q4h|q6h|q8h|q12h|bid|b\.i\.d\.|bd|b\.d\.|tid|t\.i\.d\.|tds|t\.d\.s\.|qid|q\.i\.d\.|qds|q\.d\.s\.|qd|q\.d\.|od|o\.d\.|qhs|hs|h\.s\.|om|on|every\s+\d+\s+hours|toutes\s+les\s+\d+\s+heures|cada\s+\d+\s+horas|once\s+daily|twice\s+daily|after\s+(?:meal|breakfast|dinner)|before\s+(?:meal|breakfast|dinner))\b"#)
+            || matches(lower, pattern: #"\b(q4h|q6h|q8h|q12h|b[.:]?i[.:]?d\.?|b[.:]?d\.?|t[.:]?i[.:]?d\.?|t[.:]?d[.:]?s\.?|q[.:]?i[.:]?d\.?|q[.:]?d[.:]?s\.?|q[.:]?d\.?|o[.:]?d\.?|q[.:]?h[.:]?s\.?|h[.:]?s\.?|o[.:]?m\.?|o[.:]?n\.?|every\s+\d+\s+hours|(?:4|6|8|12|24)\s*(?:hourly|h[a-z]{3,5}y|thously)|toutes\s+les\s+\d+\s+heures|cada\s+\d+\s+horas|once\s+daily|twice\s+daily|(?:only\s*)?(?:m[ao][ro]ning|morning|night)|(?:af+er|before)\s*(?:meal|breakfast|dinner))\b"#)
     }
 
     private func extractSigSegment(from line: String) -> String {
@@ -1206,13 +1240,17 @@ public final class RxNormVerifier: Sendable {
             let ids = Array(classToItemIds[tClass] ?? [])
             let names = Array(Set(classToNames[tClass] ?? [])).sorted().joined(separator: " + ")
             let isCriticalClass = ["NSAID", "Opioid", "ARB", "Sulfonylurea", "Anticoagulant"].contains(tClass)
+            let ingTitle = ingredients.sorted().map(\.capitalized).joined(separator: " + ")
+            let alertTitle = tClass == "NSAID"
+                ? "CRITICAL Double NSAID Dosage: \(ingTitle)"
+                : "Double Dose / Duplicate \(tClass): \(ingTitle)"
             alerts.append(
                 ReconciliationAlert(
                     id: "alert-class-\(tClass.lowercased().replacingOccurrences(of: " ", with: "-"))",
                     severity: isCriticalClass ? .critical : .warning,
                     activeIngredient: ingredients.sorted().joined(separator: " + "),
-                    title: "Duplicate Therapeutic Class: \(tClass)",
-                    description: "Concurrent \(tClass) therapy detected across distinct agents (\(names)). Stacking multiple \(tClass) medications elevates adverse event risk without added clinical benefit.",
+                    title: alertTitle,
+                    description: "Concurrent \(tClass) therapy detected across distinct agents (\(names)). Stacking multiple \(tClass) medications elevates severe GI bleed, kidney injury, and adverse event risk.",
                     conflictingItemIds: ids,
                     deterministicRuleId: "RULE_DUP_CLASS_\(tClass.uppercased().replacingOccurrences(of: " ", with: "_"))"
                 )
@@ -1518,9 +1556,9 @@ public final class RxNormVerifier: Sendable {
 
     private func cleanBrandTitle(from line: String, fallback: String) -> String {
         let cleaned = line
-            .replacingOccurrences(of: #"^\d+[\.\)]\s*"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^\(?\d+[\.\)]?\s*"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"^[-•*]\s*"#, with: "", options: .regularExpression)
-            .replacingOccurrences(of: #"(?i)^(?:Tab|Tabs|Tablet|Cap|Caps|Capsule|Inj|Syp|Syrup|Rx)\.?\s+"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)^(?:\(?[0-9A-Za-z•]\s*)?(?:Tab|Tabs|Tablet|Tao|Tau|Tal|Cap|Caps|Capsule|Inj|Syp|Syrup|Rx)[./\\]?\s+"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if let splitIdx = cleaned.firstIndex(where: { $0 == "—" || $0 == "|" }) {
             return String(cleaned[..<splitIdx]).trimmingCharacters(in: .whitespaces)
