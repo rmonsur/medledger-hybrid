@@ -17,36 +17,47 @@
 
 ---
 
+## Live hardware demo (physical iPhone SE in Airplane Mode)
+
+Both clips below were recorded on a physical iPhone SE with Airplane Mode enabled, testing a real handwritten 6-drug cardiologist prescription and a reflective red metallic antibiotic blister strip (`Fimoxyl 500`, Amoxycillin BP 500 mg).
+
+| **1. Handwritten 6-drug prescription decoded offline (`17 s`)** | **2. Red metallic `Fimoxyl 500` strip to 7 jurisdictions (`17 s`)** |
+| :---: | :---: |
+| ![Physical iPhone SE in Airplane Mode scanning a handwritten 6-drug cardiologist prescription and triggering a critical alert with local voice guidance](docs/assets/demo-handwritten-rx.gif) | ![Physical iPhone SE scanning a red metallic Fimoxyl 500 antibiotic strip and resolving Amoxicillin equivalents across 7 jurisdictions offline](docs/assets/demo-antibiotic-equivalents.gif) |
+| *Toggles Airplane Mode on, photographs a real handwritten clinic prescription (`Ibuprofen`, `Naproxen`, `Metformin`, `Jardian`, `Amlodipine`, `Bisoprolol`), decodes all 6 entries locally via Apple Vision OCR plus fuzzy recovery, triggers the critical overlap banner, and plays spoken guidance.* | *Photographs a reflective red foil `Fimoxyl 500` (`Amoxycillin BP 500 mg`) strip in Travel mode and maps Amoxicillin equivalents across all 7 jurisdictions offline in under 1 ms.* |
+
+---
+
 ## Project map
 
 This repository contains the Chrome web app, the native iOS SwiftUI app, the shared clinical formulary, the real-photo OCR test suite, and the Firebase security rules.
 
 | Folder or file | Contents |
 | :--- | :--- |
-| [`web/`](web/) | React 19, TypeScript, and Tailwind v4 web app with Firebase AI Logic, flexible multi-photo capture, a draggable Privacy Curtain, a 3D bottle unwrapper, and `52/52` passing Vitest tests. |
+| [`web/`](web/) | React 19, TypeScript, and Tailwind v4 web app with Firebase AI Logic, flexible multi-photo capture (`1+` photos), a draggable Privacy Curtain, a 3D bottle unwrapper, and `54/54` passing Vitest tests. |
 | [`ios/`](ios/) | Native SwiftUI app (`iOS 17.0` to `27.2`, tested from iPhone SE to iPhone 17) with Firebase AI Logic, Apple Foundation Models, Apple Vision bilingual OCR, CoreGraphics PII masking, AR live redaction, and Remote Config. |
-| [`shared/`](shared/) | Shared offline clinical data in [`rxnorm-synonym-table.json`](shared/rxnorm-synonym-table.json) (`68` active ingredients, `161` brand and fixed-dose combination products across `7` jurisdictions, `44` drug interaction pairs, and `13` duplicate-class rules), plus the 50-bottle benchmark and 100-label openFDA audit results. |
+| [`shared/`](shared/) | Shared offline clinical data in [`rxnorm-synonym-table.json`](shared/rxnorm-synonym-table.json) (`76` active ingredients, `170` brand and fixed-dose combination products across `7` jurisdictions, `46` drug interaction pairs, and `13` duplicate-class rules), plus the 50-bottle benchmark and 100-label openFDA audit results. |
 | [`tests/ocr-pipeline/`](tests/ocr-pipeline/) | Reproducible offline OCR harness (`node tests/ocr-pipeline/run-ocr-stress-test.mjs`) containing **68 attributed real packaging photos**, the native Apple Vision runner, and per-file license records. |
 | [`firebase/`](firebase/) | Firestore security rules (30-key PHI denylist and append-only hash-chain enforcement), composite indexes, and the Remote Config template ([`remoteconfig.template.json`](firebase/remoteconfig.template.json)). |
 | [`scripts/`](scripts/) | Zero-key offline CLI ([`medledger-check.mjs`](scripts/medledger-check.mjs)), 50-bottle benchmark runner, live `api.fda.gov` 100-label audit script, and the 8-gate [`secret-hygiene-audit.sh`](scripts/secret-hygiene-audit.sh) check. |
-| [`docs/`](docs/) | Production screenshots, hero banner, editorial architecture diagrams ([`docs/diagrams/`](docs/diagrams/)), and [`FIREBASE_AGENT_SKILLS_AUDIT.md`](docs/FIREBASE_AGENT_SKILLS_AUDIT.md). |
+| [`docs/`](docs/) | Production screenshots, live iPhone hardware clips, hero banner, editorial architecture diagrams ([`docs/diagrams/`](docs/diagrams/)), and [`FIREBASE_AGENT_SKILLS_AUDIT.md`](docs/FIREBASE_AGENT_SKILLS_AUDIT.md). |
 | [`BENCHMARK.md`](BENCHMARK.md) | Empirical test methodology, ablation results, real-photo OCR misses, and live openFDA audit logs. |
 
 ---
 
 ## Why MedLedger exists and why Firebase and Apple Foundation Models matter
 
-Patients run into the same medication hazard in four everyday settings: **hospital discharges**, **international travel**, **multi-drug clinic prescriptions**, and **disaster blackout shelters**. Two packages carry different brand names, yet hide the same active molecule. Sending a raw prescription photo to a cloud chatbot leaks patient identity fields, and any cloud-only tool stops working when cell networks fail.
+Patients run into the same medication hazard in four everyday settings: **hospital discharges**, **international travel**, **multi-drug handwritten clinic prescriptions**, and **disaster blackout shelters**. Two packages carry different brand names, yet hide the same active molecule. Sending a raw prescription photo to a cloud chatbot leaks patient identity fields, and any cloud-only tool stops working when cell networks fail.
 
-- **Four real-world safety workflows.** MedLedger checks a single prescription sheet or multiple bottles side by side for hidden overlaps, such as Norco plus Tylenol (`5,300 / 4,000 mg` acetaminophen), foreign paracetamol and aspirin packs across 7 jurisdictions, fixed-dose cardiology and diabetes combinations (`Comet` plus `Janumet`, `Amdocal` plus `Bizoran`, and dual RAAS blockade), and donated shelter packs with Wi-Fi disabled. One tap on **Hold** recalculates the 24-hour curve immediately.
-- **Why Apple Foundation Models and on-device iOS frameworks are necessary.** Apple Vision (`VNRecognizeTextRequest`) reads Latin, European, and Chinese labels on-device, and CoreGraphics paints opaque masks over personal fields in memory before any language model runs. On iOS 26 and newer, Apple Foundation Models (`SystemLanguageModel.default`) parses the redacted label text into structured JSON with zero network traffic and zero tools attached. Even in Airplane Mode, `AVSpeechSynthesizer` and `NWPathMonitor` keep voice alerts and blackout detection working without cell signal.
+- **Four real-world safety workflows with flexible capture.** MedLedger scans a single multi-drug prescription sheet or multiple bottles side by side (`1+` photos, no mandatory 2-photo lock) to catch hidden overlaps. Examples include Norco plus Tylenol (`5,300 / 4,000 mg` acetaminophen), handwritten double NSAIDs (`Ibuprofen 800 mg TDS` plus `Naproxen 500 mg BID`), foreign painkillers and antibiotics (`Fimoxyl 500` Amoxicillin BP mapped across 7 jurisdictions), cardiology and diabetes combinations (`Comet` plus `Janumet`, `Amdocal` plus `Bizoran`, dual RAAS blockade), and donated shelter packs with Wi-Fi disabled. One tap on **Hold** recalculates the 24-hour curve immediately.
+- **Why Apple Foundation Models and on-device iOS frameworks are necessary.** Apple Vision (`VNRecognizeTextRequest`) reads Latin, European, and Chinese labels on-device, and CoreGraphics paints opaque masks over personal fields (including the top 11% header of handwritten prescriptions) in memory before any language model runs. On iOS 26 and newer, Apple Foundation Models (`SystemLanguageModel.default`) parses the redacted label text into structured JSON with zero network traffic and zero tools attached. Even in Airplane Mode, `AVSpeechSynthesizer` and `NWPathMonitor` keep voice alerts and blackout detection working without cell signal.
 - **Why Firebase is essential to the hybrid stack.** Firebase AI Logic unifies on-device primary inference (`HybridModel` on iOS and `PREFER_ON_DEVICE` / `ONLY_ON_DEVICE` on Web) with selective cloud escalation to Gemini 3.5 Flash Lite and Gemini 3.8 Flash TTS for live FDA citations, long-tail foreign brands, header-masked handwriting reads, and 5-language spoken warnings. Firebase App Check protects those endpoints with hardware attestation, Firebase Remote Config updates daily limits and model names over the air, and Firestore caches zero-PII sync rooms locally during outages while its security rules reject any payload containing personal identifiers.
 
 ---
 
 ## Hybrid AI: How different Models play a role together
 
-MedLedger places on-device models first and reserves cloud models for tasks that require live web grounding, handwritten image reading after local header masking, or natural multilingual voice.
+MedLedger places on-device models first and reserves cloud models for tasks that require live web grounding, handwritten image reading after local top-11% header masking, or natural multilingual voice.
 
 ![MedLedger hybrid inference and privacy boundary](docs/assets/medledger-hybrid-architecture.png)
 
@@ -60,10 +71,10 @@ MedLedger places on-device models first and reserves cloud models for tasks that
 
 | Plane and priority | Model or engine | Role in MedLedger | Why it is needed | Personal data sent |
 | :--- | :--- | :--- | :--- | :---: |
-| **Local (Primary vision and firewall)** | **Apple Vision** and **CoreGraphics** (iOS) · **`tesseract.js` WASM** and **HTML5 Canvas** (Web) | Reads vials, blister strips, discharge sheets, and foreign cartons (`232 ms/photo` average), masks personal fields across 7 jurisdictions in memory, and refuses blurry or loose-pill photos. | Removes names, dates of birth, phone numbers, and regional medical IDs before any model runs, and blocks low-legibility guesses. | **`0 B`** |
+| **Local (Primary vision and firewall)** | **Apple Vision** and **CoreGraphics** (iOS) · **`tesseract.js` WASM** and **HTML5 Canvas** (Web) | Reads vials, metallic blister strips, handwritten sheets, and foreign cartons (`232 ms/photo` average), masks personal fields across 7 jurisdictions plus top-11% Rx headers in memory, and refuses blurry or loose-pill photos. | Removes names, dates of birth, phone numbers, and regional medical IDs before any model runs, and blocks low-legibility guesses. | **`0 B`** |
 | **Local (Primary on-device AI)** | **Apple Foundation Models** (iOS 26+) · **Chrome Gemini Nano** (Web) | Parses redacted OCR text from prescriptions and bottles into structured medication JSON (brand, generic ingredients, schedule, daily doses, and confidence). | Runs offline in Airplane Mode, on flights, and in blackout zones with zero network traffic. | **`0 B`** |
-| **Local (Deterministic safety gate)** | **RxNorm and WHO INN Engine** (Swift and TypeScript) | Maps 68 ingredients and 161 brands across 7 jurisdictions, parses `1+0+1` / `OD` / `BD` / `q6h` schedules, isolates Drug Facts warnings, blocks pack-count traps (`27/27`), calculates 24-hour milligram totals, and flags prompt injections. | Language models never own final dose math or override safety thresholds. Deterministic code guarantees exact arithmetic in under 1 ms. | **`0 B`** |
-| **Cloud (Secondary selective escalation)** | **Gemini 3.5 Flash Lite** | Streams live FDA and DailyMed safety summaries, resolves unknown foreign brands outside the offline table, reads handwritten prescriptions after local header masking, and backs up older devices without on-device AI weights. | Supplies post-cutoff FDA guidance, handwritten Rx reading, and long-tail global brand coverage that static on-device weights cannot store. | **`0 B` PHI** *(generic names or masked image only)* |
+| **Local (Deterministic safety gate)** | **RxNorm and WHO INN Engine** (Swift and TypeScript) | Maps 76 ingredients, 170 brands across 7 jurisdictions, 46 interaction pairs, and 13 duplicate-class rules, parses `1+0+1`, `OD`, `BD`, `TDS`, `BID`, `8 hourly`, `12 hourly`, `Morning`, and `Night` schedules, recovers noisy OCR tokens (`<= 2` edits, prefix-3 locked), attaches split-line strengths, isolates Drug Facts warnings, blocks pack-count traps (`27/27`), calculates 24-hour milligram totals, and flags prompt injections. | Language models never own final dose math or override safety thresholds. Deterministic code guarantees exact arithmetic in under 1 ms. | **`0 B`** |
+| **Cloud (Secondary selective escalation)** | **Gemini 3.5 Flash Lite** | Streams live FDA and DailyMed safety summaries, resolves unknown foreign brands outside the offline table, reads handwritten prescriptions after local header masking, and backs up older devices without on-device AI weights. | Supplies post-cutoff FDA guidance, handwritten Rx reading, and long-tail global brand coverage that static on-device weights cannot store. | **`0 B` PHI** *(generic names or header-masked image only)* |
 | **Cloud (Selective multilingual voice)** | **Gemini 3.8 Flash TTS** (with local `AVSpeech` and Web Speech fallback) | Reads plain-language safety alerts aloud in 5 caregiver languages (English, Spanish, Mandarin, Bengali, and Vietnamese). | Helps older adults and multilingual families understand dosage warnings without building a custom TTS backend. | **`0 B` PHI** *(generic script only)* |
 
 ### Verified Code Evidence Table (Exact Live Line Links)
@@ -74,8 +85,8 @@ MedLedger places on-device models first and reserves cloud models for tasks that
 | **Web cloud FDA grounding, 5-language TTS, and 7-jurisdiction brand lookup** | [`web/src/lib/hybridRouter.ts#L1428-L1530`](web/src/lib/hybridRouter.ts#L1428-L1530) (`escalateFdaGroundingCloud`), [`#L1667-L1850`](web/src/lib/hybridRouter.ts#L1667-L1850) (`generateCaregiverAudioTTS`), [`#L1867-L2050`](web/src/lib/hybridRouter.ts#L1867-L2050) (`resolveInternationalBrandHybrid`) |
 | **iOS Firebase AI Logic (`SystemLanguageModel`, `HybridModel`, masked handwriting, grounding, TTS)** | [`ios/MedLedgerHybrid/Core/HybridAIRouter.swift#L178-L205`](ios/MedLedgerHybrid/Core/HybridAIRouter.swift#L178-L205), [`#L209-L440`](ios/MedLedgerHybrid/Core/HybridAIRouter.swift#L209-L440), [`#L668-L828`](ios/MedLedgerHybrid/Core/HybridAIRouter.swift#L668-L828) |
 | **SHA-256 hash-chained audit ledger and Break-It-Yourself sandbox** | Web: [`web/src/lib/hybridRouter.ts#L587-L735`](web/src/lib/hybridRouter.ts#L587-L735), [`web/src/components/RedTeamProofPanel.tsx`](web/src/components/RedTeamProofPanel.tsx)<br>iOS: [`ios/MedLedgerHybrid/Core/HybridAIRouter.swift#L57-L174`](ios/MedLedgerHybrid/Core/HybridAIRouter.swift#L57-L174), [`ios/MedLedgerHybrid/Views/EgressAuditDrawer.swift`](ios/MedLedgerHybrid/Views/EgressAuditDrawer.swift) |
-| **Layer 1 PII firewall, low-OCR refusal gate, and prompt-injection detector** | Web: [`web/src/lib/piiFirewall.ts#L248-L355`](web/src/lib/piiFirewall.ts#L248-L355), [`web/src/lib/localOcr.ts#L31-L150`](web/src/lib/localOcr.ts#L31-L150)<br>iOS: [`ios/MedLedgerHybrid/Core/PIIFirewall.swift`](ios/MedLedgerHybrid/Core/PIIFirewall.swift), [`ios/MedLedgerHybrid/Core/LiveCameraSession.swift`](ios/MedLedgerHybrid/Core/LiveCameraSession.swift) |
-| **Layer 3 deterministic RxNorm and 7-jurisdiction WHO INN verifier** | [`web/src/lib/rxnormVerifier.ts`](web/src/lib/rxnormVerifier.ts), [`ios/MedLedgerHybrid/Core/RxNormVerifier.swift`](ios/MedLedgerHybrid/Core/RxNormVerifier.swift), [`shared/rxnorm-synonym-table.json`](shared/rxnorm-synonym-table.json) |
+| **Layer 1 PII firewall, top-11% header mask, low-OCR refusal gate, and prompt-injection detector** | Web: [`web/src/lib/piiFirewall.ts#L248-L355`](web/src/lib/piiFirewall.ts#L248-L355), [`web/src/lib/localOcr.ts#L31-L150`](web/src/lib/localOcr.ts#L31-L150)<br>iOS: [`ios/MedLedgerHybrid/Core/PIIFirewall.swift`](ios/MedLedgerHybrid/Core/PIIFirewall.swift), [`ios/MedLedgerHybrid/Core/LiveCameraSession.swift`](ios/MedLedgerHybrid/Core/LiveCameraSession.swift) |
+| **Layer 3 deterministic RxNorm, fuzzy OCR recovery, and 7-jurisdiction WHO INN verifier** | [`web/src/lib/rxnormVerifier.ts`](web/src/lib/rxnormVerifier.ts), [`ios/MedLedgerHybrid/Core/RxNormVerifier.swift`](ios/MedLedgerHybrid/Core/RxNormVerifier.swift), [`shared/rxnorm-synonym-table.json`](shared/rxnorm-synonym-table.json) |
 | **Real 68-photo multi-jurisdiction packaging OCR pipeline** | [`tests/ocr-pipeline/`](tests/ocr-pipeline/), [`tests/ocr-pipeline/vision-ocr-runner.swift`](tests/ocr-pipeline/vision-ocr-runner.swift), [`tests/ocr-pipeline/run-ocr-stress-test.mjs`](tests/ocr-pipeline/run-ocr-stress-test.mjs), [`tests/ocr-pipeline/results.json`](tests/ocr-pipeline/results.json), [`tests/ocr-pipeline/LICENSES.md`](tests/ocr-pipeline/LICENSES.md) |
 | **Live 100-label openFDA audit and 30-second offline CLI** | [`scripts/run-openfda-audit.mjs`](scripts/run-openfda-audit.mjs), [`shared/openfda-audit-results.json`](shared/openfda-audit-results.json), [`scripts/medledger-check.mjs`](scripts/medledger-check.mjs), [`BENCHMARK.md`](BENCHMARK.md) |
 | **Flexible multi-photo capture, onboarding, and travel views** | Web: [`web/src/components/DualPrescriptionCompareStage.tsx`](web/src/components/DualPrescriptionCompareStage.tsx), [`web/src/components/OnboardingHub.tsx`](web/src/components/OnboardingHub.tsx), [`web/src/components/TravelEquivalenceBar.tsx`](web/src/components/TravelEquivalenceBar.tsx)<br>iOS: [`ios/MedLedgerHybrid/Views/ScannerView.swift`](ios/MedLedgerHybrid/Views/ScannerView.swift), [`ios/MedLedgerHybrid/Views/OnboardingView.swift`](ios/MedLedgerHybrid/Views/OnboardingView.swift), [`ios/MedLedgerHybrid/Views/TravelModeView.swift`](ios/MedLedgerHybrid/Views/TravelModeView.swift) |
@@ -87,10 +98,10 @@ MedLedger places on-device models first and reserves cloud models for tasks that
 
 | Step in the caregiver flow | Where it runs | Plain-English role | Engine or SDK | Personal data sent |
 | :--- | :--- | :--- | :--- | :---: |
-| **Hide personal info on labels and photos** | **On-device** | Blacks out patient name, date of birth, address, phone, doctor, Rx number, and regional medical IDs before any model runs. Refuses blurry captures. | Apple Vision and CoreGraphics (iOS) · `tesseract.js` WASM and HTML5 Canvas (Web) | **`0 B`** |
+| **Hide personal info on labels and photos** | **On-device** | Blacks out patient name, date of birth, address, phone, doctor, Rx number, regional medical IDs, and top-11% handwritten Rx headers before any model runs. Refuses blurry captures. | Apple Vision and CoreGraphics (iOS) · `tesseract.js` WASM and HTML5 Canvas (Web) | **`0 B`** |
 | **Read bottle and prescription text into structured meds** | **On-device** | Extracts drug names, strengths, and schedules from redacted text, including in Airplane Mode. | Apple Foundation Models (iOS) · Chrome Gemini Nano (Web) | **`0 B`** |
-| **Map 7 jurisdictions, sum daily mg, and flag conflicts** | **On-device (deterministic code)** | Runs non-AI WHO INN and RxNorm math across 68 ingredients and 161 brands, blocks pack-count traps, and ignores label prompt injections. | Local Swift and TypeScript verifier with `shared/rxnorm-synonym-table.json` | **`0 B`** |
-| **Fetch FDA context, unknown regional brands, or read masked handwriting** | **Cloud (selective)** | Retrieves FDA and DailyMed summaries for anonymous generic pairs, looks up unlisted foreign brands, or reads handwritten prescriptions after local header masking. | Gemini 3.5 Flash Lite via Firebase AI Logic | **`0 B` PHI** *(generic JSON or masked image only)* |
+| **Map 7 jurisdictions, sum daily mg, and flag conflicts** | **On-device (deterministic code)** | Runs non-AI WHO INN and RxNorm math across 76 ingredients, 170 brands, 46 interaction pairs, and 13 duplicate-class rules, recovers fuzzy OCR tokens, blocks pack-count traps, and ignores label prompt injections. | Local Swift and TypeScript verifier with `shared/rxnorm-synonym-table.json` | **`0 B`** |
+| **Fetch FDA context, unknown regional brands, or read masked handwriting** | **Cloud (selective)** | Retrieves FDA and DailyMed summaries for anonymous generic pairs, looks up unlisted foreign brands, or reads handwritten prescriptions after local header masking. | Gemini 3.5 Flash Lite via Firebase AI Logic | **`0 B` PHI** *(generic JSON or header-masked image only)* |
 | **Read alerts aloud in 5 family languages** | **Cloud (with offline fallback)** | Speaks plain-language caregiver warnings in English, Spanish, Mandarin, Bengali, or Vietnamese. Falls back offline to native device speech. | Gemini 3.8 Flash TTS via Firebase AI Logic (plus `AVSpeech` and Web Speech) | **`0 B` PHI** *(generic script only)* |
 
 ---
@@ -132,8 +143,8 @@ node tests/ocr-pipeline/run-ocr-stress-test.mjs
 | :--- | :--- | :--- |
 | **1. Long-tail foreign packs and unmodeled combos (`5/56` photo misses, `65/100` openFDA combos gated)** | Refuses silent guessing on unrecognized brands or unmodeled cold/flu co-ingredients instead of showing a green safe banner. | **Firebase AI Logic and App Check:** Keeps primary parsing on-device (`0 B` PHI), then escalates only anonymized generic pairs or unknown brand strings to Gemini 3.5 Flash Lite and Gemini 3.8 Flash TTS behind App Attest and reCAPTCHA Enterprise. |
 | **2. Glare, blur, and varying safety limits across patient groups** | Enforces strict confidence (`< 0.75`) and minimum character length refusal gates plus configurable Adult, Senior, and Post-Op ceilings. | **Firebase Remote Config:** Updates confidence thresholds, daily ceilings, and model versions over the air without waiting for an App Store release. |
-| **3. Multi-country personal IDs on real labels** | Expands Layer 1 optical and text redaction across all 7 jurisdictions so every identifier is masked before inference. | **Firestore Security Rules and Offline Cache:** Enforces a 30-key server-side PHI denylist, field allowlists, and append-only SHA-256 chain rules while caching zero-PII sync rooms locally during blackouts. |
-| **4. FDA 21 CFR 201.66 `Warnings` traps (`4` photos, `5/100` openFDA potassium hits) and Vision stalls** | Adds a deterministic Drug Facts section state machine (`0` false positives), a `27/27` pack-count guard, and fast bilingual Vision fallback (`232 ms/photo`). | **Firebase Hosting:** Serves the zero-login web app and live audit views on the Firebase Spark `$0/mo` tier with strict CSP/HSTS headers. |
+| **3. Multi-country personal IDs and handwritten Rx headers** | Expands Layer 1 optical and text redaction across all 7 jurisdictions and masks the top 11% header of handwritten sheets before any fallback call. | **Firestore Security Rules and Offline Cache:** Enforces a 30-key server-side PHI denylist, field allowlists, and append-only SHA-256 chain rules while caching zero-PII sync rooms locally during blackouts. |
+| **4. FDA 21 CFR 201.66 `Warnings` traps (`4` photos, `5/100` openFDA potassium hits) and noisy handwritten OCR** | Adds a deterministic Drug Facts section state machine (`0` false positives), a `27/27` pack-count guard, bounded Levenshtein fuzzy token recovery (`<= 2` edits), split-line strength attachment, and fast bilingual Vision fallback (`232 ms/photo`). | **Firebase Hosting:** Serves the zero-login web app and live audit views on the Firebase Spark `$0/mo` tier with strict CSP/HSTS headers. |
 
 ---
 
@@ -145,9 +156,9 @@ Open [**https://medledger-hybrid-bbef6.web.app**](https://medledger-hybrid-bbef6
 
 1. Pick a workflow from the onboarding hub:
    - **Start discharge check:** Compares hospital **Norco 5/325** and home **Tylenol 500 mg**, masks personal details locally (`0 B` sent), and flags `5,300 / 4,000 mg`. Click **Hold Tylenol** (or press `Cmd+Z` / `Ctrl+Z` to undo) to see the 24-hour curve drop below the limit.
-   - **Open travel check:** Compares foreign pharmacy packs across 7 jurisdictions offline in under 1 ms, catching hidden paracetamol stacking, dual opioids, and warfarin bleeding pairs. Press `/` anywhere to search equivalents offline.
+   - **Open travel check:** Compares foreign pharmacy packs and antibiotics (such as `Fimoxyl 500` Amoxycillin BP) across 7 jurisdictions offline in under 1 ms, catching hidden paracetamol stacking, dual opioids, and warfarin bleeding pairs. Press `/` anywhere to search equivalents offline.
    - **Launch blackout mode:** Enables `0 B` network mode for storm and grid-outage shelters, checking a chronic **Coumadin 5 mg** prescription against mixed-country donated relief packs while queuing anonymized writes locally.
-   - **Upload or snap 1 or more real photos:** Capture a single multi-drug prescription sheet (including cardiology and diabetes regimens with `1+0+1` / `OD` / `BD` / `HS` notation) or add extra bottles anytime. Every extracted drug shows its double-dose check and 7-jurisdiction equivalents immediately.
+   - **Upload or snap 1 or more real photos:** Capture a single multi-drug handwritten prescription sheet (supporting `1+0+1`, `OD`, `BD`, `TDS`, `BID`, `8 hourly`, `12 hourly`, `Morning`, and `Night` schedules) or add extra bottles anytime. Every extracted drug shows its double-dose check and 7-jurisdiction equivalents immediately.
 2. Open **Privacy** in the top navigation bar (`/privacy`) and run the **Break it yourself** sandbox to test custom PII smuggling and hostile dose-override text.
 3. Open **Tools > 50-bottle benchmark** to inspect all three datasets live: 50 synthetic bottles, 100 real openFDA labels, and 68 real packaging photos.
 4. Click **Check FDA guidance** or **Listen** to test selective cloud escalation, or switch **Offline** on to verify full scanning and reconciliation with zero network traffic.
@@ -182,8 +193,8 @@ node scripts/medledger-check.mjs "Norco 5/325 q6h" "Napa Extend 665 mg 2 tabs q8
 </p>
 
 1. **Onboarding (`OnboardingView`):** Single-screen entry for Hospital discharge, Travel check (7 jurisdictions), Disaster and blackout (`0 B` network), Full cabinet, and Open Scanner with an `Offline Available` indicator.
-2. **Reconciliation ledger (`ReconciliationLedgerView`):** Displays flexible multi-photo captures, hidden ceiling breaches (`5,300 / 4,000 mg`), per-drug 7-jurisdiction equivalents, the 24-hour exposure curve, 1-tap **Hold**, and Undo.
-3. **Offline travel mode (`TravelModeView`):** Resolves WHO INN equivalents across 7 jurisdictions offline in under 1 ms and flags cross-border overlaps.
+2. **Reconciliation ledger (`ReconciliationLedgerView`):** Displays flexible multi-photo captures (`1+` photos), hidden ceiling breaches (`5,300 / 4,000 mg` or `CRITICAL Double NSAID Dosage: Ibuprofen + Naproxen`), per-drug 7-jurisdiction equivalents, the 24-hour exposure curve, 1-tap **Hold**, and Undo.
+3. **Offline travel mode (`TravelModeView`):** Elevates the 7-jurisdiction equivalents grid above the verdict card, resolves WHO INN equivalents across 7 jurisdictions offline in under 1 ms, and flags cross-border overlaps.
 4. **SHA-256 privacy proof (`EgressAuditDrawer`):** Opens from the top overflow menu with live hash-chain verification (`0 B` personal data sent), Airplane Mode toggle, and the adversarial sandbox.
 
 ### Chrome web app (`https://medledger-hybrid-bbef6.web.app`)
@@ -226,10 +237,10 @@ node scripts/medledger-check.mjs "Norco 5/325 q6h" "Napa Extend 665 mg 2 tabs q8
 | Verification gate | Verified result | Status |
 | :--- | :--- | :---: |
 | **Real 68-photo packaging OCR pipeline (`node tests/ocr-pipeline/run-ocr-stress-test.mjs`)** | `51 / 56` (`91.1%`) exact match · `12 / 12` (`100%`) holdout refusals · `27 / 27` pack-count traps blocked · `4` Drug Facts false positives prevented · `68 / 68` `0 B` PII · `232 ms/photo` | **PASS** |
-| **Live openFDA 100-label audit (`api.fda.gov`)** | `0 / 100` false matches · `84 / 85` (`98.8%`) in-corpus recall · `15 / 15` (`100%`) holdout refusals · `65 / 100` safely gated · `100 / 100` `0 B` PII · `1.284 ms/label` | **PASS** |
+| **Live openFDA 100-label audit (`api.fda.gov`)** | `0 / 100` false matches · `85 / 85` (`100%`) in-corpus recall · `15 / 15` (`100%`) holdout refusals · `65 / 100` safely gated · `100 / 100` `0 B` PII · `1.284 ms/label` | **PASS** |
 | **50-bottle clinical benchmark (`node scripts/run-benchmark.mjs`)** | `50 / 50` (`100%`) `0 B` PII · `48 / 50` (`96%`) auto-commit · `50 / 50` (`100%`) safety-gate compliance · `1.218 ms/bottle` | **PASS** |
 | **30-second offline CLI (`node scripts/medledger-check.mjs --demo`)** | `53.8 ms` offline · `0 B` network/PHI · catches `5,290 / 4,000 mg` APAP and `Warfarin + Aspirin` with SHA-256 receipt | **PASS** |
-| **Automated web test suite (`npm --prefix web test`)** | `52 / 52` Vitest tests passing across 8 suites (including 7 jurisdictions, single-sheet cardiology/diabetes Rx parsing, Drug Facts isolation, Undo, and Firebase guard invariants) | **PASS** |
+| **Automated web test suite (`npm --prefix web test`)** | `54 / 54` Vitest tests passing across 8 suites (including 7 jurisdictions, handwritten cardiologist Rx fuzzy OCR recovery, `Fimoxyl 500` antibiotic mapping, Drug Facts isolation, Undo, and Firebase guard invariants) | **PASS** |
 | **Native iOS build (`iOS 17.0` to `27.2`)** | `xcodebuild` clean with `0` errors and `0` warnings | **PASS** |
 | **Secret hygiene and cryptographic audit (`bash scripts/secret-hygiene-audit.sh`)** | `8 / 8` automated gates passing | **PASS** |
 
@@ -255,7 +266,7 @@ Omit `--offline` on `run-openfda-audit.mjs` to fetch 100 fresh labels live from 
 ```bash
 npm --prefix web install
 npm --prefix web run dev     # starts with 0 API keys
-npm --prefix web test        # 52 / 52 Vitest tests
+npm --prefix web test        # 54 / 54 Vitest tests
 npm --prefix web run build   # tsc -b && vite build
 ```
 
