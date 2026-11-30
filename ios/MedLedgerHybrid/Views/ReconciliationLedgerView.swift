@@ -19,6 +19,9 @@ public struct ReconciliationLedgerView: View {
             VStack(spacing: 20) {
                 if viewModel.activeUseCase == .disaster {
                     disasterBlackoutBanner
+                    DualPrescriptionCompareCard(viewModel: viewModel, mode: .disaster)
+                } else if viewModel.slot1Preview != nil || viewModel.slot2Preview != nil {
+                    DualPrescriptionCompareCard(viewModel: viewModel, mode: .discharge)
                 }
 
                 dailySafetyCard
@@ -81,13 +84,21 @@ public struct ReconciliationLedgerView: View {
     // MARK: - Disaster & Blackout Aid Context Banner
 
     private var disasterBlackoutBanner: some View {
-        let isOffline = viewModel.airplaneMode
+        let isOffline = viewModel.airplaneMode || viewModel.isDeviceNetworkOffline
+        let statusHeadline: String
+        if viewModel.isDeviceNetworkOffline {
+            statusHeadline = "Wi-Fi Disconnected · 0 B Network"
+        } else if viewModel.airplaneMode {
+            statusHeadline = "Blackout Mode · 0 B Network"
+        } else {
+            statusHeadline = "Signal Restored · Sync Active"
+        }
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: isOffline ? "wifi.slash" : "wifi")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(isOffline ? DoseTheme.warningAmber : DoseTheme.accent)
-                Text(isOffline ? "Blackout Mode · 0 B Network" : "Signal Restored · Sync Active")
+                Text(statusHeadline)
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(isOffline ? DoseTheme.warningAmber : DoseTheme.accent)
                 Spacer()

@@ -1,9 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Info, RotateCcw, ShieldAlert, ShieldCheck, Undo2, Wifi, WifiOff, X } from 'lucide-react';
+import { CheckCircle2, Info, ShieldAlert, ShieldCheck, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/affectui';
 import { ArchitectureModal } from '@/components/ArchitectureModal';
 import { BenchmarkModal } from '@/components/BenchmarkModal';
 import { DeviceSyncModal } from '@/components/DeviceSyncModal';
+import {
+  DualPrescriptionCompareStage,
+  type CapturedPrescriptionSlot,
+} from '@/components/DualPrescriptionCompareStage';
 import { OnboardingHub, type UseCaseId } from '@/components/OnboardingHub';
 import { FaqPage } from '@/components/pages/FaqPage';
 import { ForProsPage } from '@/components/pages/ForProsPage';
@@ -63,8 +67,10 @@ import type {
   ForeignBrandLookupResult,
   LedgerSyncState,
   MedicationItem,
+  PiiRegion,
   ReconciliationAlert,
   RemoteConfigState,
+  SourceType,
 } from '@/types/medledger';
 
 interface StatusBanner {
@@ -129,8 +135,16 @@ export function App(): React.ReactElement {
 
   const [deviceCapability, setDeviceCapability] = useState<DeviceCapabilityStatus | null>(null);
   const [airplaneMode, setAirplaneMode] = useState(false);
+  const [isBrowserOffline, setIsBrowserOffline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  );
   const [judgeCloudFallback, setJudgeCloudFallback] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState<CaregiverLanguage>('en-US');
+
+  // Side-by-side 2-photo juxtaposition state (Image 1 vs. Image 2)
+  const [compareSlot1, setCompareSlot1] = useState<CapturedPrescriptionSlot | null>(null);
+  const [compareSlot2, setCompareSlot2] = useState<CapturedPrescriptionSlot | null>(null);
+  const [activeCaptureSlot, setActiveCaptureSlot] = useState<1 | 2>(1);
 
   const [isScanning, setIsScanning] = useState(false);
   const [scanningLabel, setScanningLabel] = useState<string | undefined>(undefined);
@@ -176,8 +190,24 @@ export function App(): React.ReactElement {
     const handlePopState = () => {
       setActiveRoute(resolveAppRoute(window.location.pathname));
     };
+    const handleBrowserOffline = () => {
+      setIsBrowserOffline(true);
+      setAirplaneMode(true);
+      void ledgerStore.setAirplaneMode(true).then(() => {
+        setSyncState(ledgerStore.getSyncState());
+      });
+    };
+    const handleBrowserOnline = () => {
+      setIsBrowserOffline(false);
+    };
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('offline', handleBrowserOffline);
+    window.addEventListener('online', handleBrowserOnline);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('offline', handleBrowserOffline);
+      window.removeEventListener('online', handleBrowserOnline);
+    };
   }, []);
 
   const handleNavigateRoute = useCallback((nextRoute: AppRoute) => {
@@ -607,6 +637,20 @@ export function App(): React.ReactElement {
       setAlerts(beat1Alerts);
       setDeviceCapability(norcoResult.capability);
       appendAuditLogs([norcoResult.auditLog]);
+      setCompareSlot1({
+        slotNumber: 1,
+        label: 'Image 1 · Discharge Rx',
+        imageUrl: norcoFixture.imageUrl,
+        brandTitle: 'Norco 5/325 mg (Discharge)',
+        activeSummary: 'Acetaminophen 1,300 mg/day · Hydrocodone 20 mg/day',
+        dailyMg: 1300,
+        ingredientName: 'acetaminophen',
+        region: 'US RX',
+        sourceType: 'DISCHARGE',
+        redactedFieldCount: norcoFixture.piiRegions.length,
+      });
+      setCompareSlot2(null);
+      setActiveCaptureSlot(2);
       setScanningLabel('Norco 5/325 checked: 1,300 mg/day acetaminophen (safe). Scanning home Tylenol...');
 
       for (const item of norcoResult.items) {
@@ -641,6 +685,18 @@ export function App(): React.ReactElement {
       setAlerts(flagshipAlerts);
       setDeviceCapability(tylenolResult.capability);
       appendAuditLogs([tylenolResult.auditLog]);
+      setCompareSlot2({
+        slotNumber: 2,
+        label: 'Image 2 · Home Bottle',
+        imageUrl: tylenolFixture.imageUrl,
+        brandTitle: 'Tylenol Extra Strength 500 mg',
+        activeSummary: 'Acetaminophen 4,000 mg/day (Combined: 5,300 / 4,000 mg)',
+        dailyMg: 4000,
+        ingredientName: 'acetaminophen',
+        region: 'US OTC',
+        sourceType: 'BOTTLE',
+        redactedFieldCount: tylenolFixture.piiRegions.length,
+      });
 
       let latestSync = ledgerStore.getSyncState();
       for (const item of tylenolResult.items) {
@@ -892,6 +948,81 @@ export function App(): React.ReactElement {
       }
       setSyncState(latestSync);
 
+      const travelSlot2Meta: Record<
+        TravelCountry,
+        { imageUrl: string; brandTitle: string; activeSummary: string; redacted: number }
+      > = {
+        BD: {
+          imageUrl: '/fixtures/bd-napa-extend-665.png',
+          brandTitle: 'Napa Extend 665 mg (Dhaka)',
+          activeSummary: 'Paracetamol BP 3,990 mg/day (5,290 / 4,000 mg total)',
+          redacted: 3,
+        },
+        IN: {
+          imageUrl: '/real-packs/in-howrah-combo-strip.jpg',
+          brandTitle: 'Dolo 650 + Combiflam (Mumbai)',
+          activeSummary: 'Paracetamol IP 3,900 mg/day + Ibuprofen 1,600 mg/day',
+          redacted: 3,
+        },
+        UK: {
+          imageUrl: '/real-packs/uk-cocodamol-blister.jpg',
+          brandTitle: 'Co-codamol 8/500 mg (London)',
+          activeSummary: 'Paracetamol 4,000 mg/day + Codeine (Dual Opioid CRITICAL)',
+          redacted: 3,
+        },
+        EU: {
+          imageUrl: '/real-packs/eu-doreta-combo.jpg',
+          brandTitle: 'Doliprane 1000 + Aspirin Protect (Paris)',
+          activeSummary: 'Paracétamol 4,000 mg/day + Aspirin 100 mg (Bleed Risk)',
+          redacted: 3,
+        },
+        CN: {
+          imageUrl: '/real-packs/cn-999-ganmaoling-box.jpg',
+          brandTitle: '泰诺 650 + 999感冒灵颗粒 (Beijing)',
+          activeSummary: '对乙酰氨基酚 4,500 mg/day (5,800 / 4,000 mg total)',
+          redacted: 3,
+        },
+        SG: {
+          imageUrl: '/fixtures/sg-panadol-cardiprin.png',
+          brandTitle: 'Panadol Extra + Cardiprin 100 (SG)',
+          activeSummary: 'Paracetamol 4,000 mg/day + Aspirin 100 mg (Bleed Risk)',
+          redacted: 3,
+        },
+        US: {
+          imageUrl: '/fixtures/tylenol-extra-strength-500-bottle.png',
+          brandTitle: 'Tylenol Extra Strength 500 mg (US)',
+          activeSummary: 'Acetaminophen 4,000 mg/day (5,300 / 4,000 mg total)',
+          redacted: 2,
+        },
+      };
+
+      setCompareSlot1({
+        slotNumber: 1,
+        label: 'Image 1 · Your Home Rx',
+        imageUrl: norcoFixture.imageUrl,
+        brandTitle:
+          country === 'EU' || country === 'SG'
+            ? 'US Norco 5/325 + Coumadin 5 mg'
+            : 'US Norco 5/325 mg (Home Rx)',
+        activeSummary: 'Acetaminophen 1,300 mg/day · Hydrocodone 20 mg/day',
+        dailyMg: 1300,
+        ingredientName: 'acetaminophen',
+        region: 'US HOME',
+        sourceType: 'DISCHARGE',
+        redactedFieldCount: norcoFixture.piiRegions.length,
+      });
+      setCompareSlot2({
+        slotNumber: 2,
+        label: `Image 2 · ${country} Pharmacy Pack`,
+        imageUrl: travelSlot2Meta[country].imageUrl,
+        brandTitle: travelSlot2Meta[country].brandTitle,
+        activeSummary: travelSlot2Meta[country].activeSummary,
+        region: country,
+        sourceType: 'BOTTLE',
+        redactedFieldCount: travelSlot2Meta[country].redacted,
+      });
+      setActiveCaptureSlot(2);
+
       const bannerByCountry: Record<TravelCountry, string> = {
         BD: 'Bangladesh ↔ US check: Caught 5,290 / 4,000 mg Acetaminophen overlap (Paracetamol ≡ Acetaminophen across US Norco and Dhaka Napa Extend).',
         IN: 'India ↔ US check: Caught 5,200 / 4,000 mg triple-brand Acetaminophen overlap across US Norco, Mumbai Dolo 650, and Combiflam (hidden Paracetamol + Ibuprofen).',
@@ -1078,6 +1209,29 @@ export function App(): React.ReactElement {
       setAlerts(reliefAlerts);
       setScanSequenceKey((k) => k + 1);
       appendAuditLogs(reliefLogs);
+      setCompareSlot1({
+        slotNumber: 1,
+        label: 'Image 1 · Chronic Prescription',
+        imageUrl: '/fixtures/hospital-discharge-sheet.png',
+        brandTitle: 'Coumadin 5 mg (Chronic Rx)',
+        activeSummary: 'Warfarin Sodium 5 mg/day · Anticoagulant',
+        region: 'CHRONIC',
+        sourceType: 'DISCHARGE',
+        redactedFieldCount: 2,
+      });
+      setCompareSlot2({
+        slotNumber: 2,
+        label: 'Image 2 · Donated Relief Packs',
+        imageUrl: '/real-packs/in-howrah-combo-strip.jpg',
+        brandTitle: 'EU Doliprane + IN Combiflam + SG Cardiprin',
+        activeSummary: 'Paracetamol 5,300 mg/day + Ibuprofen + Aspirin (Bleed Risk)',
+        dailyMg: 5300,
+        ingredientName: 'acetaminophen',
+        region: 'RELIEF KIT',
+        sourceType: 'BOTTLE',
+        redactedFieldCount: 0,
+      });
+      setActiveCaptureSlot(2);
 
       let latestSync = ledgerStore.getSyncState();
       for (const item of reliefItems) {
@@ -1097,6 +1251,101 @@ export function App(): React.ReactElement {
       pushStatusBanner(
         'amber',
         `Disaster & Blackout Mode (${latencyMs} ms · 0 B network · ${latestSync.queuedCount} queued offline): Caught 5,300 / 4,000 mg hidden Paracetamol across donated EU Doliprane + India Combiflam AND Warfarin bleeding risks with Cardiprin & Ibuprofen.`,
+      );
+    } finally {
+      setIsScanning(false);
+      setScanningLabel(undefined);
+    }
+  };
+
+  const handleCaptureToSlot = async (payload: {
+    slot: 1 | 2;
+    imageDataUrl: string;
+    redactedImageUrl: string;
+    rawOcrText: string;
+    fileName: string;
+    sourceType: SourceType;
+    piiRegions: PiiRegion[];
+    ocrTooBlurry: boolean;
+  }) => {
+    const slotSetter = payload.slot === 1 ? setCompareSlot1 : setCompareSlot2;
+    if (payload.ocrTooBlurry) {
+      slotSetter({
+        slotNumber: payload.slot,
+        label: `Image ${payload.slot} · Unreadable`,
+        imageUrl: payload.redactedImageUrl,
+        brandTitle: payload.fileName,
+        activeSummary: 'Too blurry / low text — retake closer in brighter light',
+        sourceType: payload.sourceType,
+        redactedFieldCount: payload.piiRegions.length,
+        isLiveCapture: true,
+      });
+      pushStatusBanner(
+        'amber',
+        `Image ${payload.slot} was too blurry to verify safely — 0 medications committed. Please retake closer.`,
+      );
+      return;
+    }
+
+    setIsScanning(true);
+    setScanningLabel(`Comparing Image ${payload.slot} locally (0 B uploaded)...`);
+    try {
+      const result = await extractMedicationHybrid(payload.rawOcrText, payload.sourceType, {
+        airplaneMode: airplaneMode || isBrowserOffline,
+        judgeCloudFallback: judgeCloudFallback && !airplaneMode && !isBrowserOffline,
+        remoteConfig: remoteConfigRef.current,
+        redactedPiiFields: Array.from(new Set(payload.piiRegions.map((r) => r.fieldType))),
+        fixtureId: `camera-slot-${payload.slot}`,
+      });
+
+      const primaryExtracted = result.items[0];
+      const extractedSummary = primaryExtracted
+        ? primaryExtracted.genericIngredients
+            .map(
+              (g) =>
+                `${g.name.charAt(0).toUpperCase() + g.name.slice(1)} ${Math.round(g.strengthMg * primaryExtracted.dosesPerDay).toLocaleString()} mg/day`,
+            )
+            .join(' · ') || 'Verify dose with pharmacist'
+        : 'Needs pharmacist verification';
+
+      slotSetter({
+        slotNumber: payload.slot,
+        label: `Image ${payload.slot} · Captured`,
+        imageUrl: payload.redactedImageUrl,
+        brandTitle: primaryExtracted?.brandName ?? payload.fileName,
+        activeSummary: extractedSummary,
+        region: primaryExtracted?.originRegion ?? (payload.slot === 2 && activeUseCase === 'TRAVEL' ? travelCountry : undefined),
+        sourceType: payload.sourceType,
+        redactedFieldCount: payload.piiRegions.length,
+        isLiveCapture: true,
+      });
+
+      const merged = [
+        ...items.filter((existing) => existing.fixtureId !== `camera-slot-${payload.slot}`),
+        ...result.items,
+      ];
+      const reconciled = runDeterministicReconcile(merged, [], remoteConfigRef.current);
+      setItems(merged);
+      setAlerts(reconciled);
+      setDeviceCapability(result.capability);
+      setScanSequenceKey((k) => k + 1);
+      appendAuditLogs([result.auditLog]);
+
+      let latestSync = ledgerStore.getSyncState();
+      for (const item of result.items) {
+        latestSync = await ledgerStore.persistMedicationItem(item);
+      }
+      latestSync = await ledgerStore.persistAlerts(reconciled);
+      await ledgerStore.persistAuditLog(result.auditLog);
+      setSyncState(latestSync);
+
+      pushStatusBanner(
+        reconciled.some((a) => a.severity === 'CRITICAL') ? 'amber' : 'emerald',
+        `Image ${payload.slot} (${primaryExtracted?.brandName ?? payload.fileName}) compared locally — ${
+          reconciled.some((a) => a.severity === 'CRITICAL')
+            ? 'critical dosage/interaction conflict caught!'
+            : 'daily totals updated.'
+        }`,
       );
     } finally {
       setIsScanning(false);
@@ -1324,6 +1573,27 @@ export function App(): React.ReactElement {
       setAlerts(nextAlerts);
       setScanSequenceKey((k) => k + 1);
       appendAuditLogs([...allLogs].reverse());
+      setCompareSlot1({
+        slotNumber: 1,
+        label: 'Image 1 · Discharge Summary',
+        imageUrl: '/fixtures/hospital-discharge-sheet.png',
+        brandTitle: 'Hospital Discharge Sheet (4 Orders)',
+        activeSummary: 'Norco 5/325 · Coumadin 5 · Atorvastatin 40 · Lisinopril 10',
+        region: 'DISCHARGE',
+        sourceType: 'DISCHARGE',
+        redactedFieldCount: 6,
+      });
+      setCompareSlot2({
+        slotNumber: 2,
+        label: 'Image 2 · Home Cabinet Bottles',
+        imageUrl: '/fixtures/aspirin-lipitor-home-bottles.png',
+        brandTitle: 'Tylenol 500 + Advil + Aspirin + Lipitor',
+        activeSummary: 'Multiple overlaps: APAP 5,300 mg + Warfarin/ASA + Dual Statin',
+        region: 'HOME CABINET',
+        sourceType: 'BOTTLE',
+        redactedFieldCount: 5,
+      });
+      setActiveCaptureSlot(2);
 
       let latestSync = ledgerStore.getSyncState();
       for (const item of allExtracted) {
@@ -1557,6 +1827,9 @@ export function App(): React.ReactElement {
     void ledgerStore.clearLedgerAll();
     setItems([]);
     setAlerts([]);
+    setCompareSlot1(null);
+    setCompareSlot2(null);
+    setActiveCaptureSlot(1);
     setGlareMerged(false);
     setSyncState(ledgerStore.getSyncState());
     scheduleUndoToast({
@@ -2067,67 +2340,41 @@ export function App(): React.ReactElement {
             </div>
           )}
 
-          {/* Dedicated Disaster & Blackout Aid Bar (DISASTER mode only) */}
-          {activeUseCase === 'DISASTER' && (
-            <section
-              aria-label="Disaster and blackout relief status"
-              className="mb-7 rounded-[16px] border border-[var(--color-warn)]/30 bg-[var(--color-warn-soft)]/70 p-5 sm:p-6"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-[13px] font-semibold text-[var(--color-warn)]">
-                      {airplaneMode ? (
-                        <WifiOff className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                      ) : (
-                        <Wifi className="h-3.5 w-3.5 text-[var(--color-accent)]" strokeWidth={2} aria-hidden="true" />
-                      )}
-                      {airplaneMode ? 'Blackout Mode · 0 B Network' : 'Signal Restored · Cloud Sync Active'}
-                    </span>
-                    <span className="rounded-full bg-[var(--color-surface)] px-3 py-1 font-mono text-[12px] font-medium text-[var(--color-ink-muted)] tabular-nums">
-                      {airplaneMode
-                        ? `${syncState.queuedCount} write${syncState.queuedCount === 1 ? '' : 's'} queued in local Firestore cache`
-                        : 'Offline queue synced cleanly'}
-                    </span>
-                  </div>
-                  <p className="text-[15px] leading-relaxed text-[var(--color-ink)]">
-                    Checking a displaced patient&rsquo;s chronic <strong>Coumadin 5 mg</strong> against donated relief packs from{' '}
-                    <strong>France (Doliprane)</strong>, <strong>India (Combiflam)</strong>, and{' '}
-                    <strong>Singapore/UK (Cardiprin)</strong> — with zero Wi-Fi or cell towers.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleToggleAirplaneMode()}
-                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-4 py-2 text-[14px] font-semibold text-[var(--color-ink)] transition-colors hover:border-[var(--color-ink-muted)]"
-                  >
-                    {airplaneMode ? (
-                      <>
-                        <Wifi className="h-4 w-4 text-[var(--color-accent)]" strokeWidth={1.85} aria-hidden="true" />
-                        <span>Simulate signal restored</span>
-                      </>
-                    ) : (
-                      <>
-                        <WifiOff className="h-4 w-4 text-[var(--color-warn)]" strokeWidth={1.85} aria-hidden="true" />
-                        <span>Re-enter blackout mode</span>
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isScanning}
-                    onClick={() => void handleRunDisasterBlackoutDemo()}
-                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[10px] bg-[var(--color-ink)] px-4 py-2 text-[14px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-                  >
-                    <RotateCcw className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
-                    <span>Re-run shelter kit</span>
-                  </button>
-                </div>
-              </div>
-            </section>
-          )}
+          {/* Side-by-Side 2-Photo Juxtaposition Stage (Image 1 vs. Image 2 + Unified Camera + Travel/Blackout Money Shot) */}
+          <DualPrescriptionCompareStage
+            activeUseCase={activeUseCase}
+            travelCountry={travelCountry}
+            slot1={compareSlot1}
+            slot2={compareSlot2}
+            activeSlot={activeCaptureSlot}
+            onSelectActiveSlot={setActiveCaptureSlot}
+            onCaptureToSlot={handleCaptureToSlot}
+            onRunSamplePair={() => {
+              if (activeUseCase === 'TRAVEL') {
+                void handleRunTravelDemo(travelCountry);
+              } else if (activeUseCase === 'DISASTER') {
+                void handleRunDisasterBlackoutDemo();
+              } else if (activeUseCase === 'CABINET') {
+                void handleLoadAllFixtures();
+              } else {
+                void handleRunFlagshipDemo();
+              }
+            }}
+            items={items}
+            alerts={alerts}
+            remoteConfig={remoteConfig}
+            selectedLanguage={selectedLanguage}
+            onChangeLanguage={setSelectedLanguage}
+            onPlayCaregiverTts={handlePlayCaregiverTts}
+            onStopCaregiverTts={stopCaregiverAudio}
+            playingTtsAlertId={playingTtsAlertId}
+            ttsLoadingAlertId={ttsLoadingAlertId}
+            airplaneMode={airplaneMode}
+            isBrowserOffline={isBrowserOffline}
+            offlineQueueCount={syncState.queuedCount}
+            onToggleAirplaneMode={() => void handleToggleAirplaneMode()}
+            isScanning={isScanning}
+          />
 
           {/* Dedicated Cross-Border Travel Comparison Bar (TRAVEL mode only) */}
           {activeUseCase === 'TRAVEL' && (

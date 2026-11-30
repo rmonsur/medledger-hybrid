@@ -25,6 +25,10 @@ public struct ScannerView: View {
         ScrollView {
             VStack(spacing: 20) {
                 heroCard
+                DualPrescriptionCompareCard(
+                    viewModel: viewModel,
+                    mode: viewModel.activeUseCase == .disaster ? .disaster : .discharge
+                )
                 if let refusal = viewModel.lowLegibilityRefusalBanner {
                     lowLegibilityRefusalCard(refusal)
                 }
@@ -609,6 +613,383 @@ public struct ScannerView: View {
             if fixture.id == "fixture-sg-panadol-cardiprin" { return brand.contains("panadol") || brand.contains("cardiprin") }
             return brand.contains(lowerTitle)
         }
+    }
+}
+
+// MARK: - Side-by-Side 2-Photo Juxtaposition & Unified Camera Card (Discharge · Travel · Disaster)
+
+public enum DualCompareMode {
+    case discharge
+    case travel
+    case disaster
+}
+
+public struct DualPrescriptionCompareCard: View {
+    @Bindable var viewModel: LedgerViewModel
+    let mode: DualCompareMode
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var showCameraSheet = false
+    @State private var showLiveARCamera = false
+    @State private var showCameraUnavailableAlert = false
+    @State private var pickedPhotoItem: PhotosPickerItem?
+
+    public init(viewModel: LedgerViewModel, mode: DualCompareMode) {
+        self.viewModel = viewModel
+        self.mode = mode
+    }
+
+    private var slot1Title: String {
+        switch mode {
+        case .discharge: return "Image 1 · Existing Rx"
+        case .travel: return "Image 1 · Home Rx"
+        case .disaster: return "Image 1 · Chronic Rx"
+        }
+    }
+
+    private var slot2Title: String {
+        switch mode {
+        case .discharge: return "Image 2 · New Bottle"
+        case .travel: return "Image 2 · Foreign Pack"
+        case .disaster: return "Image 2 · Relief Pack"
+        }
+    }
+
+    private var headerTitle: String {
+        switch mode {
+        case .discharge: return "Compare two labels side-by-side"
+        case .travel: return "Snap foreign pack vs. home Rx"
+        case .disaster: return "Compare chronic Rx vs. relief pack"
+        }
+    }
+
+    private var primaryAlert: ReconciliationAlert? {
+        viewModel.alerts.first(where: { $0.severity == .critical }) ?? viewModel.alerts.first
+    }
+
+    private var mediaOutlineColor: Color {
+        colorScheme == .dark ? Color.white.opacity(0.12) : Color.black.opacity(0.1)
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            // Header
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: mode == .travel ? "camera.viewfinder" : (mode == .disaster ? "wifi.slash" : "rectangle.split.2x1.fill"))
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(mode == .disaster ? DoseTheme.warningAmber : DoseTheme.accent)
+                Text(headerTitle)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(DoseTheme.ink)
+                Spacer(minLength: 4)
+                Text("Step \(viewModel.activeCaptureSlot) of 2")
+                    .font(.system(.caption2, design: .monospaced).weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(mode == .disaster ? DoseTheme.warningAmber : DoseTheme.accent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(mode == .disaster ? DoseTheme.softAmber : DoseTheme.softMint, in: Capsule())
+            }
+
+            // Side-by-side Image 1  VS  Image 2 tiles (concentric radii: outer 20 -> slot 14 -> photo 10)
+            HStack(alignment: .top, spacing: 10) {
+                slotTile(slotNumber: 1, title: slot1Title, preview: viewModel.slot1Preview)
+
+                VStack {
+                    Spacer(minLength: 44)
+                    Text("VS")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(DoseTheme.ink, in: Circle())
+                    Spacer()
+                }
+
+                slotTile(slotNumber: 2, title: slot2Title, preview: viewModel.slot2Preview)
+            }
+
+            // ONE Unified Smart Camera Button (fills Image 1, auto-advances to Image 2) + Photo Picker
+            HStack(spacing: 10) {
+                Button {
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        showCameraSheet = true
+                    } else {
+                        showCameraUnavailableAlert = true
+                    }
+                } label: {
+                    Label(
+                        viewModel.activeCaptureSlot == 1 ? "Capture Image 1" : "Capture Image 2",
+                        systemImage: "camera.fill"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.elastic(DosePiecesStyle.primaryButton))
+                .disabled(viewModel.isScanning)
+
+                PhotosPicker(selection: $pickedPhotoItem, matching: .images) {
+                    Label("Photo \(viewModel.activeCaptureSlot)", systemImage: "photo.on.rectangle")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .padding(.horizontal, 14)
+                        .frame(height: 46)
+                        .foregroundStyle(DoseTheme.accent)
+                        .background(DoseTheme.softMint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .disabled(viewModel.isScanning)
+            }
+
+            // Travel Mode Money Shot: Instant 7-Jurisdiction Equivalent Grid
+            if mode == .travel, let eq = viewModel.latestTravelEquivalents {
+                travelEquivalentsStrip(eq)
+            }
+
+            // Immediate Head-to-Head Analysis + 5-Language TTS Instruction Bar
+            if let alert = primaryAlert {
+                inlineVerdictAndVoiceBar(alert: alert)
+            }
+        }
+        .padding(16)
+        .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous))
+        .doseCardBorder(
+            cornerRadius: DoseTheme.outerRadius,
+            accentColor: mode == .disaster ? DoseTheme.warningAmber.opacity(0.4) : DoseTheme.borderSubtle,
+            isEmphasized: false
+        )
+        .shadow(color: DoseTheme.cardShadow, radius: 10, y: 4)
+        .sheet(isPresented: $showCameraSheet) {
+            CameraCaptureRepresentable { captured in
+                Task { @MainActor in
+                    let targetSlot = viewModel.activeCaptureSlot
+                    await viewModel.captureImage(captured, intoSlot: targetSlot)
+                }
+            }
+            .ignoresSafeArea()
+        }
+        .fullScreenCover(isPresented: $showLiveARCamera) {
+            LiveARScannerView(viewModel: viewModel)
+        }
+        .alert("Camera preview on Simulator", isPresented: $showCameraUnavailableAlert) {
+            Button("Open Live AR Camera") { showLiveARCamera = true }
+            Button("Load Sample Pair") {
+                Task {
+                    switch mode {
+                    case .discharge:
+                        await viewModel.runFlagshipNorcoTylenolScenario()
+                    case .travel:
+                        await viewModel.runTravelDemo(country: viewModel.selectedTravelCountry, openLedger: false)
+                    case .disaster:
+                        await viewModel.runDisasterBlackoutScenario()
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Use the Photo button to pick Image \(viewModel.activeCaptureSlot) from Simulator Photos, open Live AR Preview, or load the paired clinical labels.")
+        }
+        .onChange(of: pickedPhotoItem) { _, newItem in
+            guard let newItem else { return }
+            let targetSlot = viewModel.activeCaptureSlot
+            Task {
+                if let data = try? await newItem.loadTransferable(type: Data.self),
+                   let img = UIImage(data: data) {
+                    await viewModel.captureImage(img, intoSlot: targetSlot)
+                }
+                pickedPhotoItem = nil
+            }
+        }
+    }
+
+    private func slotTile(slotNumber: Int, title: String, preview: CapturedSlotPreview?) -> some View {
+        let isActive = viewModel.activeCaptureSlot == slotNumber
+        return Button {
+            DoseHaptics.selection()
+            viewModel.activeCaptureSlot = slotNumber
+        } label: {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 5) {
+                    Text("\(slotNumber)")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, height: 20)
+                        .background(preview != nil ? DoseTheme.accentSolid : (isActive ? DoseTheme.ink : DoseTheme.secondaryInk.opacity(0.5)), in: Circle())
+                    Text(title)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(DoseTheme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+
+                if let preview {
+                    Image(uiImage: preview.image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(height: 92)
+                        .frame(maxWidth: .infinity)
+                        .clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(mediaOutlineColor, lineWidth: 1)
+                        )
+
+                    Text(preview.brandTitle)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(DoseTheme.ink)
+                        .lineLimit(1)
+                    Text(preview.doseSummary)
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(DoseTheme.accent)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    VStack(spacing: 6) {
+                        Image(systemName: "camera.viewfinder")
+                            .font(.title3.weight(.medium))
+                            .foregroundStyle(DoseTheme.accent)
+                        Text(isActive ? "Tap Camera below" : "Tap to select")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(DoseTheme.secondaryInk)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 122)
+                    .background(DoseTheme.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                            .foregroundStyle(DoseTheme.borderSubtle)
+                    )
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(isActive ? DoseTheme.surface : DoseTheme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(isActive ? DoseTheme.accent : DoseTheme.borderSubtle, lineWidth: isActive ? 2 : 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func travelEquivalentsStrip(_ eq: InternationalBrandLookupResult) -> some View {
+        let rows: [(String, String?)] = [
+            ("🇺🇸 US", eq.equivalents.US),
+            ("🇮🇳 IN", eq.equivalents.IN),
+            ("🇬🇧 UK", eq.equivalents.UK),
+            ("🇪🇺 EU", eq.equivalents.EU),
+            ("🇨🇳 CN", eq.equivalents.CN),
+            ("🇧🇩 BD", eq.equivalents.BD),
+            ("🇸🇬 SG", eq.equivalents.SG)
+        ]
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("7-Country Equivalents", systemImage: "globe.asia.australia.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(DoseTheme.accent)
+                Spacer()
+                Text("INN: \(eq.whoInnName.capitalized)")
+                    .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                    .foregroundStyle(DoseTheme.secondaryInk)
+            }
+
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 6)], spacing: 6) {
+                ForEach(rows, id: \.0) { flagCode, brand in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(flagCode)
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(DoseTheme.secondaryInk)
+                        Text(brand ?? "—")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(DoseTheme.ink)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(DoseTheme.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+            }
+        }
+        .padding(12)
+        .background(DoseTheme.softMint.opacity(0.65), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func inlineVerdictAndVoiceBar(alert: ReconciliationAlert) -> some View {
+        let isCritical = alert.severity == .critical
+        let isSpeaking = viewModel.isSpeakingAlertId == alert.id
+        let isLoadingAudio = viewModel.isLoadingAudioForAlertId == alert.id
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: isCritical ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(isCritical ? DoseTheme.danger : DoseTheme.warningAmber)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(alert.title)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(isCritical ? DoseTheme.danger : DoseTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if viewModel.cumulativeAcetaminophenMg > 0 {
+                        Text("Combined: \(Int(viewModel.cumulativeAcetaminophenMg).formatted()) / \(Int(viewModel.acetaminophenCeilingMg).formatted()) mg/day")
+                            .font(.system(.caption, design: .monospaced).weight(.bold))
+                            .monospacedDigit()
+                            .foregroundStyle(viewModel.cumulativeAcetaminophenMg > viewModel.acetaminophenCeilingMg ? DoseTheme.danger : DoseTheme.accent)
+                    }
+                }
+            }
+
+            // 5-Language TTS Instruction Controls right beneath Image 1 vs Image 2
+            GlassSegments(
+                options: CaregiverLanguage.allCases,
+                selection: $viewModel.selectedAudioLanguage,
+                height: 36,
+                style: DosePiecesStyle.segmentsCompact
+            ) { lang in
+                switch lang {
+                case .english: return "EN"
+                case .spanish: return "ES"
+                case .chinese: return "中文"
+                case .bengali: return "বাংলা"
+                case .vietnamese: return "VI"
+                }
+            }
+
+            Button {
+                Task { await viewModel.toggleCaregiverAudio(for: alert) }
+            } label: {
+                HStack(spacing: 8) {
+                    if isLoadingAudio {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: isSpeaking ? "stop.fill" : "speaker.wave.2.fill")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    Text(
+                        isLoadingAudio
+                            ? "Preparing audio…"
+                            : (isSpeaking ? "Stop voice guidance" : "Listen in \(viewModel.selectedAudioLanguage.nativeDisplayName)")
+                    )
+                    .font(.subheadline.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.elastic(isSpeaking ? DosePiecesStyle.dangerButton : DosePiecesStyle.primaryButton))
+            .disabled(isLoadingAudio)
+        }
+        .padding(12)
+        .background(
+            isCritical ? DoseTheme.softCrimson : DoseTheme.softAmber,
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
     }
 }
 

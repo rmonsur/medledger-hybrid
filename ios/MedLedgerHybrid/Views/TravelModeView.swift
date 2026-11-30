@@ -27,6 +27,7 @@ public struct TravelModeView: View {
         ScrollView {
             VStack(spacing: 20) {
                 countrySelectorHeader
+                DualPrescriptionCompareCard(viewModel: viewModel, mode: .travel)
                 scenarioActionCard
 
                 if !viewModel.medications.isEmpty {

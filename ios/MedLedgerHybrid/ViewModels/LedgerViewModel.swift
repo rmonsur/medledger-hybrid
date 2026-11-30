@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import SwiftUI
 import UIKit
 
@@ -180,6 +181,16 @@ public struct SandboxDosageResult: Sendable {
     public let summary: String
 }
 
+public struct CapturedSlotPreview: Identifiable {
+    public let id: Int
+    public let slotNumber: Int
+    public let image: UIImage
+    public let brandTitle: String
+    public let doseSummary: String
+    public let regionTag: String?
+    public let redactedCount: Int
+}
+
 @MainActor
 @Observable
 public final class LedgerViewModel {
@@ -191,7 +202,13 @@ public final class LedgerViewModel {
     public var travelSearchQuery: String = ""
     public var lastTravelSummary: String?
     public var airplaneMode: Bool = false
+    public private(set) var isDeviceNetworkOffline: Bool = false
     public var activeLedgerId: String = "post-discharge-2026"
+
+    // MARK: - Side-by-Side 2-Photo Juxtaposition State (Image 1 vs. Image 2)
+    public var slot1Preview: CapturedSlotPreview?
+    public var slot2Preview: CapturedSlotPreview?
+    public var activeCaptureSlot: Int = 1
     public var syncRoomCode: String = "MED-2026"
     public var showDisclaimerSheet: Bool = false
     public var showSyncRoomSheet: Bool = false
@@ -253,6 +270,8 @@ public final class LedgerViewModel {
     private let router = HybridAIRouter.shared
 
     private var didBootstrap = false
+    private let pathMonitor = NWPathMonitor()
+    private let pathMonitorQueue = DispatchQueue(label: "com.medledger.network.monitor")
 
     public init() {
         self.bundledFixtures = Self.loadBundledFixtures()
@@ -353,8 +372,27 @@ public final class LedgerViewModel {
     public func bootstrap() async {
         guard !didBootstrap else { return }
         didBootstrap = true
+        startNetworkPathMonitoring()
         await firebaseManager.bootstrapSessionAndRemoteConfig(airplaneMode: airplaneMode)
         connectSyncRoomListeners(roomCode: syncRoomCode)
+    }
+
+    private func startNetworkPathMonitoring() {
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let offline = path.status != .satisfied
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let wasOffline = self.isDeviceNetworkOffline
+                self.isDeviceNetworkOffline = offline
+                if offline && !self.airplaneMode {
+                    self.airplaneMode = true
+                    self.scanStatusBanner = "Wi-Fi disconnected — Blackout Mode active (0 B network, all checks stay on-device)."
+                } else if !offline && wasOffline && self.activeUseCase != .disaster {
+                    self.scanStatusBanner = "Network restored — tap Offline toggle when ready to flush local queue."
+                }
+            }
+        }
+        pathMonitor.start(queue: pathMonitorQueue)
     }
 
     public func updateSyncRoomCode(_ rawCode: String) {
@@ -477,6 +515,116 @@ public final class LedgerViewModel {
         }
     }
 
+    /// Resolves 7-jurisdiction global equivalents for Image 2 (or the newest international bottle) in Travel Mode.
+    public var latestTravelEquivalents: InternationalBrandLookupResult? {
+        if let brand2 = slot2Preview?.brandTitle,
+           let direct = verifier.lookupOfflineInternationalBrand(brand2) {
+            return direct
+        }
+        for item in medications.reversed() {
+            if let match = verifier.lookupOfflineInternationalBrand(item.brandName) {
+                return match
+            }
+            if let firstGeneric = item.genericIngredients.first?.name,
+               let match = verifier.lookupOfflineInternationalBrand(firstGeneric) {
+                return match
+            }
+        }
+        return nil
+    }
+
+    /// Unified 2-slot capture pipeline: captures/imports a photo into Image 1 or Image 2,
+    /// masks PII locally on-device via Apple Vision, updates juxtaposed previews, and auto-advances 1 -> 2.
+    public func captureImage(_ image: UIImage, intoSlot slot: Int, sourceType: MedicationSourceType? = nil) async {
+        guard !isScanning else { return }
+        isScanning = true
+        let resolvedSource: MedicationSourceType = sourceType ?? (slot == 1 ? .discharge : .bottle)
+        selectedSourceType = resolvedSource
+        originalImage = image
+        defer { isScanning = false }
+
+        let redaction = await piiFirewall.redactImage(
+            image,
+            fallbackOcrText: nil,
+            fallbackRegions: []
+        )
+
+        let beforeIds = Set(medications.map(\.id))
+        await completePipelineAfterRedaction(
+            redaction: redaction,
+            sourceType: resolvedSource,
+            appendToLedger: true,
+            statusPrefix: "Image \(slot)"
+        )
+
+        let previewImg = redactedImage ?? image
+        let newlyAdded = medications.last(where: { !beforeIds.contains($0.id) }) ?? medications.last
+        let summaryText: String
+        if let added = newlyAdded, !added.ingredientDailyTotals.isEmpty {
+            summaryText = added.ingredientDailyTotals.keys.sorted().map { key in
+                "\(key.capitalized) \(Int(added.ingredientDailyTotals[key] ?? 0).formatted()) mg/day"
+            }.joined(separator: " · ")
+        } else if lowLegibilityRefusalBanner != nil {
+            summaryText = "Unreadable — retake closer"
+        } else {
+            summaryText = "Verify dose with pharmacist"
+        }
+
+        let slotPreview = CapturedSlotPreview(
+            id: slot,
+            slotNumber: slot,
+            image: previewImg,
+            brandTitle: newlyAdded?.brandName ?? "Captured label \(slot)",
+            doseSummary: summaryText,
+            regionTag: newlyAdded?.originRegion?.uppercased() ?? (slot == 2 && activeUseCase == .travel ? selectedTravelCountry.rawValue : nil),
+            redactedCount: redaction.redactedFieldTypes.count
+        )
+
+        if slot == 1 {
+            slot1Preview = slotPreview
+            if lowLegibilityRefusalBanner == nil {
+                activeCaptureSlot = 2
+            }
+        } else {
+            slot2Preview = slotPreview
+        }
+
+        if criticalAlertCount > 0 {
+            DoseHaptics.error()
+            DoseAccessibility.announce("Image \(slot) compared. \(criticalAlertCount) critical medication conflict found.")
+        } else {
+            DoseHaptics.success()
+        }
+    }
+
+    /// Helper to render a masked fixture thumbnail for Image 1 / Image 2 juxtaposition slots.
+    private func makeSlotPreview(
+        slot: Int,
+        fixtureId: String,
+        brandTitle: String,
+        doseSummary: String,
+        regionTag: String?
+    ) -> CapturedSlotPreview? {
+        guard let fixture = bundledFixtures.first(where: { $0.id == fixtureId }) else { return nil }
+        let baseImg = Self.loadFixtureImage(for: fixture)
+        let rendered: UIImage
+        if let data = PIIFirewall.renderRedactedBitmap(image: baseImg, regions: fixture.piiRegions),
+           let masked = UIImage(data: data) {
+            rendered = masked
+        } else {
+            rendered = baseImg
+        }
+        return CapturedSlotPreview(
+            id: slot,
+            slotNumber: slot,
+            image: rendered,
+            brandTitle: brandTitle,
+            doseSummary: doseSummary,
+            regionTag: regionTag,
+            redactedCount: fixture.piiRegions.count
+        )
+    }
+
     /// Runs a zero-connectivity Disaster & Blackout relief shelter reconciliation offline (`0 B` network):
     /// checks a displaced patient's chronic Coumadin 5 mg against donated EU Doliprane, India Combiflam, and SG/UK Cardiprin.
     public func runDisasterBlackoutScenario() async {
@@ -506,6 +654,21 @@ public final class LedgerViewModel {
         )
 
         scanStatusBanner = "Blackout Mode (0 B network): caught \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg daily acetaminophen + Warfarin bleeding risk across donated relief packs."
+        slot1Preview = makeSlotPreview(
+            slot: 1,
+            fixtureId: "fixture-discharge-sheet",
+            brandTitle: "Coumadin 5 mg (Chronic Rx)",
+            doseSummary: "Warfarin Sodium 5 mg/day",
+            regionTag: "CHRONIC"
+        )
+        slot2Preview = makeSlotPreview(
+            slot: 2,
+            fixtureId: "fixture-sg-panadol-cardiprin",
+            brandTitle: "EU Doliprane + IN Combiflam + Cardiprin",
+            doseSummary: "5,300 mg APAP + Aspirin/NSAID",
+            regionTag: "RELIEF KIT"
+        )
+        activeCaptureSlot = 2
 
         if criticalAlertCount > 0 {
             DoseHaptics.error()
@@ -626,6 +789,56 @@ public final class LedgerViewModel {
             DoseHaptics.success()
         }
 
+        // Populate Image 1 (Home Rx) vs Image 2 (Foreign Pharmacy Pack) juxtaposition previews
+        slot1Preview = makeSlotPreview(
+            slot: 1,
+            fixtureId: "fixture-norco-5-325",
+            brandTitle: (country == .eu || country == .sg) ? "US Norco + Coumadin" : "US Norco 5/325 mg",
+            doseSummary: "Acetaminophen 1,300 mg/day",
+            regionTag: "US HOME"
+        )
+        let travelSlot2FixtureId: String
+        let travelSlot2Brand: String
+        let travelSlot2Dose: String
+        switch country {
+        case .bd:
+            travelSlot2FixtureId = "fixture-bd-napa-extend"
+            travelSlot2Brand = "Napa Extend 665 mg"
+            travelSlot2Dose = "Paracetamol 3,990 mg/day"
+        case .india:
+            travelSlot2FixtureId = "fixture-bd-napa-extend"
+            travelSlot2Brand = "Dolo 650 + Combiflam"
+            travelSlot2Dose = "Paracetamol 3,900 mg + NSAID"
+        case .uk:
+            travelSlot2FixtureId = "fixture-tylenol-500"
+            travelSlot2Brand = "Co-codamol 8/500 mg"
+            travelSlot2Dose = "4,000 mg APAP + Codeine"
+        case .eu:
+            travelSlot2FixtureId = "fixture-sg-panadol-cardiprin"
+            travelSlot2Brand = "Doliprane 1000 + Aspirin"
+            travelSlot2Dose = "4,000 mg APAP + 100 mg ASA"
+        case .cn:
+            travelSlot2FixtureId = "fixture-bd-napa-extend"
+            travelSlot2Brand = "泰诺 650 + 999感冒灵"
+            travelSlot2Dose = "对乙酰氨基酚 4,500 mg/day"
+        case .sg:
+            travelSlot2FixtureId = "fixture-sg-panadol-cardiprin"
+            travelSlot2Brand = "Panadol Extra + Cardiprin"
+            travelSlot2Dose = "4,000 mg APAP + 100 mg ASA"
+        case .us:
+            travelSlot2FixtureId = "fixture-tylenol-500"
+            travelSlot2Brand = "Tylenol 500 mg"
+            travelSlot2Dose = "Acetaminophen 4,000 mg/day"
+        }
+        slot2Preview = makeSlotPreview(
+            slot: 2,
+            fixtureId: travelSlot2FixtureId,
+            brandTitle: travelSlot2Brand,
+            doseSummary: travelSlot2Dose,
+            regionTag: country.rawValue
+        )
+        activeCaptureSlot = 2
+
         if openLedger {
             selectedTab = .ledger
         }
@@ -741,6 +954,22 @@ public final class LedgerViewModel {
             await scanFixture(fixture, appendToLedger: true)
         }
 
+        slot1Preview = makeSlotPreview(
+            slot: 1,
+            fixtureId: "fixture-norco-5-325",
+            brandTitle: "Norco 5/325 mg (Discharge)",
+            doseSummary: "Acetaminophen 1,300 mg/day",
+            regionTag: "US RX"
+        )
+        slot2Preview = makeSlotPreview(
+            slot: 2,
+            fixtureId: "fixture-tylenol-500",
+            brandTitle: "Tylenol 500 mg (Home)",
+            doseSummary: "Acetaminophen 4,000 mg/day",
+            regionTag: "US OTC"
+        )
+        activeCaptureSlot = 2
+
         scanStatusBanner = "Caught 5,300 mg/day acetaminophen overlap (daily limit \(Int(acetaminophenCeilingMg).formatted()) mg) · 0 B personal data sent."
         if criticalAlertCount > 0 {
             DoseHaptics.error()
@@ -772,6 +1001,22 @@ public final class LedgerViewModel {
         for fixture in suite {
             await scanFixture(fixture, appendToLedger: true)
         }
+
+        slot1Preview = makeSlotPreview(
+            slot: 1,
+            fixtureId: "fixture-discharge-sheet",
+            brandTitle: "Discharge Summary (4 Rx)",
+            doseSummary: "Norco · Coumadin · Statin",
+            regionTag: "DISCHARGE"
+        )
+        slot2Preview = makeSlotPreview(
+            slot: 2,
+            fixtureId: "fixture-aspirin-lipitor",
+            brandTitle: "Home Cabinet Bottles",
+            doseSummary: "Tylenol · Advil · Aspirin · Lipitor",
+            regionTag: "CABINET"
+        )
+        activeCaptureSlot = 2
 
         scanStatusBanner = "Checked all 5 labels — found \(alerts.count) safety alert\(alerts.count == 1 ? "" : "s") locally."
         if criticalAlertCount > 0 {
