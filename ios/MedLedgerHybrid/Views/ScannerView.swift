@@ -730,8 +730,9 @@ public struct DualPrescriptionCompareCard: View {
                 .buttonStyle(.elastic(DosePiecesStyle.primaryButton))
                 .disabled(viewModel.isScanning)
 
+                let photoSlotLabel = "Photo \(viewModel.activeCaptureSlot)"
                 PhotosPicker(selection: $pickedPhotoItem, matching: .images) {
-                    Label("Photo \(viewModel.activeCaptureSlot)", systemImage: "photo.on.rectangle")
+                    Label(photoSlotLabel, systemImage: "photo.on.rectangle")
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
