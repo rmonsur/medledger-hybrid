@@ -121,74 +121,44 @@ public struct ElasticButton: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         let motion = PieceMotion(reduceMotion: reduceMotion)
-        let pressed = configuration.isPressed && !cancelled
-        // Reduce Motion: no squash. A label without a surface dims instead; drawn surfaces already darken.
-        let base: CGFloat = pressed && !reduceMotion ? (deep ? squash - 0.03 : squash) : 1
-        let pull = reduceMotion || !pressed ? .zero : banded(translation)
+        let pressed = configuration.isPressed
+        let base: CGFloat = pressed && !reduceMotion ? squash : 1
         surface(configuration.label, pressed: pressed)
             .contentShape(.rect)
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .opacity(isEnabled ? (reduceMotion && pressed && style.fill == nil ? 0.75 : 1) : (style.fill == nil ? 0.45 : 1))
-            .scaleEffect(base, anchor: anchor)
-            // Stretched along the pull and thinned across it, keeping its area, so it reads as pulled rather than moved.
-            .pieceStretch(motion.stretch(pull: pull, limit: 0.1, reach: 12))
-            .offset(x: pull.width * 0.5, y: pull.height * 0.5)
-            .animation(pressed ? motion.press : release(motion), value: pressed)
-            // The deepen is still part of the press, so it never bounces under the finger: unhurried, with no overshoot.
-            .animation(motion.value, value: deep)
-            .simultaneousGesture(tracker)
+            .opacity(isEnabled ? (reduceMotion && pressed && style.fill == nil ? 0.75 : 1) : (style.fill == nil ? 0.45 : 0.6))
+            .scaleEffect(base)
+            .animation(pressed ? motion.press : motion.release, value: pressed)
             .onChange(of: configuration.isPressed) { _, isPressed in
-                down = isPressed
-                holdTask?.cancel()
                 if isPressed {
-                    // A new press. A gesture the system cancelled (a scroll took over) never ran onEnded, so start clean.
-                    // A finger coming back inside while still past the cancel distance stays cancelled, so it doesn't
-                    // press again for a frame and cancel with a second haptic.
-                    if hypot(translation.width, translation.height) <= 44 {
-                        cancelled = false
-                        energy = 0
-                        translation = .zero
-                    }
                     pressTicks += 1
-                    holdTask = Task {
-                        try? await Task.sleep(for: .milliseconds(350))
-                        guard !Task.isCancelled, down, !cancelled else { return }
-                        deep = true
-                        deepTicks += 1
-                    }
-                } else {
-                    deep = false
                 }
             }
             .sensoryFeedback(.impact(flexibility: .solid, intensity: 0.7), trigger: pressTicks) { _, _ in haptics && isEnabled }
-            .sensoryFeedback(.impact(flexibility: .soft), trigger: deepTicks) { _, _ in haptics && isEnabled }
-            .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: cancelTicks) { _, _ in haptics && isEnabled }
     }
 
-    /// Draws the optional liquid glass surface: tinted with the fill (clear for `.clear` and while disabled), ink, a
-    /// darken that deepens with the hold, and a lift that flattens under the finger. The glass doesn't swell under the
-    /// press on its own: the squash is this style's press.
+    /// Clean, scroll-safe button surface with zero DragGesture or offscreen glass contention inside ScrollViews.
     @ViewBuilder
     private func surface(_ label: Configuration.Label, pressed: Bool) -> some View {
         if let fill = style.fill {
             let shape = style.radius.map { AnyShape(RoundedRectangle(cornerRadius: $0, style: .continuous)) } ?? AnyShape(Capsule())
             let lift = style.depth && isEnabled
-            let strength = colorScheme == .dark ? 0.42 : 0.12
-            PieceLiquidGroup(lift: false) {
-                label
-                    .font(.body.weight(.semibold))
-                    .fontWeight(.semibold)
-                    .lineLimit(1)
-                    .foregroundStyle(isEnabled ? style.ink : Style.HouseColor.muted)
-                    .padding(.horizontal, style.padding)
-                    .frame(minHeight: style.height)
-                    // Press darkens the glass; the hold deepens it.
-                    .background(Style.HouseColor.ink.opacity(pressed ? (deep ? 0.16 : 0.09) : 0), in: shape)
-                    .pieceLiquid(shape, tint: isEnabled && fill != .clear ? fill : nil, interactive: false)
-                    .contentShape(shape)
-            }
-            // The style's own lift in place of the group's, so it can press flat under the finger.
-            .shadow(color: .black.opacity(lift ? strength * (pressed ? 0.3 : 1) : 0), radius: pressed ? 3 : 16, y: pressed ? 1 : 8)
+            let strength = colorScheme == .dark ? 0.35 : 0.14
+            label
+                .font(.body.weight(.semibold))
+                .fontWeight(.semibold)
+                .lineLimit(1)
+                .foregroundStyle(isEnabled ? style.ink : Style.HouseColor.muted)
+                .padding(.horizontal, style.padding)
+                .frame(minHeight: style.height)
+                .background {
+                    shape.fill(fill == .clear ? Color.clear : fill)
+                }
+                .overlay {
+                    shape.fill(Style.HouseColor.ink.opacity(pressed ? 0.12 : 0))
+                }
+                .clipShape(shape)
+                .contentShape(shape)
+                .shadow(color: .black.opacity(lift ? strength * (pressed ? 0.3 : 1) : 0), radius: pressed ? 2 : 10, y: pressed ? 1 : 4)
         } else {
             label
         }

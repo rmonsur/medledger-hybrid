@@ -123,32 +123,57 @@ public struct GlassSurface: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        let motion = PieceMotion(reduceMotion: reduceMotion)
-        SwiftUI.Group {
-            switch shape {
-            case .capsule: surface(content, in: Capsule())
-            case .circle: surface(content, in: Circle())
-            case .rect(let radius): surface(content, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            case .concentric(let minimum):
-                #if compiler(>=6.2)
-                if #available(iOS 26, *) {
-                    surface(content, in: ConcentricRectangle(corners: .concentric(minimum: .fixed(minimum))))
-                } else {
-                    surface(content, in: RoundedRectangle(cornerRadius: minimum, style: .continuous))
+        // Fast hardware-accelerated card path for static solid cards inside ScrollViews
+        // (avoids per-frame Liquid Glass refraction and DragGesture contention on iPhone SE).
+        if !interactive, let solidFill = style.solidFill {
+            let lift = colorScheme == .dark ? 0.0 : style.shadow * 0.85
+            SwiftUI.Group {
+                switch shape {
+                case .capsule:
+                    content
+                        .background(tint ?? solidFill, in: Capsule())
+                        .shadow(color: .black.opacity(lift), radius: 10, y: 4)
+                case .circle:
+                    content
+                        .background(tint ?? solidFill, in: Circle())
+                        .shadow(color: .black.opacity(lift), radius: 10, y: 4)
+                case .rect(let radius):
+                    content
+                        .background(tint ?? solidFill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+                        .shadow(color: .black.opacity(lift), radius: 10, y: 4)
+                case .concentric(let minimum):
+                    content
+                        .background(tint ?? solidFill, in: RoundedRectangle(cornerRadius: minimum, style: .continuous))
+                        .shadow(color: .black.opacity(lift), radius: 10, y: 4)
                 }
-                #else
-                surface(content, in: RoundedRectangle(cornerRadius: minimum, style: .continuous))
-                #endif
             }
+            .opacity(isEnabled ? 1 : style.disabledOpacity)
+        } else {
+            let motion = PieceMotion(reduceMotion: reduceMotion)
+            SwiftUI.Group {
+                switch shape {
+                case .capsule: surface(content, in: Capsule())
+                case .circle: surface(content, in: Circle())
+                case .rect(let radius): surface(content, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+                case .concentric(let minimum):
+                    #if compiler(>=6.2)
+                    if #available(iOS 26, *) {
+                        surface(content, in: ConcentricRectangle(corners: .concentric(minimum: .fixed(minimum))))
+                    } else {
+                        surface(content, in: RoundedRectangle(cornerRadius: minimum, style: .continuous))
+                    }
+                    #else
+                    surface(content, in: RoundedRectangle(cornerRadius: minimum, style: .continuous))
+                    #endif
+                }
+            }
+            .opacity(isEnabled ? 1 : style.disabledOpacity)
+            .saturation(isEnabled ? 1 : 0.2)
+            .animation(motion.morph, value: isEnabled)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .simultaneousGesture(pressTracker, including: interactive && isEnabled && !usesGlass ? .all : .subviews)
+            .sensoryFeedback(.impact(weight: SensoryFeedback.Weight.light), trigger: presses)
         }
-        // Disabled: faded and desaturated, and the press response goes quiet.
-        .opacity(isEnabled ? 1 : style.disabledOpacity)
-        .saturation(isEnabled ? 1 : 0.2)
-        .animation(motion.morph, value: isEnabled)
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-        // Interactive glass owns the press on iOS 26, so the tracker (and its haptic) runs only for the fallback.
-        .simultaneousGesture(pressTracker, including: interactive && isEnabled && !usesGlass ? .all : .subviews)
-        .sensoryFeedback(.impact(weight: SensoryFeedback.Weight.light), trigger: presses)
     }
 
     /// Real Liquid Glass: built with the iOS 26 SDK, running on iOS 26, without Reduce Transparency. The liquid

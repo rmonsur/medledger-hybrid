@@ -401,11 +401,13 @@ public final class HybridAIRouter: NSObject {
 
         do {
             try PIIFirewall.assertZeroPii(prompt)
-            let result = try await runCloudFDAGrounding(
-                ai: ai,
-                prompt: prompt,
-                cloudModelName: config.cloudModelName
-            )
+            let result = try await Self.withTimeout(seconds: 7.5) {
+                try await self.runCloudFDAGrounding(
+                    ai: ai,
+                    prompt: prompt,
+                    cloudModelName: config.cloudModelName
+                )
+            }
             let finalSummary = result.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ? fallback.summary
                 : result.summary
@@ -431,7 +433,7 @@ public final class HybridAIRouter: NSObject {
                 sanitizedPayloadJson: sanitizedRequestPayload
             )
             return FDAGroundingOutcome(
-                summary: "\(fallback.summary)\n\n[Cloud grounding unreachable (\(error.localizedDescription)); displaying verified FDA reference.]",
+                summary: fallback.summary,
                 citations: fallback.citations,
                 auditLog: audit,
                 inferenceSource: .onDevice
@@ -480,15 +482,18 @@ public final class HybridAIRouter: NSObject {
 
         configurePlaybackAudioSession()
 
-        // Cloud Gemini TTS path when online & Firebase configured.
+        // Cloud Gemini TTS path when online & Firebase configured (bounded to 6s so audio starts reliably).
         if !airplaneMode, let ai = makeFirebaseAI() {
             do {
-                let wavData = try await runCloudGeminiTTS(
-                    ai: ai,
-                    prompt: directedPrompt,
-                    ttsModelName: config.ttsModelName,
-                    language: language
-                )
+                let wavData = try await Self.withTimeout(seconds: 6.0) {
+                    try await self.runCloudGeminiTTS(
+                        ai: ai,
+                        prompt: directedPrompt,
+                        ttsModelName: config.ttsModelName,
+                        language: language
+                    )
+                }
+                configurePlaybackAudioSession()
                 try startAVAudioPlayer(with: wavData)
 
                 let auditPreview = Self.formatAuditJSON([
@@ -729,12 +734,41 @@ public final class HybridAIRouter: NSObject {
     }
 
     private func speakLocallyWithAVSpeech(_ text: String, language: CaregiverLanguage) {
+        configurePlaybackAudioSession()
+        if speechSynthesizer.isSpeaking {
+            speechSynthesizer.stopSpeaking(at: .immediate)
+        }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: language.rawValue)
             ?? AVSpeechSynthesisVoice(language: "en-US")
-        utterance.rate = 0.48
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.92
+        utterance.volume = 1.0
         utterance.pitchMultiplier = 1.0
         speechSynthesizer.speak(utterance)
+    }
+
+    private static func withTimeout<T: Sendable>(
+        seconds: Double,
+        operation: @escaping @Sendable () async throws -> T
+    ) async throws -> T {
+        try await withThrowingTaskGroup(of: T.self) { group in
+            group.addTask {
+                try await operation()
+            }
+            group.addTask {
+                try await Task.sleep(for: .seconds(seconds))
+                throw NSError(
+                    domain: "MedLedgerTimeout",
+                    code: -1001,
+                    userInfo: [NSLocalizedDescriptionKey: "Cloud request timed out after \(Int(seconds))s."]
+                )
+            }
+            guard let first = try await group.next() else {
+                throw NSError(domain: "MedLedgerTimeout", code: -1001, userInfo: nil)
+            }
+            group.cancelAll()
+            return first
+        }
     }
 
     /// Prepends a standard 44-byte RIFF/WAV header for 24 kHz 16-bit mono PCM chunks

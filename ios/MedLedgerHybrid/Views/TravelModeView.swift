@@ -48,13 +48,14 @@ public struct TravelModeView: View {
     // MARK: - 7-Jurisdiction Compact Scrollable Selector (Fits 375pt iPhone SE cleanly)
 
     private var countrySelectorHeader: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Compare foreign pharmacy packs offline")
-                    .font(.headline)
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Compare foreign packs offline")
+                    .font(.title3.weight(.bold))
                     .foregroundStyle(DoseTheme.ink)
-                Text("Resolves WHO INN generic names across 7 jurisdictions (US, IN, UK, EU, CN, BD & SG) in under 1 ms with 0 B network egress.")
-                    .font(.caption)
+                Text("Match active molecules across 7 countries in under 1 ms.")
+                    .font(.subheadline)
+                    .lineSpacing(3)
                     .foregroundStyle(DoseTheme.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -69,10 +70,10 @@ public struct TravelModeView: View {
                             }
                         } label: {
                             Text(country.segmentLabel)
-                                .font(.caption.weight(.bold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(isSelected ? .white : DoseTheme.ink)
-                                .padding(.horizontal, 12)
-                                .frame(height: 36)
+                                .padding(.horizontal, 14)
+                                .frame(height: 40)
                                 .background(
                                     isSelected ? DoseTheme.accentSolid : DoseTheme.surface,
                                     in: Capsule()
@@ -95,75 +96,65 @@ public struct TravelModeView: View {
         }
     }
 
-    // MARK: - Selected Country Overlap Scenario Card (MotionCard + ElasticButton)
+    // MARK: - Selected Country Overlap Scenario Card (Scroll-Safe Flat Dose Card)
 
     private var scenarioActionCard: some View {
         let country = viewModel.selectedTravelCountry
-        return MotionCard(
-            maxAngle: reduceMotion ? 0 : 4,
-            cornerRadius: DoseTheme.outerRadius,
-            attitude: .zero,
-            style: .init(
-                fill: DoseTheme.surface,
-                foreground: DoseTheme.ink,
-                sheen: reduceMotion ? 0 : 0.14,
-                shadowOpacity: 0.08,
-                pressScale: reduceMotion ? 1.0 : 0.99
-            )
-        ) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .center) {
-                    Label("\(country.countryName) ↔ U.S. check", systemImage: "globe.asia.australia.fill")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(DoseTheme.accent)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(DoseTheme.softMint, in: Capsule())
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .center) {
+                Label("\(country.countryName) ↔ U.S.", systemImage: "globe.asia.australia.fill")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(DoseTheme.accent)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6)
+                    .background(DoseTheme.softMint, in: Capsule())
 
-                    Spacer()
+                Spacer()
 
-                    Text("Offline RxNorm")
-                        .font(.system(.caption2, design: .monospaced).weight(.semibold))
-                        .foregroundStyle(DoseTheme.secondaryInk)
-                }
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(country.scenarioHeadline)
-                        .font(.headline)
-                        .foregroundStyle(DoseTheme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    Text(country.scenarioDetail)
-                        .font(.caption.weight(.regular))
-                        .foregroundStyle(DoseTheme.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Button {
-                    Task {
-                        await viewModel.runTravelDemo(country: country, openLedger: false)
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        if viewModel.isScanning {
-                            ProgressView().tint(.white)
-                        } else {
-                            Image(systemName: "play.fill")
-                                .font(.caption.bold())
-                        }
-                        Text(country.runButtonTitle)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.elastic(DosePiecesStyle.primaryButton))
-                .disabled(viewModel.isScanning)
+                Text("Offline")
+                    .font(.system(.footnote, design: .monospaced).weight(.semibold))
+                    .foregroundStyle(DoseTheme.secondaryInk)
             }
-            .padding(18)
-            .overlay(
-                RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
-                    .strokeBorder(DoseTheme.borderSubtle, lineWidth: 1)
-            )
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(country.scenarioHeadline)
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(DoseTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text(country.scenarioDetail)
+                    .font(.subheadline)
+                    .lineSpacing(3)
+                    .foregroundStyle(DoseTheme.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Button {
+                Task {
+                    await viewModel.runTravelDemo(country: country, openLedger: false)
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    if viewModel.isScanning {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "play.fill")
+                            .font(.subheadline.bold())
+                    }
+                    Text(country.runButtonTitle)
+                        .font(.headline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.elastic(DosePiecesStyle.primaryButton))
+            .disabled(viewModel.isScanning)
         }
+        .padding(20)
+        .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous))
+        .doseCardBorder(cornerRadius: DoseTheme.outerRadius)
+        .shadow(color: DoseTheme.cardShadow, radius: 10, y: 4)
     }
 
     // MARK: - Live Cross-Border Result Card (GlassSurface + Odometer + Hold CTA)

@@ -15,6 +15,8 @@ describe('Editorial SPA routes & complete database integrity', () => {
     expect(resolveAppRoute('/jurisdictions')).toBe('/jurisdictions');
     expect(resolveAppRoute('/jurisdictions/')).toBe('/jurisdictions');
     expect(resolveAppRoute('/for-pros')).toBe('/for-pros');
+    expect(resolveAppRoute('/privacy')).toBe('/privacy');
+    expect(resolveAppRoute('/privacy/')).toBe('/privacy');
     expect(resolveAppRoute('/faq')).toBe('/faq');
     expect(resolveAppRoute('/unknown-path')).toBe('/');
   });

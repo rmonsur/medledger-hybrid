@@ -4,12 +4,12 @@ import { Button } from '@/components/affectui';
 import { ArchitectureModal } from '@/components/ArchitectureModal';
 import { BenchmarkModal } from '@/components/BenchmarkModal';
 import { DeviceSyncModal } from '@/components/DeviceSyncModal';
-import { EgressAuditDrawer } from '@/components/EgressAuditDrawer';
 import { OnboardingHub, type UseCaseId } from '@/components/OnboardingHub';
 import { FaqPage } from '@/components/pages/FaqPage';
 import { ForProsPage } from '@/components/pages/ForProsPage';
 import { HowItWorksPage } from '@/components/pages/HowItWorksPage';
 import { JurisdictionsPage } from '@/components/pages/JurisdictionsPage';
+import { PrivacyPage } from '@/components/pages/PrivacyPage';
 import type { DoctorsTableChallengeOutcome } from '@/components/RedTeamProofPanel';
 import {
   ScannerPanel,
@@ -136,10 +136,8 @@ export function App(): React.ReactElement {
   const [scanningLabel, setScanningLabel] = useState<string | undefined>(undefined);
   const [isRunningFlagship, setIsRunningFlagship] = useState(false);
   const [scanSequenceKey, setScanSequenceKey] = useState(0);
-  const [wirePulseKey, setWirePulseKey] = useState(0);
   const [glareMerged, setGlareMerged] = useState(false);
 
-  const [auditDrawerOpen, setAuditDrawerOpen] = useState(false);
   const [benchmarkModalOpen, setBenchmarkModalOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [architectureModalOpen, setArchitectureModalOpen] = useState(false);
@@ -263,7 +261,6 @@ export function App(): React.ReactElement {
       ledgerStore.saveAuditLogsLocally(next);
       return next;
     });
-    setWirePulseKey((k) => k + 1);
   }, []);
 
   const runDeterministicReconcile = useCallback(
@@ -983,6 +980,10 @@ export function App(): React.ReactElement {
   };
 
   const handleSelectUseCase = (useCase: UseCaseId) => {
+    if (useCase === 'AUDIT') {
+      handleNavigateRoute('/privacy');
+      return;
+    }
     if (activeRoute !== '/') {
       handleNavigateRoute('/');
     }
@@ -990,30 +991,20 @@ export function App(): React.ReactElement {
     setStatusBanner(null);
 
     if (useCase === 'DISCHARGE') {
-      setAuditDrawerOpen(false);
       void handleRunFlagshipDemo();
       return;
     }
     if (useCase === 'TRAVEL') {
-      setAuditDrawerOpen(false);
       setTravelCountry('BD');
       void handleRunTravelDemo('BD');
       return;
     }
-    if (useCase === 'CABINET') {
-      setAuditDrawerOpen(false);
-      void handleLoadAllFixtures();
-      return;
-    }
-    // AUDIT
-    setAuditDrawerOpen(true);
-    void handleRunCandidEdgeCases();
+    void handleLoadAllFixtures();
   };
 
   const handleReturnToOnboarding = () => {
     stopCaregiverAudio();
     setActiveUseCase(null);
-    setAuditDrawerOpen(false);
     setStatusBanner(null);
     handleNavigateRoute('/');
   };
@@ -1021,7 +1012,6 @@ export function App(): React.ReactElement {
   const handleLaunchRegionCheck = (country: TravelCountry) => {
     handleNavigateRoute('/');
     setActiveUseCase('TRAVEL');
-    setAuditDrawerOpen(false);
     setStatusBanner(null);
     setTravelCountry(country);
     void handleRunTravelDemo(country);
@@ -1863,33 +1853,49 @@ export function App(): React.ReactElement {
 
       {/* Active Editorial Page or Warm Morning-Paper Workspace / 1-Page Onboarding Hub */}
       {activeRoute === '/how-it-works' ? (
-        <div className={`flex-1 ${auditDrawerOpen ? 'pb-[440px]' : 'pb-20'}`}>
+        <div className="flex-1 pb-16">
           <HowItWorksPage
             onStartCheck={handleSelectUseCase}
             onNavigate={handleNavigateRoute}
           />
         </div>
       ) : activeRoute === '/jurisdictions' ? (
-        <div className={`flex-1 ${auditDrawerOpen ? 'pb-[440px]' : 'pb-20'}`}>
+        <div className="flex-1 pb-16">
           <JurisdictionsPage onLaunchRegionCheck={handleLaunchRegionCheck} />
         </div>
       ) : activeRoute === '/for-pros' ? (
-        <div className={`flex-1 ${auditDrawerOpen ? 'pb-[440px]' : 'pb-20'}`}>
+        <div className="flex-1 pb-16">
           <ForProsPage
             onStartCheck={handleSelectUseCase}
             onNavigate={handleNavigateRoute}
             onOpenBenchmark={() => setBenchmarkModalOpen(true)}
           />
         </div>
+      ) : activeRoute === '/privacy' ? (
+        <div className="flex-1 pb-16">
+          <PrivacyPage
+            logs={auditLogs}
+            chainVerification={chainVerification}
+            isTamperSimulated={isTamperSimulated}
+            lastInjectionEvidence={lastInjectionEvidence}
+            airplaneMode={airplaneMode}
+            onRunPromptInjectionAttack={handleRunPromptInjectionAttack}
+            onRecordPhiExfilBlocked={handleRecordPhiExfilBlocked}
+            onTriggerTamperTest={handleTriggerTamperTest}
+            onRestoreVerifiedChain={handleRestoreVerifiedChain}
+            onLaunchDoctorsTableChallenge={handleLaunchDoctorsTableChallenge}
+            onOpenBenchmark={() => setBenchmarkModalOpen(true)}
+          />
+        </div>
       ) : activeRoute === '/faq' ? (
-        <div className={`flex-1 ${auditDrawerOpen ? 'pb-[440px]' : 'pb-20'}`}>
+        <div className="flex-1 pb-16">
           <FaqPage
             onStartCheck={handleSelectUseCase}
             onNavigate={handleNavigateRoute}
           />
         </div>
       ) : activeUseCase === null ? (
-        <main className={`flex flex-1 flex-col justify-center ${auditDrawerOpen ? 'pb-[440px]' : 'pb-20'}`}>
+        <main className="flex flex-1 flex-col justify-center pb-12">
           <OnboardingHub
             onSelectUseCase={handleSelectUseCase}
             onNavigate={handleNavigateRoute}
@@ -1897,11 +1903,7 @@ export function App(): React.ReactElement {
           />
         </main>
       ) : (
-        <main
-          className={`mx-auto w-full max-w-[1360px] flex-1 px-5 py-8 sm:px-8 sm:py-10 ${
-            auditDrawerOpen ? 'pb-[440px]' : 'pb-24'
-          }`}
-        >
+        <main className="mx-auto w-full max-w-[1360px] flex-1 px-5 py-8 pb-16 sm:px-8 sm:py-10">
           {/* Quiet Dismissible Feedback Toast */}
           {statusBanner && (
             <div
@@ -2005,11 +2007,7 @@ export function App(): React.ReactElement {
       )}
 
       {/* Site-Wide Relaxed Editorial Footer + Non-Diagnostic Notice (App Store 1.4.2 compliant) */}
-      <footer
-        className={`border-t border-[var(--color-rule)] bg-[var(--color-paper)] ${
-          auditDrawerOpen ? 'hidden' : 'pb-16'
-        }`}
-      >
+      <footer className="border-t border-[var(--color-rule)] bg-[var(--color-paper)]">
         <div className="editorial-container flex flex-col gap-5 py-8 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex max-w-2xl items-start gap-2.5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
             <ShieldCheck
@@ -2089,23 +2087,6 @@ export function App(): React.ReactElement {
           </div>
         </div>
       )}
-
-      {/* Ultra-Calm 44px Docked Privacy & Security Proof Drawer */}
-      <EgressAuditDrawer
-        logs={auditLogs}
-        chainVerification={chainVerification}
-        isTamperSimulated={isTamperSimulated}
-        lastInjectionEvidence={lastInjectionEvidence}
-        isOpen={auditDrawerOpen}
-        onToggle={() => setAuditDrawerOpen((prev) => !prev)}
-        airplaneMode={airplaneMode}
-        pulseKey={wirePulseKey}
-        onRunPromptInjectionAttack={handleRunPromptInjectionAttack}
-        onRecordPhiExfilBlocked={handleRecordPhiExfilBlocked}
-        onTriggerTamperTest={handleTriggerTamperTest}
-        onRestoreVerifiedChain={handleRestoreVerifiedChain}
-        onLaunchDoctorsTableChallenge={handleLaunchDoctorsTableChallenge}
-      />
 
       {/* Tools Modals (1 Click Away from Top Bar) */}
       <BenchmarkModal

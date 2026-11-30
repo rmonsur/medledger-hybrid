@@ -320,9 +320,22 @@ public struct ContentView: View {
         .sheet(isPresented: $viewModel.showSyncRoomSheet) {
             CaregiverSyncRoomSheet(viewModel: viewModel)
         }
+        .sheet(isPresented: $viewModel.showPrivacyAuditSheet) {
+            NavigationStack {
+                EgressAuditDrawer(viewModel: viewModel)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Done") {
+                                viewModel.showPrivacyAuditSheet = false
+                            }
+                            .fontWeight(.semibold)
+                        }
+                    }
+            }
+        }
     }
 
-    // MARK: - iPhone Adaptive TabView Workspace (4 Clean Tabs: Scan · Ledger · Travel · Privacy)
+    // MARK: - iPhone Adaptive TabView Workspace (3 Clean Tabs: Scan · Ledger · Travel)
 
     private var iPhoneWorkspace: some View {
         VStack(spacing: 0) {
@@ -353,14 +366,6 @@ public struct ContentView: View {
                     Label(AppTab.travel.rawValue, systemImage: AppTab.travel.systemImage)
                 }
                 .tag(AppTab.travel)
-
-                NavigationStack {
-                    EgressAuditDrawer(viewModel: viewModel)
-                }
-                .tabItem {
-                    Label(AppTab.egressAudit.rawValue, systemImage: AppTab.egressAudit.systemImage)
-                }
-                .tag(AppTab.egressAudit)
             }
         }
         .background(DoseTheme.paper.ignoresSafeArea())
@@ -424,8 +429,6 @@ public struct ContentView: View {
                         ReconciliationLedgerView(viewModel: viewModel)
                     case .travel:
                         TravelModeView(viewModel: viewModel)
-                    case .egressAudit:
-                        EgressAuditDrawer(viewModel: viewModel)
                     }
                 }
             }
@@ -483,23 +486,21 @@ struct DoseStatusBar: View {
                     Text(
                         viewModel.isScanning
                             ? "Checking…"
-                            : (viewModel.airplaneMode
-                               ? "Offline · 0 B"
-                               : "\(viewModel.totalPiiBytesSent) B private · \(viewModel.deviceTierStatus.prefersOnDevice ? "Local" : "Hybrid")")
+                            : (viewModel.airplaneMode ? "Offline Mode" : "Offline Available")
                     )
-                    .font(.caption.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(
                         viewModel.isTamperSimulationActive
                             ? DoseTheme.danger
                             : (viewModel.airplaneMode ? DoseTheme.warningAmber : DoseTheme.accent)
                     )
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
 
                 Spacer(minLength: 6)
 
-                // Right controls: Compact Room Sync pill + Clean Overflow Menu (44pt accessible hits)
+                // Right controls: Single-line Room Sync pill + Clean Overflow Menu (44pt accessible hits)
                 HStack(spacing: 2) {
                     Button {
                         viewModel.showSyncRoomSheet = true
@@ -512,8 +513,10 @@ struct DoseStatusBar: View {
                             Text(viewModel.syncRoomCode)
                                 .font(.system(.caption, design: .monospaced).weight(.semibold))
                                 .foregroundStyle(DoseTheme.ink)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
-                        .padding(.horizontal, 9)
+                        .padding(.horizontal, 10)
                         .padding(.vertical, 6)
                         .background(DoseTheme.surface, in: Capsule())
                         .overlay(Capsule().strokeBorder(DoseTheme.borderSubtle, lineWidth: 1))
@@ -539,7 +542,7 @@ struct DoseStatusBar: View {
                                 }
                             } label: {
                                 Label(
-                                    viewModel.airplaneMode ? "Turn Off Airplane Mode" : "Enable Airplane Mode (0 B)",
+                                    viewModel.airplaneMode ? "Turn Off Airplane Mode" : "Enable Airplane Mode",
                                     systemImage: viewModel.airplaneMode ? "wifi" : "airplane"
                                 )
                             }
@@ -551,13 +554,13 @@ struct DoseStatusBar: View {
                             }
                         }
 
-                        Section("Status") {
-                            Label(
-                                viewModel.firebaseManager.pendingSyncCount > 0
-                                    ? "Offline queue: \(viewModel.firebaseManager.pendingSyncCount) pending"
-                                    : viewModel.firebaseManager.syncState.rawValue,
-                                systemImage: "externaldrive.badge.checkmark"
-                            )
+                        Section("Privacy & Audit") {
+                            Button {
+                                viewModel.showPrivacyAuditSheet = true
+                            } label: {
+                                Label("Privacy & Audit Proof (0 B PII)", systemImage: "lock.shield")
+                            }
+
                             Button {
                                 viewModel.showDisclaimerSheet = true
                             } label: {

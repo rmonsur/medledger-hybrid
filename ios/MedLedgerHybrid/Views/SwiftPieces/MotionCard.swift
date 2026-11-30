@@ -93,116 +93,37 @@ public struct MotionCard<Content: View>: View {
     }
 
     public var body: some View {
-        let motion = PieceMotion(reduceMotion: reduceMotion)
-        let raw = reduceMotion ? .zero : (attitude ?? CGSize(width: device.roll, height: device.pitch))
-        let anchor = PieceMotion.pressAnchor(touch: touch, in: size)
-        // Pressing settles the card toward flat, as if pushed into the page, and tips it down under the finger by up
-        // to 0.3 of `maxAngle` at an edge. The light and the shadow read the lean like any other tilt.
-        let lean = pressed && !reduceMotion ? CGSize(width: anchor.x - 0.5, height: anchor.y - 0.5) : .zero
-        let tilt = pressed ? CGSize(width: raw.width * 0.5 + lean.width, height: raw.height * 0.5 + lean.height) : raw
-        let magnitude = min(hypot(tilt.width, tilt.height), 1)
         let shape = CardShape(cornerRadius: cornerRadius, notchRadius: style.notchRadius, notchPosition: style.notchPosition)
         let shadow = min(style.shadowOpacity * (colorScheme == .dark ? 3 : 1), 1)
 
-        content
+        let cardView = content
             .fontWeight(.semibold)
             .foregroundStyle(style.foreground)
             .background(style.fill)
-            .overlay {
-                // A fixed light: the sheen moves opposite the tilt, as a reflection would, and a faint shade gathers on the far side.
-                ZStack {
-                    RadialGradient(
-                        colors: [.white.opacity(style.sheen * (0.35 + magnitude * 0.4)), .clear],
-                        center: UnitPoint(x: 0.5 - tilt.width * 0.5, y: 0.3 - tilt.height * 0.5),
-                        startRadius: 0,
-                        endRadius: 260
-                    )
-                    .blendMode(.softLight)
-                    RadialGradient(
-                        colors: [.clear, .black.opacity(style.sheen * magnitude * 0.16)],
-                        center: UnitPoint(x: 0.5 - tilt.width * 0.5, y: 0.3 - tilt.height * 0.5),
-                        startRadius: 120,
-                        endRadius: 420
-                    )
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
             .clipShape(shape)
-            // Reduce Motion: the press dims the card instead of sinking and tipping it.
-            .brightness(pressed && reduceMotion ? (colorScheme == .dark ? 0.1 : -0.08) : 0)
-            // Cast by the card's outline alone, not by everything on it: glass on its face draws in its own layer and
-            // would take the card's shadow as a dark halo.
             .background {
                 shape
                     .fill(style.fill)
                     .shadow(color: .black.opacity(shadow * 0.6), radius: 2, y: 1)
-                    .shadow(color: .black.opacity(shadow), radius: (pressed ? 10 : 20) + magnitude * 10, x: -tilt.width * 14, y: (pressed ? 6 : 14) + tilt.height * 8)
+                    .shadow(color: .black.opacity(shadow), radius: 14, y: 6)
             }
-            .scaleEffect(pressed && !reduceMotion ? style.pressScale : 1, anchor: anchor)
-            .rotation3DEffect(.degrees(-tilt.height * maxAngle), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
-            .rotation3DEffect(.degrees(tilt.width * maxAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
             .saturation(isEnabled ? 1 : 0)
             .opacity(isEnabled ? 1 : 0.55)
             .contentShape(shape)
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .updating($touching) { _, touching, _ in touching = true }
-                    .onChanged { drag in
-                        if !tracking {
-                            tracking = true
-                            pressTick += 1
-                        }
-                        // Pressed while a lift would still count as a tap. Past 10pt the card lets go, and presses
-                        // again if the finger comes back.
-                        let isTap = hypot(drag.translation.width, drag.translation.height) < 10
-                        guard isTap != pressed else { return }
-                        withAnimation(isTap ? motion.press : motion.snap) {
-                            if isTap { touch = drag.startLocation }
-                            pressed = isTap
-                        }
-                    }
-                    .onEnded { drag in
-                        tracking = false
-                        withAnimation(motion.release) { pressed = false }
-                        if let action, hypot(drag.translation.width, drag.translation.height) < 10 { action() }
-                    },
-                isEnabled: isEnabled
-            )
-            .sensoryFeedback(.impact(weight: .light), trigger: pressTick)
-            .onChange(of: touching) { _, isTouching in
-                // A touch the system cancelled (a scroll or an alert took over) never reaches onEnded, so let go here.
-                guard !isTouching else { return }
-                tracking = false
-                if pressed { withAnimation(motion.snap) { pressed = false } }
-            }
-            .onAppear {
-                onScreen = true
-                if attitude == nil && !reduceMotion { device.start() }
-            }
-            .onDisappear {
-                onScreen = false
-                device.stop()
-            }
-            .onChange(of: scenePhase) { _, phase in
-                // Core Motion keeps the sensors on; never run it in the background.
-                if phase == .active && onScreen && attitude == nil && !reduceMotion { device.start() } else { device.stop() }
-            }
-            .onChange(of: reduceMotion) { _, reduce in
-                // The setting can change while the card is on screen: the sensors stop with it and start again after.
-                if reduce {
-                    device.stop()
-                    // The card is already flat. Level the filter too, so turning the setting off later doesn't show
-                    // the last tilt for a frame and then drift flat.
-                    device.roll = 0
-                    device.pitch = 0
-                } else if onScreen && attitude == nil && scenePhase == .active {
-                    device.start()
+
+        Group {
+            if let action {
+                Button(action: action) {
+                    cardView
                 }
+                .buttonStyle(.elastic(squash: reduceMotion ? 1.0 : style.pressScale))
+            } else {
+                // Scroll-safe static surface: never attaches a DragGesture that could block parent ScrollView scrolling.
+                cardView
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(action == nil ? [] : .isButton)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(action == nil ? [] : .isButton)
     }
 }
 

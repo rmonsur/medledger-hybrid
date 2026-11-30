@@ -1,11 +1,10 @@
 import React from 'react';
 import {
   ArrowRight,
+  CheckCircle2,
   ClipboardCheck,
   Globe2,
-  Lock,
   Network,
-  ShieldCheck,
 } from 'lucide-react';
 import {
   Badge,
@@ -26,10 +25,10 @@ export interface OnboardingHubProps {
 }
 
 interface UseCaseCardSpec {
-  id: UseCaseId;
+  id: Exclude<UseCaseId, 'AUDIT'>;
   title: string;
   subtitle: string;
-  concreteLine: string;
+  highlight: string;
   ctaLabel: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean }>;
 }
@@ -37,35 +36,27 @@ interface UseCaseCardSpec {
 const USE_CASE_CARDS: readonly UseCaseCardSpec[] = [
   {
     id: 'DISCHARGE',
-    title: 'Hospital discharge check',
-    subtitle: 'Compare hospital orders against bottles at home.',
-    concreteLine: 'Catches Norco 5/325 + home Tylenol (5,300 / 4,000 mg)',
+    title: 'Hospital discharge',
+    subtitle: 'Compare hospital discharge papers against bottles already at home.',
+    highlight: 'Catches Norco + Tylenol (5,300 / 4,000 mg)',
     ctaLabel: 'Start discharge check',
     icon: ClipboardCheck,
   },
   {
     id: 'TRAVEL',
-    title: 'Travel & cross-border check',
-    subtitle: 'Match pharmacy brands across US, India, UK, EU, China, Bangladesh, and Singapore—even offline.',
-    concreteLine: 'Dolo 650 (IN) · Co-codamol (UK) · Doliprane (EU) · 泰诺/999 (CN) · Napa (BD) · Panadol (SG)',
+    title: 'Travel · 7 countries',
+    subtitle: 'Match foreign pharmacy packs against U.S. orders offline.',
+    highlight: 'US · India · UK · EU · China · BD · Singapore',
     ctaLabel: 'Open travel check',
     icon: Globe2,
   },
   {
     id: 'CABINET',
-    title: 'Full cabinet second opinion',
+    title: 'Full cabinet review',
     subtitle: 'Check every prescription and OTC bottle on the table at once.',
-    concreteLine: 'Interactive conflict map across 5 post-op & cardiac medications',
+    highlight: 'Interactive conflict map across 5 medications',
     ctaLabel: 'Open conflict map',
     icon: Network,
-  },
-  {
-    id: 'AUDIT',
-    title: 'Privacy & safety audit lab',
-    subtitle: 'Verify 0 B personal data, glare refusal, prompt-injection defense & 50-bottle eval.',
-    concreteLine: 'For clinicians, security reviewers & judges',
-    ctaLabel: 'Open safety lab',
-    icon: ShieldCheck,
   },
 ];
 
@@ -77,33 +68,33 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
   return (
     <section
       aria-label="Choose a medication check"
-      className="editorial-container py-12 sm:py-16"
+      className="editorial-container py-14 sm:py-20"
     >
-      {/* Relaxed Editorial Hero Header */}
-      <div className="max-w-[720px]">
+      {/* Calm, Condensed Hero Header */}
+      <div className="max-w-[740px]">
         <Badge
           tone="success"
           size="md"
-          icon={<Lock className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />}
+          icon={<CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />}
         >
-          On-device privacy · 0 B personal data sent
+          Offline Available
         </Badge>
 
         <h2
-          className="mt-5 font-display font-bold tracking-tight text-[var(--color-ink)]"
+          className="mt-6 font-display font-bold tracking-tight text-[var(--color-ink)]"
           style={{ fontSize: 'var(--text-display)', lineHeight: 1.08 }}
         >
           Different labels. Same molecule.
         </h2>
 
-        <p className="mt-4 max-w-[60ch] text-[17px] leading-[1.65] text-[var(--color-ink-muted)] sm:text-[18px]">
-          Catch hidden double doses across hospital discharges and 7 countries offline—with
-          names, birthdates, and bottle photos staying on your device. Pick a check to start.
+        <p className="mt-5 max-w-[56ch] text-[18px] leading-[1.65] text-[var(--color-ink-muted)] sm:text-[19px]">
+          Catch hidden double doses across hospital discharges and 7 countries offline.
+          Names and birthdates stay on your device by default.
         </p>
       </div>
 
-      {/* 4 Serene Task Cards (Airy 2x2 Grid) */}
-      <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+      {/* 3 Spacious Task Cards (Focused, Zero Clutter) */}
+      <div className="mt-12 grid grid-cols-1 gap-7 lg:grid-cols-3">
         {USE_CASE_CARDS.map((card) => {
           const Icon = card.icon;
           return (
@@ -111,13 +102,13 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
               key={card.id}
               as="article"
               interactive
-              className="justify-between p-7 sm:p-8"
+              className="justify-between p-8"
             >
-              <div className="space-y-4">
+              <div className="space-y-5">
                 <CardHeader
                   titleAs="h3"
                   icon={
-                    <span className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
                       <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden={true} />
                     </span>
                   }
@@ -126,7 +117,7 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => onSelectUseCase(card.id)}
-                      className="text-left font-display text-[20px] font-bold leading-snug text-[var(--color-ink)]"
+                      className="text-left font-display text-[21px] font-bold leading-snug text-[var(--color-ink)]"
                     >
                       {card.title}
                     </button>
@@ -135,13 +126,13 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
                 />
 
                 <CardContent>
-                  <p className="rounded-[12px] bg-[var(--color-paper)] px-4 py-3 text-[13.5px] leading-relaxed font-medium text-[var(--color-ink-muted)]">
-                    {card.concreteLine}
+                  <p className="rounded-[12px] bg-[var(--color-paper)] px-4 py-3 text-[14.5px] leading-relaxed font-medium text-[var(--color-ink)]">
+                    {card.highlight}
                   </p>
                 </CardContent>
               </div>
 
-              <CardFooter className="pt-2">
+              <CardFooter className="pt-3">
                 <Button
                   variant="ghost"
                   size="md"
@@ -158,18 +149,18 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
         })}
       </div>
 
-      {/* Relaxed Editorial Explore Strip */}
+      {/* Quiet Editorial Navigation Strip */}
       {onNavigate && (
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--color-rule)] pt-7 text-[15px]">
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--color-rule)] pt-7 text-[15px]">
           <p className="text-[var(--color-ink-muted)]">
-            Works in Airplane Mode · 44 active ingredients &amp; 121 brands offline across 7 jurisdictions.
+            44 active ingredients &amp; 121 brand products bundled offline across 7 jurisdictions.
           </p>
           <div className="flex flex-wrap items-center gap-6">
             {(
               [
                 { path: '/how-it-works', label: 'How it works' },
-                { path: '/jurisdictions', label: 'Explore full drug list' },
-                { path: '/for-pros', label: 'For clinicians' },
+                { path: '/jurisdictions', label: 'Full drug list' },
+                { path: '/privacy', label: 'Privacy proof' },
                 { path: '/faq', label: 'FAQ' },
               ] as const
             ).map((item) => (
@@ -181,7 +172,7 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
                   event.preventDefault();
                   onNavigate(item.path);
                 }}
-                className="font-medium text-[var(--color-accent)] underline decoration-[var(--color-accent)]/35 underline-offset-4 transition-colors hover:text-[var(--color-accent-deep)] hover:decoration-[var(--color-accent-deep)]"
+                className="font-medium text-[var(--color-accent)] underline decoration-[var(--color-accent)]/35 underline-offset-4 transition-colors hover:text-[var(--color-accent-deep)]"
               >
                 {item.label}
               </a>

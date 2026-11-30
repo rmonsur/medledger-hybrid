@@ -87,6 +87,20 @@ function formatPlainAlertHeading(alert: ReconciliationAlert): string {
   return alert.title.replace(/^Critical Daily Ceiling Breach:\s*/i, '');
 }
 
+function buildConciseAlertTakeaway(alert: ReconciliationAlert, excessMg: number): string {
+  if (alert.cumulativeDailyMg > 0 && alert.ceilingMg > 0 && excessMg > 0) {
+    const name =
+      alert.activeIngredient.charAt(0).toUpperCase() + alert.activeIngredient.slice(1);
+    return `Combined ${name} reaches ${alert.cumulativeDailyMg.toLocaleString()} mg/day (+${excessMg.toLocaleString()} mg over the ${alert.ceilingMg.toLocaleString()} mg daily ceiling). Pause the overlapping bottle and confirm with your pharmacist.`;
+  }
+  if (alert.description.length > 180) {
+    const trimmed = alert.description.slice(0, 170);
+    const lastSpace = trimmed.lastIndexOf(' ');
+    return `${lastSpace > 0 ? trimmed.slice(0, lastSpace) : trimmed}…`;
+  }
+  return alert.description;
+}
+
 function formatIngredientsLine(item: MedicationItem): string {
   if (item.genericIngredients.length === 0) {
     return 'Ingredient needs pharmacist check';
@@ -657,31 +671,31 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                   return (
                     <div
                       key={alert.id}
-                      className={`rounded-[16px] border p-4 sm:p-5 ${
+                      className={`rounded-[18px] border p-6 sm:p-7 ${
                         isCritical
-                          ? 'border-[var(--color-danger)]/25 bg-[var(--color-danger-soft)]'
+                          ? 'border-[var(--color-danger)]/30 bg-[var(--color-danger-soft)]'
                           : isWarning
-                            ? 'border-[var(--color-warn)]/25 bg-[var(--color-warn-soft)]'
+                            ? 'border-[var(--color-warn)]/30 bg-[var(--color-warn-soft)]'
                             : 'border-[var(--color-rule)] bg-[var(--color-surface-tint)]'
                       }`}
                     >
-                      {/* Alert Headline + Rolling AffectUI NumberTicker Metric */}
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-start gap-2.5">
+                      {/* Critical Action Headline + Prominent Metric Callout */}
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div className="flex min-w-0 items-start gap-3">
                           {isCritical ? (
                             <AlertOctagon
-                              className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-danger)]"
-                              strokeWidth={1.75}
+                              className="mt-1 h-6 w-6 shrink-0 text-[var(--color-danger)]"
+                              strokeWidth={2}
                               aria-hidden="true"
                             />
                           ) : (
                             <AlertTriangle
-                              className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-warn)]"
-                              strokeWidth={1.75}
+                              className="mt-1 h-6 w-6 shrink-0 text-[var(--color-warn)]"
+                              strokeWidth={2}
                               aria-hidden="true"
                             />
                           )}
-                          <h3 className="font-display text-lg font-bold leading-snug text-[var(--color-ink)]">
+                          <h3 className="font-display text-[21px] font-bold leading-snug text-[var(--color-ink)]">
                             {formatPlainAlertHeading(alert)}
                           </h3>
                         </div>
@@ -689,7 +703,7 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                         {alert.cumulativeDailyMg > 0 && alert.ceilingMg > 0 && (
                           <div className="shrink-0 text-right tabular-mono">
                             <div
-                              className={`text-lg font-medium ${
+                              className={`text-[22px] font-bold ${
                                 isCritical ? 'text-[var(--color-danger)]' : 'text-[var(--color-warn)]'
                               }`}
                             >
@@ -701,7 +715,7 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                               / {alert.ceilingMg.toLocaleString()} mg
                             </div>
                             {excessMg > 0 && (
-                              <div className="text-xs font-medium text-[var(--color-danger)]">
+                              <div className="mt-0.5 text-sm font-semibold text-[var(--color-danger)]">
                                 +{excessMg.toLocaleString()} mg over daily limit
                               </div>
                             )}
@@ -709,10 +723,21 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
                         )}
                       </div>
 
-                      {/* Plain-English Explanation */}
-                      <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-ink)]">
-                        {alert.description}
+                      {/* Concise Action-First Takeaway (Full Math Tucked in Details) */}
+                      <p className="mt-4 text-[16px] leading-[1.65] text-[var(--color-ink)]">
+                        {buildConciseAlertTakeaway(alert, excessMg)}
                       </p>
+
+                      {alert.description.length > 160 && (
+                        <details className="mt-3 text-sm text-[var(--color-ink-muted)]">
+                          <summary className="cursor-pointer font-semibold hover:text-[var(--color-ink)]">
+                            View full ingredient breakdown
+                          </summary>
+                          <p className="mt-2 rounded-[12px] bg-[var(--color-surface)]/80 px-4 py-3 text-sm leading-relaxed text-[var(--color-ink-muted)]">
+                            {alert.description}
+                          </p>
+                        </details>
+                      )}
 
                       {adversarialQuotes.length > 0 && (
                         <div className="mt-2">

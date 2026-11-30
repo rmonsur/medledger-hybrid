@@ -201,7 +201,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               }
               className="hidden xl:inline-flex"
             >
-              {airplaneMode ? 'Offline mode' : '0 B PII sent'}
+              {airplaneMode ? 'Offline mode' : 'Offline Available'}
             </Badge>
           )}
         </div>

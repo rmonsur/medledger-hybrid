@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Screen 0: Calm, Zero-Clutter 1-Page Use-Case Onboarding ("Dose" + SwiftPieces)
-/// Lets caregivers choose their exact safety task in 1 tap using tactile `MotionCard` surfaces
-/// and a quiet `StatusMorph` privacy indicator — zero multi-step wizards or clutter.
+/// Screen 0: Calm, Spacious 1-Page Use-Case Onboarding ("Dose")
+/// Three focused workflows + instant Open Scanner CTA with generous typography and zero gesture contention.
 public struct OnboardingView: View {
     @Bindable var viewModel: LedgerViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,86 +12,83 @@ public struct OnboardingView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 22) {
                 headerBar
                 heroPrompt
                 useCaseStack
                 bottomBar
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 22)
+            .padding(.horizontal, 18)
+            .padding(.top, 16)
+            .padding(.bottom, 28)
             .frame(maxWidth: 580)
             .frame(maxWidth: .infinity)
         }
         .background(DoseTheme.paper.ignoresSafeArea())
     }
 
-    // MARK: - Subtle Brand + StatusMorph Privacy Header
+    // MARK: - Brand + Single-Line Offline Available Chip
 
     private var headerBar: some View {
-        AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .center, spacing: 10) {
-            HStack(spacing: 8) {
+        HStack(spacing: 10) {
+            HStack(spacing: 9) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(DoseTheme.accentSolid)
-                        .frame(width: 28, height: 28)
+                        .frame(width: 32, height: 32)
                     Image(systemName: "cross.case.fill")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                 }
                 Text("MedLedger")
-                    .font(.headline.weight(.bold))
+                    .font(.title3.weight(.bold))
                     .foregroundStyle(DoseTheme.ink)
             }
 
             Spacer(minLength: 8)
 
             HStack(spacing: 6) {
-                StatusMorph(
-                    state: .success,
-                    size: 15,
-                    lineWidth: 2,
-                    tint: DoseTheme.accentSolid,
-                    pops: false,
-                    style: DosePiecesStyle.statusMorph
-                )
-                .accessibilityHidden(true)
-
-                Text("0 B private · Offline ready")
-                    .font(.caption.weight(.semibold))
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(DoseTheme.accent)
-                    .lineLimit(2)
+                    .accessibilityHidden(true)
+
+                Text("Offline Available")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(DoseTheme.accent)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
             .background(DoseTheme.softMint, in: Capsule())
         }
     }
 
-    // MARK: - Calm 2-Line Prompt
+    // MARK: - Clear, Condensed Hero Prompt
 
     private var heroPrompt: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("What are you checking?")
-                .font(.system(size: 27, weight: .bold, design: .rounded))
+                .font(.system(size: 29, weight: .bold, design: .rounded))
                 .tracking(-0.4)
                 .foregroundStyle(DoseTheme.ink)
                 .minimumScaleFactor(0.85)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text("Names and birthdates never leave your iPhone.")
-                .font(.subheadline)
+            Text("Catch hidden double doses across discharge papers and foreign pharmacy packs.")
+                .font(.callout)
+                .lineSpacing(3)
                 .foregroundStyle(DoseTheme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.top, 2)
+        .padding(.top, 4)
     }
 
-    // MARK: - 4 Tactile SwiftPieces MotionCard Task Cards
+    // MARK: - 3 Spacious Task Cards (Native Scroll-Safe Buttons)
 
     private var useCaseStack: some View {
-        VStack(spacing: 11) {
+        VStack(spacing: 14) {
             ForEach(AppUseCase.allCases) { useCase in
                 useCaseCard(for: useCase)
             }
@@ -100,93 +96,86 @@ public struct OnboardingView: View {
     }
 
     private func useCaseCard(for useCase: AppUseCase) -> some View {
-        MotionCard(
-            maxAngle: reduceMotion ? 0 : 5,
-            cornerRadius: DoseTheme.outerRadius,
-            attitude: .zero,
-            style: .init(
-                fill: DoseTheme.surface,
-                foreground: DoseTheme.ink,
-                sheen: reduceMotion ? 0 : 0.15,
-                shadowOpacity: 0.08,
-                pressScale: reduceMotion ? 1.0 : 0.98
-            ),
-            action: {
-                viewModel.selectUseCase(useCase)
-            }
-        ) {
+        Button {
+            viewModel.selectUseCase(useCase)
+        } label: {
             HStack(alignment: .center, spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(DoseTheme.softMint)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 48, height: 48)
                     Image(systemName: useCase.systemImage)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.system(size: 20, weight: .semibold))
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(DoseTheme.accent)
                         .accessibilityHidden(true)
                 }
 
-                VStack(alignment: .leading, spacing: 3) {
-                    AdaptableStack(horizontalAlignment: .leading, verticalAlignment: .center, spacing: 6) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(alignment: .center, spacing: 8) {
                         Text(useCase.title)
-                            .font(.subheadline.weight(.bold))
+                            .font(.headline.weight(.bold))
                             .foregroundStyle(DoseTheme.ink)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(1)
                             .layoutPriority(1)
 
                         Spacer(minLength: 4)
 
                         Text(useCase.badgeText)
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
                             .foregroundStyle(DoseTheme.accent)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
                             .background(DoseTheme.softMint, in: Capsule())
                     }
 
                     Text(useCase.subtitle)
-                        .font(.caption.weight(.regular))
+                        .font(.subheadline)
+                        .lineSpacing(2)
                         .foregroundStyle(DoseTheme.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
                 }
 
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(DoseTheme.secondaryInk.opacity(0.8))
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(DoseTheme.secondaryInk.opacity(0.75))
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+            .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous))
             .doseCardBorder(cornerRadius: DoseTheme.outerRadius)
+            .shadow(color: DoseTheme.cardShadow, radius: 8, y: 3)
         }
+        .buttonStyle(.elastic(squash: reduceMotion ? 1.0 : 0.98))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(useCase.title), \(useCase.badgeText). \(useCase.subtitle)")
         .accessibilityAddTraits(.isButton)
     }
 
-    // MARK: - Quiet Secondary Action + Attribution Footer
+    // MARK: - Primary Open Scanner CTA
 
     private var bottomBar: some View {
         VStack(spacing: 14) {
             Button {
-                viewModel.activeUseCase = .discharge
-                viewModel.selectedTab = .scanner
+                viewModel.openScannerDirectly()
             } label: {
-                Label("Open bottle scanner directly", systemImage: "viewfinder")
+                Label("Open Scanner", systemImage: "viewfinder")
+                    .font(.headline.weight(.semibold))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.elastic(DosePiecesStyle.primaryButton))
 
-            Text("Works offline · UI crafted with SwiftPieces")
-                .font(.caption2)
+            Text("Private by default · Personal info stays on your iPhone")
+                .font(.footnote)
                 .foregroundStyle(DoseTheme.secondaryInk)
-                .frame(maxWidth: .infinity, alignment: .center)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
         }
-        .padding(.top, 4)
+        .padding(.top, 6)
     }
 }

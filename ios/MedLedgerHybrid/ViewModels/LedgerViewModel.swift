@@ -6,7 +6,6 @@ public enum AppTab: String, CaseIterable, Identifiable, Hashable, Sendable {
     case scanner = "Scan"
     case ledger = "Ledger"
     case travel = "Travel"
-    case egressAudit = "Privacy"
 
     public var id: String { rawValue }
 
@@ -15,7 +14,6 @@ public enum AppTab: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .scanner: return "viewfinder"
         case .ledger: return "checklist"
         case .travel: return "globe.asia.australia"
-        case .egressAudit: return "lock.shield"
         }
     }
 }
@@ -24,7 +22,6 @@ public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
     case discharge
     case travel
     case cabinet
-    case audit
 
     public var id: String { rawValue }
 
@@ -33,16 +30,14 @@ public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .discharge: return "Hospital discharge"
         case .travel: return "Travel check"
         case .cabinet: return "Full cabinet"
-        case .audit: return "Safety lab"
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .discharge: return "Compare hospital orders against bottles at home (Norco + Tylenol)"
-        case .travel: return "Match India, UK, EU, China, BD & SG packs to U.S. orders offline"
-        case .cabinet: return "Audit 5 prescriptions & OTC bottles at once"
-        case .audit: return "Verify 0 B egress, glare refusal & 50-bottle eval"
+        case .discharge: return "Compare discharge orders vs. home bottles"
+        case .travel: return "Match foreign packs across 7 countries offline"
+        case .cabinet: return "Check all prescriptions and OTC bottles at once"
         }
     }
 
@@ -51,7 +46,6 @@ public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .discharge: return "doc.text.magnifyingglass"
         case .travel: return "globe.asia.australia.fill"
         case .cabinet: return "pills.fill"
-        case .audit: return "lock.shield.fill"
         }
     }
 
@@ -60,7 +54,6 @@ public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .discharge: return "2 bottles"
         case .travel: return "7 Regions"
         case .cabinet: return "5 labels"
-        case .audit: return "0 B · 50 cases"
         }
     }
 }
@@ -133,13 +126,13 @@ public enum TravelCountry: String, CaseIterable, Identifiable, Hashable, Sendabl
 
     public var runButtonTitle: String {
         switch self {
-        case .bd: return "Check US + Bangladesh overlap"
-        case .india: return "Check US + India overlap"
-        case .uk: return "Check US + UK overlap"
-        case .eu: return "Check US + EU overlap"
-        case .cn: return "Check US + China overlap"
-        case .sg: return "Check US + Singapore overlap"
-        case .us: return "Check US baseline + equivalents"
+        case .bd: return "Check BD + US overlap"
+        case .india: return "Check India + US overlap"
+        case .uk: return "Check UK + US overlap"
+        case .eu: return "Check EU + US overlap"
+        case .cn: return "Check China + US overlap"
+        case .sg: return "Check SG + US overlap"
+        case .us: return "Check US overlap"
         }
     }
 
@@ -197,6 +190,7 @@ public final class LedgerViewModel {
     public var syncRoomCode: String = "MED-2026"
     public var showDisclaimerSheet: Bool = false
     public var showSyncRoomSheet: Bool = false
+    public var showPrivacyAuditSheet: Bool = false
     public var selectedAudioLanguage: CaregiverLanguage = .english
 
     // MARK: - Clinical Domain State
@@ -243,6 +237,7 @@ public final class LedgerViewModel {
 
     // MARK: - Cloud Grounding & Gemini TTS State
     public var isFetchingGroundingForAlertId: String?
+    public var isLoadingAudioForAlertId: String?
     public var isSpeakingAlertId: String?
     public var activeAudioEngineLabel: String?
 
@@ -394,9 +389,14 @@ public final class LedgerViewModel {
     private func mergeRemoteItems(_ remoteItems: [MedicationItem]) {
         var changed = false
         for remote in remoteItems {
-            if let existingIndex = medications.firstIndex(where: { $0.id == remote.id }) {
+            let normBrand = remote.brandName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if let existingIndex = medications.firstIndex(where: {
+                $0.id == remote.id ||
+                ($0.brandName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normBrand &&
+                 $0.sourceType == remote.sourceType)
+            }) {
                 if medications[existingIndex].held != remote.held {
-                    medications[existingIndex] = remote
+                    medications[existingIndex].held = remote.held
                     changed = true
                 }
             } else {
@@ -446,6 +446,12 @@ public final class LedgerViewModel {
         activeUseCase = nil
     }
 
+    public func openScannerDirectly() {
+        DoseHaptics.impactLight()
+        activeUseCase = .discharge
+        selectedTab = .scanner
+    }
+
     public func selectUseCase(_ useCase: AppUseCase) {
         DoseHaptics.impactLight()
         activeUseCase = useCase
@@ -460,10 +466,6 @@ public final class LedgerViewModel {
         case .cabinet:
             selectedTab = .ledger
             Task { await runFullFiveFixtureClinicalSuite() }
-        case .audit:
-            selectedPrivacySection = .eval
-            selectedTab = .egressAudit
-            Task { await loadAuditReadinessDemo() }
         }
     }
 
@@ -1275,22 +1277,30 @@ public final class LedgerViewModel {
     // MARK: - Multilingual Gemini TTS / Offline Caregiver Audio Synthesis
 
     public func toggleCaregiverAudio(for alert: ReconciliationAlert) async {
-        if isSpeakingAlertId == alert.id {
+        if isSpeakingAlertId == alert.id || isLoadingAudioForAlertId == alert.id {
             stopCaregiverAudio()
             return
         }
 
-        isSpeakingAlertId = alert.id
+        isLoadingAudioForAlertId = alert.id
+        isSpeakingAlertId = nil
+        activeAudioEngineLabel = "Preparing audio…"
+
         let outcome = await router.playCaregiverAudio(
             for: alert,
             language: selectedAudioLanguage,
             airplaneMode: airplaneMode,
             config: firebaseManager.remoteConfig
         ) { [weak self] in
+            self?.isLoadingAudioForAlertId = nil
             self?.isSpeakingAlertId = nil
             self?.activeAudioEngineLabel = nil
         }
 
+        // Only mark speaking if user didn't cancel while audio was preparing.
+        guard isLoadingAudioForAlertId == alert.id else { return }
+        isLoadingAudioForAlertId = nil
+        isSpeakingAlertId = alert.id
         activeAudioEngineLabel = outcome.engineLabel
         await recordAuditLog(outcome.auditLog)
 
@@ -1302,6 +1312,7 @@ public final class LedgerViewModel {
 
     public func stopCaregiverAudio() {
         router.stopAudio()
+        isLoadingAudioForAlertId = nil
         isSpeakingAlertId = nil
         activeAudioEngineLabel = nil
     }

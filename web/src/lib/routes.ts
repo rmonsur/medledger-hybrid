@@ -1,4 +1,4 @@
-export type AppRoute = '/' | '/how-it-works' | '/jurisdictions' | '/for-pros' | '/faq';
+export type AppRoute = '/' | '/how-it-works' | '/jurisdictions' | '/for-pros' | '/privacy' | '/faq';
 
 export interface NavPageSpec {
   path: Exclude<AppRoute, '/'>;
@@ -27,6 +27,12 @@ export const NAV_PAGES: readonly NavPageSpec[] = [
     documentTitle: 'For Pharmacists & Clinicians — MedLedger',
   },
   {
+    path: '/privacy',
+    label: 'Privacy',
+    shortLabel: 'Privacy',
+    documentTitle: 'Privacy & Audit Proof — MedLedger',
+  },
+  {
     path: '/faq',
     label: 'FAQ',
     shortLabel: 'FAQ',
@@ -45,6 +51,8 @@ export function resolveAppRoute(pathname: string): AppRoute {
       return '/jurisdictions';
     case '/for-pros':
       return '/for-pros';
+    case '/privacy':
+      return '/privacy';
     case '/faq':
       return '/faq';
     default:
