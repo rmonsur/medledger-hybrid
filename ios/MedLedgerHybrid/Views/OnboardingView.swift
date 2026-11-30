@@ -121,6 +121,7 @@ public struct OnboardingView: View {
                             .font(.headline.weight(.bold))
                             .foregroundStyle(DoseTheme.ink)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .layoutPriority(1)
 
                         Spacer(minLength: 4)
