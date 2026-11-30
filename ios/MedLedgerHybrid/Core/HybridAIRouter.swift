@@ -331,6 +331,116 @@ public final class HybridAIRouter: NSObject {
         )
     }
 
+    // MARK: - Layer 2A-Vision: Multimodal PII-Masked Handwriting Reader (Explicit Cloud Fallback)
+
+    /// Reads handwritten or dense printed prescriptions strictly AFTER local CoreGraphics PII masking
+    /// (top patient-header band + detected PII bounding boxes blacked out on-device).
+    /// Refuses automatically in Airplane Mode (`0 B` egress). All drafts pass through Layer 3 deterministic RxNorm.
+    public func extractMedicationsFromRedactedImage(
+        redactedImageData: Data,
+        sourceType: MedicationSourceType,
+        redactedFields: [String],
+        airplaneMode: Bool,
+        config: RemoteClinicalConfig
+    ) async -> ExtractionRoutingOutcome {
+        let startTime = Date()
+        let fields = Array(Set(redactedFields + ["PATIENT_HEADER_MASKED"]))
+
+        guard !airplaneMode, let ai = makeFirebaseAI() else {
+            let blockedPayload = Self.formatAuditJSON([
+                "operation": "EXTRACT_REDACTED_RX_IMAGE_BLOCKED_OFFLINE",
+                "source_type": sourceType.rawValue,
+                "pii_bytes_sent": "0",
+                "reason": airplaneMode ? "AIRPLANE_MODE_ACTIVE" : "FIREBASE_NOT_CONFIGURED"
+            ])
+            let audit = makeChainedAuditLog(
+                operation: "EXTRACT_REDACTED_RX_IMAGE_BLOCKED_OFFLINE",
+                mode: .onDevice,
+                totalBytesSent: 0,
+                sanitizedPayloadJson: blockedPayload
+            )
+            return ExtractionRoutingOutcome(
+                items: [],
+                auditLog: audit,
+                inferenceSource: .onDevice,
+                latencyMs: max(1, Int(Date().timeIntervalSince(startTime) * 1000)),
+                adversarialEvidence: []
+            )
+        }
+
+        let prompt = """
+        You are a clinical pharmacy prescription reader. Read EVERY medication written or printed on this PII-masked prescription or bottle photo (including handwritten cardiologist, diabetes, and hypertension prescriptions).
+        STRICT PRIVACY RULE: Ignore any blacked-out redaction boxes and NEVER output patient names, DOB, phone, age, address, or doctor names.
+        For EACH medication, return a JSON array object with:
+        [{"brandName": String, "genericIngredients": [{"name": String, "strengthMg": Number}], "sigRaw": String, "dosesPerDay": Number, "confidence": Number}]
+        Parse South Asian & Commonwealth schedules accurately ("1+0+1" = 2/day, "1+1+1" = 3/day, "0+0+1" = 1/day, "OD" = 1/day, "BD" = 2/day, "TDS" = 3/day, "HS" = 1/day).
+        Always expand fixed-dose combination pills into ALL active generic WHO INN ingredients (e.g. Janumet 50/500 = sitagliptin 50 + metformin 500; Bizoran 5/20 = amlodipine 5 + olmesartan 20).
+        """
+
+        let structuredConfig = GenerationConfig(
+            temperature: 0.1,
+            maxOutputTokens: 2048,
+            responseMIMEType: "application/json",
+            responseSchema: Self.medicationExtractionResponseSchema
+        )
+
+        let model = ai.generativeModel(
+            modelName: config.cloudModelName,
+            generationConfig: structuredConfig,
+            safetySettings: Self.cloudSafetySettings
+        )
+
+        var verifiedItems: [MedicationItem] = []
+        var opLabel = "EXTRACT_REDACTED_HANDWRITING_AI"
+
+        do {
+            let imagePart = InlineDataPart(data: redactedImageData, mimeType: "image/jpeg")
+            let response = try await Self.withTimeout(seconds: 14.0) {
+                try await model.generateContent(imagePart, prompt)
+            }
+            if let text = response.text,
+               let drafts = Self.parseMedicationDrafts(from: text, defaultConfidence: 0.88) {
+                verifiedItems = drafts.map { draft in
+                    verifier.verifyAndNormalize(
+                        draft: draft,
+                        sourceType: sourceType,
+                        inferenceSource: .inCloud,
+                        redactedFields: fields,
+                        minConfidence: config.minExtractionConfidence,
+                        adversarialEvidence: []
+                    )
+                }
+            }
+        } catch {
+            opLabel = "EXTRACT_REDACTED_HANDWRITING_FALLBACK_ERR"
+        }
+
+        let elapsedMs = max(120, Int(Date().timeIntervalSince(startTime) * 1000))
+        let auditPayload = Self.formatAuditJSON([
+            "operation": opLabel,
+            "source_type": sourceType.rawValue,
+            "pii_header_masked_locally": "true",
+            "pii_bytes_sent": "0",
+            "redacted_fields": fields.joined(separator: ", "),
+            "extracted_drug_count": "\(verifiedItems.count)",
+            "extracted_generics": verifiedItems.flatMap { $0.genericIngredients.map(\.name) }.joined(separator: ", ")
+        ])
+        let auditLog = makeChainedAuditLog(
+            operation: opLabel,
+            mode: verifiedItems.isEmpty ? .onDevice : .inCloud,
+            totalBytesSent: verifiedItems.isEmpty ? 0 : redactedImageData.count,
+            sanitizedPayloadJson: auditPayload
+        )
+
+        return ExtractionRoutingOutcome(
+            items: verifiedItems,
+            auditLog: auditLog,
+            inferenceSource: verifiedItems.isEmpty ? .onDevice : .inCloud,
+            latencyMs: elapsedMs,
+            adversarialEvidence: []
+        )
+    }
+
     // MARK: - Layer 2B: Explicit Cloud-Only FDA Grounding (Anonymized Generic Pairs ONLY)
 
     public func fetchFDAGrounding(
@@ -914,6 +1024,41 @@ public final class HybridAIRouter: NSObject {
                 "FDA NSAID Boxed Warning: Exceeding 3,200 mg/day of ibuprofen or stacking multiple NSAIDs increases risk of serious gastrointestinal bleeding, ulceration, cardiovascular thrombotic events, and acute renal impairment.",
                 [
                     "https://www.fda.gov/drugs/drug-safety-and-availability/fda-strengthens-warning-non-aspirin-nonsteroidal-anti-inflammatory-drugs-nsaids-can-cause-heart"
+                ]
+            )
+        }
+        if rule.contains("DUAL_RAAS") || rule.contains("ARNI_ACEI") {
+            return (
+                "FDA Cardiovascular Safety Warning: Dual RAAS blockade combining an ACE inhibitor with an ARB (or sacubitril/valsartan within 36 hours of an ACE inhibitor) significantly elevates risks of severe hypotension, hyperkalemia, acute kidney injury, and angioedema. Confirm the single intended blood pressure agent with the prescribing cardiologist.",
+                [
+                    "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=losartan",
+                    "https://www.fda.gov/drugs/drug-safety-and-availability"
+                ]
+            )
+        }
+        if rule.contains("METFORMIN") || alert.activeIngredient.contains("metformin") {
+            return (
+                "FDA Metformin Prescribing Information: Maximum adult daily metformin dose is 2,550 mg/day across standalone tablets and fixed-dose diabetes combinations (such as Janumet, Galvus Met, or Synjardy). Unintentional double dosing raises lactic acidosis and GI toxicity risk; confirm total daily mg with the prescriber or pharmacist.",
+                [
+                    "https://www.fda.gov/drugs/drug-safety-and-availability/fda-drug-safety-communication-fda-revises-warnings-regarding-use-diabetes-medicine-metformin-certain",
+                    "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=metformin"
+                ]
+            )
+        }
+        if rule.contains("AMLODIPINE") || rule.contains("ARB") || rule.contains("CCB") || alert.activeIngredient.contains("amlodipine") {
+            return (
+                "FDA Antihypertensive Prescribing Reference: Hidden duplication of calcium channel blockers (e.g., Amlodipine 5 mg alongside a combination tablet like Bizoran/Azor/Exforge) or duplicate ARBs increases symptomatic hypotension, dizziness, falls, and ankle edema. Verify with the cardiologist which single regimen should continue.",
+                [
+                    "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=amlodipine",
+                    "https://www.fda.gov/drugs/resources-information-approved-drugs"
+                ]
+            )
+        }
+        if rule.contains("SULFONYLUREA") || alert.activeIngredient.contains("glimepiride") || alert.activeIngredient.contains("gliclazide") {
+            return (
+                "FDA Sulfonylurea Boxed Safety Guidance: Stacking duplicate sulfonylureas (e.g., Amaryl + Amaryl M or Glimepiride + Gliclazide) carries a high risk of severe, prolonged hypoglycemia. Confirm immediately with the clinician or pharmacist before the next dose.",
+                [
+                    "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=glimepiride"
                 ]
             )
         }

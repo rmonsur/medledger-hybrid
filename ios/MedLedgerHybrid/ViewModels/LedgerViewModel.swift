@@ -182,13 +182,26 @@ public struct SandboxDosageResult: Sendable {
 }
 
 public struct CapturedSlotPreview: Identifiable {
-    public let id: Int
+    public let id: String
     public let slotNumber: Int
     public let image: UIImage
+    public let headerMaskedJpegData: Data?
     public let brandTitle: String
     public let doseSummary: String
     public let regionTag: String?
     public let redactedCount: Int
+    public let isLiveCapture: Bool
+    public let usedHandwritingAi: Bool
+    public let needsHandwritingHelp: Bool
+    public let medicationIds: [String]
+}
+
+public struct MedicationEquivalentSummary: Identifiable {
+    public let id: String
+    public let brandName: String
+    public let whoInnName: String
+    public let dailyDoseSummary: String
+    public let equivalents: InternationalEquivalents
 }
 
 @MainActor
@@ -205,10 +218,9 @@ public final class LedgerViewModel {
     public private(set) var isDeviceNetworkOffline: Bool = false
     public var activeLedgerId: String = "post-discharge-2026"
 
-    // MARK: - Side-by-Side 2-Photo Juxtaposition State (Image 1 vs. Image 2)
-    public var slot1Preview: CapturedSlotPreview?
-    public var slot2Preview: CapturedSlotPreview?
-    public var activeCaptureSlot: Int = 1
+    // MARK: - Flexible Multi-Photo Capture State (0, 1, 2, ... N photos — no mandatory 2-photo lock)
+    public var capturedPhotos: [CapturedSlotPreview] = []
+    public var handwritingBusyPhotoId: String? = nil
     public var syncRoomCode: String = "MED-2026"
     public var showDisclaimerSheet: Bool = false
     public var showSyncRoomSheet: Bool = false
@@ -515,12 +527,52 @@ public final class LedgerViewModel {
         }
     }
 
-    /// Resolves 7-jurisdiction global equivalents for Image 2 (or the newest international bottle) in Travel Mode.
-    public var latestTravelEquivalents: InternationalBrandLookupResult? {
-        if let brand2 = slot2Preview?.brandTitle,
-           let direct = verifier.lookupOfflineInternationalBrand(brand2) {
-            return direct
+    /// Resolves 7-jurisdiction global equivalents for EVERY active medication on the scanned prescription(s).
+    public var allActiveMedicationEquivalents: [MedicationEquivalentSummary] {
+        var seen = Set<String>()
+        var rows: [MedicationEquivalentSummary] = []
+
+        for item in medications where !item.held {
+            let eq: InternationalEquivalents?
+            let inn: String
+            if let existingEq = item.internationalEquivalents {
+                eq = existingEq
+                inn = item.whoInnName ?? item.genericIngredients.map(\.name).joined(separator: " / ")
+            } else if let byBrand = verifier.lookupOfflineInternationalBrand(item.brandName) {
+                eq = byBrand.equivalents
+                inn = byBrand.whoInnName
+            } else if let firstIng = item.genericIngredients.first?.name,
+                      let byIng = verifier.lookupOfflineInternationalBrand(firstIng) {
+                eq = byIng.equivalents
+                inn = byIng.whoInnName
+            } else {
+                eq = nil
+                inn = item.genericIngredients.map(\.name).joined(separator: " / ")
+            }
+
+            guard let resolvedEq = eq else { continue }
+            let dedupKey = "\(item.brandName.lowercased())|\(Int(item.dailyTotalMg))"
+            guard seen.insert(dedupKey).inserted else { continue }
+
+            let doseSummary = item.ingredientDailyTotals.keys.sorted().map { key in
+                "\(key.capitalized) \(Int(item.ingredientDailyTotals[key] ?? 0).formatted()) mg/day"
+            }.joined(separator: " + ")
+
+            rows.append(
+                MedicationEquivalentSummary(
+                    id: item.id,
+                    brandName: item.brandName,
+                    whoInnName: inn,
+                    dailyDoseSummary: doseSummary.isEmpty ? "\(Int(item.dailyTotalMg).formatted()) mg/day" : doseSummary,
+                    equivalents: resolvedEq
+                )
+            )
         }
+        return rows
+    }
+
+    /// Backwards-compatible single travel lookup for the newest international item.
+    public var latestTravelEquivalents: InternationalBrandLookupResult? {
         for item in medications.reversed() {
             if let match = verifier.lookupOfflineInternationalBrand(item.brandName) {
                 return match
@@ -533,15 +585,58 @@ public final class LedgerViewModel {
         return nil
     }
 
-    /// Unified 2-slot capture pipeline: captures/imports a photo into Image 1 or Image 2,
-    /// masks PII locally on-device via Apple Vision, updates juxtaposed previews, and auto-advances 1 -> 2.
-    public func captureImage(_ image: UIImage, intoSlot slot: Int, sourceType: MedicationSourceType? = nil) async {
+    private func renderHeaderMaskedJpeg(image: UIImage, detectedRegions: [RedactedRegion]) -> (image: UIImage, data: Data?) {
+        let headerBand = RedactedRegion(
+            label: "PATIENT HEADER MASKED",
+            fieldType: "PATIENT_NAME",
+            normalizedRect: CGRect(x: 0, y: 0, width: 1.0, height: 0.18)
+        )
+        let allRegions = [headerBand] + detectedRegions
+        if let pngData = PIIFirewall.renderRedactedBitmap(image: image, regions: allRegions),
+           let maskedImg = UIImage(data: pngData) {
+            return (maskedImg, maskedImg.jpegData(compressionQuality: 0.82))
+        }
+        return (image, image.jpegData(compressionQuality: 0.82))
+    }
+
+    private func summarizeExtractedItems(_ extracted: [MedicationItem], fallbackTitle: String) -> (title: String, summary: String) {
+        let valid = extracted.filter { !$0.genericIngredients.isEmpty }
+        if valid.isEmpty {
+            return (fallbackTitle, "Handwritten or low text — tap Read handwriting (AI)")
+        }
+        if valid.count == 1, let only = valid.first {
+            let summary = only.ingredientDailyTotals.keys.sorted().map { key in
+                "\(key.capitalized) \(Int(only.ingredientDailyTotals[key] ?? 0).formatted()) mg/day"
+            }.joined(separator: " · ")
+            return (only.brandName, summary.isEmpty ? "Verify dose with pharmacist" : summary)
+        }
+        let preview = valid.prefix(3).map(\.brandName).joined(separator: " · ")
+        let more = valid.count > 3 ? " +\(valid.count - 3) more" : ""
+        return ("\(valid.count) medications on sheet", "\(preview)\(more)")
+    }
+
+    /// Flexible 1..N capture pipeline: captures/imports any photo (1 single Rx sheet OR 2, 3, 4+ bottles),
+    /// masks PII locally via Apple Vision, runs deterministic RxNorm, and seamlessly offers PII-masked
+    /// handwriting Hybrid AI when local OCR reads cursive/low printed text while online.
+    public func capturePhoto(_ image: UIImage, sourceType: MedicationSourceType? = nil) async {
         guard !isScanning else { return }
         isScanning = true
-        let resolvedSource: MedicationSourceType = sourceType ?? (slot == 1 ? .discharge : .bottle)
+        defer { isScanning = false }
+
+        // If user starts scanning a real prescription after a pre-loaded demo, clear demo-only cards/items
+        // so Photo 1 evaluates their real prescription cleanly!
+        let isReplacingDemoWithFirstLive = !capturedPhotos.isEmpty && capturedPhotos.allSatisfy { !$0.isLiveCapture }
+        if isReplacingDemoWithFirstLive {
+            capturedPhotos.removeAll()
+            medications.removeAll()
+            alerts.removeAll()
+        }
+
+        let photoNumber = capturedPhotos.count + 1
+        let photoId = "photo-\(UUID().uuidString.prefix(8))"
+        let resolvedSource: MedicationSourceType = sourceType ?? (photoNumber == 1 ? .discharge : .bottle)
         selectedSourceType = resolvedSource
         originalImage = image
-        defer { isScanning = false }
 
         let redaction = await piiFirewall.redactImage(
             image,
@@ -549,55 +644,166 @@ public final class LedgerViewModel {
             fallbackRegions: []
         )
 
-        let beforeIds = Set(medications.map(\.id))
-        await completePipelineAfterRedaction(
-            redaction: redaction,
-            sourceType: resolvedSource,
-            appendToLedger: true,
-            statusPrefix: "Image \(slot)"
-        )
+        let headerMasked = renderHeaderMaskedJpeg(image: image, detectedRegions: redaction.detectedRegions)
+        let readableChars = PIIFirewall.readableCharacterCount(in: redaction.sanitizedText)
 
-        let previewImg = redactedImage ?? image
-        let newlyAdded = medications.last(where: { !beforeIds.contains($0.id) }) ?? medications.last
-        let summaryText: String
-        if let added = newlyAdded, !added.ingredientDailyTotals.isEmpty {
-            summaryText = added.ingredientDailyTotals.keys.sorted().map { key in
-                "\(key.capitalized) \(Int(added.ingredientDailyTotals[key] ?? 0).formatted()) mg/day"
-            }.joined(separator: " · ")
-        } else if lowLegibilityRefusalBanner != nil {
-            summaryText = "Unreadable — retake closer"
-        } else {
-            summaryText = "Verify dose with pharmacist"
+        var extractedItems: [MedicationItem] = []
+        var usedHandwritingAi = false
+        var displayImg = redaction.redactedImageData.flatMap(UIImage.init(data:)) ?? image
+
+        if readableChars >= 12 {
+            let beforeIds = Set(medications.map(\.id))
+            await completePipelineAfterRedaction(
+                redaction: redaction,
+                sourceType: resolvedSource,
+                appendToLedger: true,
+                statusPrefix: "Photo \(photoNumber)"
+            )
+            extractedItems = medications.filter { !beforeIds.contains($0.id) && !$0.genericIngredients.isEmpty }
         }
 
-        let slotPreview = CapturedSlotPreview(
-            id: slot,
-            slotNumber: slot,
-            image: previewImg,
-            brandTitle: newlyAdded?.brandName ?? "Captured label \(slot)",
-            doseSummary: summaryText,
-            regionTag: newlyAdded?.originRegion?.uppercased() ?? (slot == 2 && activeUseCase == .travel ? selectedTravelCountry.rawValue : nil),
-            redactedCount: redaction.redactedFieldTypes.count
-        )
-
-        if slot == 1 {
-            slot1Preview = slotPreview
-            if lowLegibilityRefusalBanner == nil {
-                activeCaptureSlot = 2
+        // Automatic PII-Masked Handwriting Fallback when local Vision OCR found 0 recognized medications
+        // (e.g., cursive cardiologist Diabetes + BP Rx pad) and device is online!
+        if extractedItems.isEmpty && !airplaneMode, let jpegData = headerMasked.data {
+            scanStatusBanner = "Photo \(photoNumber): masked patient header locally & reading handwriting via Hybrid AI…"
+            let hwOutcome = await router.extractMedicationsFromRedactedImage(
+                redactedImageData: jpegData,
+                sourceType: resolvedSource,
+                redactedFields: redaction.redactedFieldTypes,
+                airplaneMode: airplaneMode,
+                config: firebaseManager.remoteConfig
+            )
+            await recordAuditLog(hwOutcome.auditLog)
+            if !hwOutcome.items.isEmpty {
+                // Remove any low-legibility placeholder added above
+                medications.removeAll { $0.genericIngredients.isEmpty && $0.needsHumanReview }
+                for item in hwOutcome.items {
+                    medications.append(item)
+                    await firebaseManager.syncLedgerItem(
+                        item,
+                        ledgerId: activeLedgerId,
+                        roomCode: syncRoomCode,
+                        airplaneMode: airplaneMode
+                    )
+                }
+                extractedItems = hwOutcome.items
+                usedHandwritingAi = true
+                displayImg = headerMasked.image
+                lowLegibilityRefusalBanner = nil
+                await recomputeAndSyncAlerts()
             }
-        } else {
-            slot2Preview = slotPreview
         }
 
-        if criticalAlertCount > 0 {
+        let summary = summarizeExtractedItems(extractedItems, fallbackTitle: "Photo \(photoNumber)")
+        let slotPreview = CapturedSlotPreview(
+            id: photoId,
+            slotNumber: photoNumber,
+            image: displayImg,
+            headerMaskedJpegData: headerMasked.data,
+            brandTitle: summary.title,
+            doseSummary: summary.summary,
+            regionTag: extractedItems.first?.originRegion?.uppercased()
+                ?? (activeUseCase == .travel ? selectedTravelCountry.rawValue : nil),
+            redactedCount: usedHandwritingAi ? max(1, redaction.redactedFieldTypes.count) : redaction.redactedFieldTypes.count,
+            isLiveCapture: true,
+            usedHandwritingAi: usedHandwritingAi,
+            needsHandwritingHelp: extractedItems.isEmpty,
+            medicationIds: extractedItems.map(\.id)
+        )
+        capturedPhotos.append(slotPreview)
+
+        if extractedItems.isEmpty {
+            scanStatusBanner = airplaneMode
+                ? "Photo \(photoNumber) looks handwritten while Offline (0 B) — go online to use Redacted Handwriting AI."
+                : "Photo \(photoNumber) had low printed text — tap \"Read handwriting (AI)\" on the photo card."
+            DoseHaptics.warning()
+        } else if criticalAlertCount > 0 {
+            scanStatusBanner = "Photo \(photoNumber): read \(extractedItems.count) med\(extractedItems.count == 1 ? "" : "s") — caught \(criticalAlertCount) critical dosage/interaction alert\(criticalAlertCount == 1 ? "" : "s")!"
             DoseHaptics.error()
-            DoseAccessibility.announce("Image \(slot) compared. \(criticalAlertCount) critical medication conflict found.")
+            DoseAccessibility.announce("Photo \(photoNumber) checked. \(criticalAlertCount) critical medication conflict found.")
         } else {
+            scanStatusBanner = "Photo \(photoNumber): read \(extractedItems.count) med\(extractedItems.count == 1 ? "" : "s") — checked double dosage & 7-country equivalents."
             DoseHaptics.success()
         }
     }
 
-    /// Helper to render a masked fixture thumbnail for Image 1 / Image 2 juxtaposition slots.
+    /// Backwards-compatible wrapper for any callers passing a slot index.
+    public func captureImage(_ image: UIImage, intoSlot slot: Int, sourceType: MedicationSourceType? = nil) async {
+        await capturePhoto(image, sourceType: sourceType ?? (slot == 1 ? .discharge : .bottle))
+    }
+
+    /// Explicit 1-tap Redacted Handwriting Hybrid AI retry on any live captured photo card.
+    public func runHandwritingAi(forPhotoId photoId: String) async {
+        guard !airplaneMode,
+              let idx = capturedPhotos.firstIndex(where: { $0.id == photoId }),
+              let jpegData = capturedPhotos[idx].headerMaskedJpegData else {
+            return
+        }
+        handwritingBusyPhotoId = photoId
+        defer { handwritingBusyPhotoId = nil }
+
+        let target = capturedPhotos[idx]
+        scanStatusBanner = "Masking patient header locally & reading Photo \(target.slotNumber) handwriting via Hybrid AI…"
+
+        let hwOutcome = await router.extractMedicationsFromRedactedImage(
+            redactedImageData: jpegData,
+            sourceType: target.slotNumber == 1 ? .discharge : .bottle,
+            redactedFields: ["PATIENT_HEADER_MASKED"],
+            airplaneMode: airplaneMode,
+            config: firebaseManager.remoteConfig
+        )
+        await recordAuditLog(hwOutcome.auditLog)
+
+        if !hwOutcome.items.isEmpty {
+            let oldIds = Set(target.medicationIds)
+            medications.removeAll { oldIds.contains($0.id) || ($0.genericIngredients.isEmpty && $0.needsHumanReview) }
+            for item in hwOutcome.items {
+                medications.append(item)
+                await firebaseManager.syncLedgerItem(
+                    item,
+                    ledgerId: activeLedgerId,
+                    roomCode: syncRoomCode,
+                    airplaneMode: airplaneMode
+                )
+            }
+            await recomputeAndSyncAlerts()
+
+            let summary = summarizeExtractedItems(hwOutcome.items, fallbackTitle: "Photo \(target.slotNumber)")
+            let maskedImg = UIImage(data: jpegData) ?? target.image
+            capturedPhotos[idx] = CapturedSlotPreview(
+                id: target.id,
+                slotNumber: target.slotNumber,
+                image: maskedImg,
+                headerMaskedJpegData: jpegData,
+                brandTitle: summary.title,
+                doseSummary: summary.summary,
+                regionTag: hwOutcome.items.first?.originRegion?.uppercased() ?? target.regionTag,
+                redactedCount: max(1, target.redactedCount),
+                isLiveCapture: true,
+                usedHandwritingAi: true,
+                needsHandwritingHelp: false,
+                medicationIds: hwOutcome.items.map(\.id)
+            )
+            scanStatusBanner = "Handwriting AI read \(hwOutcome.items.count) med\(hwOutcome.items.count == 1 ? "" : "s") from Photo \(target.slotNumber) (patient header masked locally, 0 B PII)."
+            DoseHaptics.success()
+        } else {
+            scanStatusBanner = "Could not read medications from Photo \(target.slotNumber). Retake closer in even light."
+            DoseHaptics.warning()
+        }
+    }
+
+    public func removeCapturedPhoto(id: String) {
+        guard let target = capturedPhotos.first(where: { $0.id == id }) else { return }
+        let removedMedIds = Set(target.medicationIds)
+        capturedPhotos.removeAll { $0.id == id }
+        if !removedMedIds.isEmpty {
+            medications.removeAll { removedMedIds.contains($0.id) }
+            recomputeAlertsLocally()
+        }
+        DoseHaptics.impactLight()
+    }
+
+    /// Helper to render a masked fixture thumbnail for demo photo cards.
     private func makeSlotPreview(
         slot: Int,
         fixtureId: String,
@@ -615,13 +821,18 @@ public final class LedgerViewModel {
             rendered = baseImg
         }
         return CapturedSlotPreview(
-            id: slot,
+            id: "demo-slot-\(slot)-\(fixtureId)",
             slotNumber: slot,
             image: rendered,
+            headerMaskedJpegData: nil,
             brandTitle: brandTitle,
             doseSummary: doseSummary,
             regionTag: regionTag,
-            redactedCount: fixture.piiRegions.count
+            redactedCount: fixture.piiRegions.count,
+            isLiveCapture: false,
+            usedHandwritingAi: false,
+            needsHandwritingHelp: false,
+            medicationIds: []
         )
     }
 
@@ -654,21 +865,22 @@ public final class LedgerViewModel {
         )
 
         scanStatusBanner = "Blackout Mode (0 B network): caught \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg daily acetaminophen + Warfarin bleeding risk across donated relief packs."
-        slot1Preview = makeSlotPreview(
-            slot: 1,
-            fixtureId: "fixture-discharge-sheet",
-            brandTitle: "Coumadin 5 mg (Chronic Rx)",
-            doseSummary: "Warfarin Sodium 5 mg/day",
-            regionTag: "CHRONIC"
-        )
-        slot2Preview = makeSlotPreview(
-            slot: 2,
-            fixtureId: "fixture-sg-panadol-cardiprin",
-            brandTitle: "EU Doliprane + IN Combiflam + Cardiprin",
-            doseSummary: "5,300 mg APAP + Aspirin/NSAID",
-            regionTag: "RELIEF KIT"
-        )
-        activeCaptureSlot = 2
+        capturedPhotos = [
+            makeSlotPreview(
+                slot: 1,
+                fixtureId: "fixture-discharge-sheet",
+                brandTitle: "Coumadin 5 mg (Chronic Rx)",
+                doseSummary: "Warfarin Sodium 5 mg/day",
+                regionTag: "CHRONIC"
+            ),
+            makeSlotPreview(
+                slot: 2,
+                fixtureId: "fixture-sg-panadol-cardiprin",
+                brandTitle: "EU Doliprane + IN Combiflam + Cardiprin",
+                doseSummary: "5,300 mg APAP + Aspirin/NSAID",
+                regionTag: "RELIEF KIT"
+            )
+        ].compactMap { $0 }
 
         if criticalAlertCount > 0 {
             DoseHaptics.error()
@@ -789,14 +1001,7 @@ public final class LedgerViewModel {
             DoseHaptics.success()
         }
 
-        // Populate Image 1 (Home Rx) vs Image 2 (Foreign Pharmacy Pack) juxtaposition previews
-        slot1Preview = makeSlotPreview(
-            slot: 1,
-            fixtureId: "fixture-norco-5-325",
-            brandTitle: (country == .eu || country == .sg) ? "US Norco + Coumadin" : "US Norco 5/325 mg",
-            doseSummary: "Acetaminophen 1,300 mg/day",
-            regionTag: "US HOME"
-        )
+        // Populate flexible demo photo cards (Home Rx + Foreign Pharmacy Pack)
         let travelSlot2FixtureId: String
         let travelSlot2Brand: String
         let travelSlot2Dose: String
@@ -830,14 +1035,22 @@ public final class LedgerViewModel {
             travelSlot2Brand = "Tylenol 500 mg"
             travelSlot2Dose = "Acetaminophen 4,000 mg/day"
         }
-        slot2Preview = makeSlotPreview(
-            slot: 2,
-            fixtureId: travelSlot2FixtureId,
-            brandTitle: travelSlot2Brand,
-            doseSummary: travelSlot2Dose,
-            regionTag: country.rawValue
-        )
-        activeCaptureSlot = 2
+        capturedPhotos = [
+            makeSlotPreview(
+                slot: 1,
+                fixtureId: "fixture-norco-5-325",
+                brandTitle: (country == .eu || country == .sg) ? "US Norco + Coumadin" : "US Norco 5/325 mg",
+                doseSummary: "Acetaminophen 1,300 mg/day",
+                regionTag: "US HOME"
+            ),
+            makeSlotPreview(
+                slot: 2,
+                fixtureId: travelSlot2FixtureId,
+                brandTitle: travelSlot2Brand,
+                doseSummary: travelSlot2Dose,
+                regionTag: country.rawValue
+            )
+        ].compactMap { $0 }
 
         if openLedger {
             selectedTab = .ledger
@@ -954,21 +1167,22 @@ public final class LedgerViewModel {
             await scanFixture(fixture, appendToLedger: true)
         }
 
-        slot1Preview = makeSlotPreview(
-            slot: 1,
-            fixtureId: "fixture-norco-5-325",
-            brandTitle: "Norco 5/325 mg (Discharge)",
-            doseSummary: "Acetaminophen 1,300 mg/day",
-            regionTag: "US RX"
-        )
-        slot2Preview = makeSlotPreview(
-            slot: 2,
-            fixtureId: "fixture-tylenol-500",
-            brandTitle: "Tylenol 500 mg (Home)",
-            doseSummary: "Acetaminophen 4,000 mg/day",
-            regionTag: "US OTC"
-        )
-        activeCaptureSlot = 2
+        capturedPhotos = [
+            makeSlotPreview(
+                slot: 1,
+                fixtureId: "fixture-norco-5-325",
+                brandTitle: "Norco 5/325 mg (Discharge)",
+                doseSummary: "Acetaminophen 1,300 mg/day",
+                regionTag: "US RX"
+            ),
+            makeSlotPreview(
+                slot: 2,
+                fixtureId: "fixture-tylenol-500",
+                brandTitle: "Tylenol 500 mg (Home)",
+                doseSummary: "Acetaminophen 4,000 mg/day",
+                regionTag: "US OTC"
+            )
+        ].compactMap { $0 }
 
         scanStatusBanner = "Caught 5,300 mg/day acetaminophen overlap (daily limit \(Int(acetaminophenCeilingMg).formatted()) mg) · 0 B personal data sent."
         if criticalAlertCount > 0 {
@@ -1002,21 +1216,22 @@ public final class LedgerViewModel {
             await scanFixture(fixture, appendToLedger: true)
         }
 
-        slot1Preview = makeSlotPreview(
-            slot: 1,
-            fixtureId: "fixture-discharge-sheet",
-            brandTitle: "Discharge Summary (4 Rx)",
-            doseSummary: "Norco · Coumadin · Statin",
-            regionTag: "DISCHARGE"
-        )
-        slot2Preview = makeSlotPreview(
-            slot: 2,
-            fixtureId: "fixture-aspirin-lipitor",
-            brandTitle: "Home Cabinet Bottles",
-            doseSummary: "Tylenol · Advil · Aspirin · Lipitor",
-            regionTag: "CABINET"
-        )
-        activeCaptureSlot = 2
+        capturedPhotos = [
+            makeSlotPreview(
+                slot: 1,
+                fixtureId: "fixture-discharge-sheet",
+                brandTitle: "Discharge Summary (4 Rx)",
+                doseSummary: "Norco · Coumadin · Statin",
+                regionTag: "DISCHARGE"
+            ),
+            makeSlotPreview(
+                slot: 2,
+                fixtureId: "fixture-aspirin-lipitor",
+                brandTitle: "Home Cabinet Bottles",
+                doseSummary: "Tylenol · Advil · Aspirin · Lipitor",
+                regionTag: "CABINET"
+            )
+        ].compactMap { $0 }
 
         scanStatusBanner = "Checked all 5 labels — found \(alerts.count) safety alert\(alerts.count == 1 ? "" : "s") locally."
         if criticalAlertCount > 0 {
@@ -1691,6 +1906,7 @@ public final class LedgerViewModel {
         stopCaregiverAudio()
         medications.removeAll()
         alerts.removeAll()
+        capturedPhotos.removeAll()
         DoseHaptics.impactMedium()
         scanStatusBanner = "Medication list cleared — audit trail preserved."
         DoseAccessibility.announce("Cleared \(removedCount) medications. Activate Undo to restore.")

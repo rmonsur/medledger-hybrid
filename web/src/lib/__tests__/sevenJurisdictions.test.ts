@@ -292,4 +292,75 @@ describe('7-Jurisdiction Coverage (US · BD · SG · IN · UK · CN · EU) & Pac
       ),
     ).toBe(true);
   });
+
+  it('parses a single 1-photo Cardiologist Diabetes + High Blood Pressure Rx (1+0+1 / OD / HS), catches hidden double doses + Dual RAAS, and resolves 7-country equivalents for every drug', () => {
+    const cardioSingleSheet = [
+      'NATIONAL HEART FOUNDATION CARDIAC CLINIC',
+      'Patient: Tariqul Hasan | DOB: 11/03/1958 | Phone: +880 1711-552091',
+      'Diagnosis: Type 2 Diabetes Mellitus, Hypertension',
+      'Rx',
+      '1. Tab. Comet 500 mg',
+      '1+0+1 (after meal)',
+      '2. Tab. Janumet 50/500 mg',
+      '1+0+1 (after meal)',
+      '3. Tab. Amdocal 5 mg',
+      '0+0+1',
+      '4. Tab. Bizoran 5/20 mg',
+      '1+0+0',
+      '5. Tab. Ramoril 5 mg OD',
+      '6. Tab. Atova 20 mg HS',
+    ].join('\n');
+
+    const scrubbed = redactTextPii(cardioSingleSheet);
+    expect(scrubbed.residualPiiBytes).toBe(0);
+    expect(scrubbed.sanitizedText).not.toContain('Tariqul Hasan');
+    expect(scrubbed.sanitizedText).not.toContain('1711-552091');
+    expect(() => assertZeroPii(scrubbed.sanitizedText)).not.toThrow();
+
+    // Must extract all 6 medications cleanly from a SINGLE sheet (even with sourceType BOTTLE or DISCHARGE!)
+    const items = parseSanitizedLabelDeterministic(scrubbed.sanitizedText, 'DISCHARGE');
+    expect(items).toHaveLength(6);
+
+    // Verify triplet & Commonwealth dosing shorthand parsed accurately
+    const comet = items.find((i) => i.brandName.toLowerCase().includes('comet'));
+    const janumet = items.find((i) => i.brandName.toLowerCase().includes('janumet'));
+    const amdocal = items.find((i) => i.brandName.toLowerCase().includes('amdocal'));
+    const bizoran = items.find((i) => i.brandName.toLowerCase().includes('bizoran'));
+    const ramoril = items.find((i) => i.brandName.toLowerCase().includes('ramoril'));
+    const atova = items.find((i) => i.brandName.toLowerCase().includes('atova'));
+
+    expect(comet?.dosesPerDay).toBe(2);
+    expect(janumet?.dosesPerDay).toBe(2);
+    expect(amdocal?.dosesPerDay).toBe(1);
+    expect(bizoran?.dosesPerDay).toBe(1);
+    expect(ramoril?.dosesPerDay).toBe(1);
+    expect(atova?.dosesPerDay).toBe(1);
+
+    // Every single extracted drug must carry 7-jurisdiction international equivalents (US · BD · IN · UK · EU · CN · SG)
+    for (const item of items) {
+      expect(item.internationalEquivalents).toBeDefined();
+      expect(item.internationalEquivalents?.US).toBeTruthy();
+      expect(item.internationalEquivalents?.BD).toBeTruthy();
+      expect(item.internationalEquivalents?.UK).toBeTruthy();
+      expect(item.internationalEquivalents?.IN).toBeTruthy();
+      expect(item.internationalEquivalents?.EU).toBeTruthy();
+    }
+
+    // Reconcile: must catch Metformin double dose (2000 mg), Amlodipine double dose (10 mg), and Dual RAAS (Ramipril + Olmesartan)
+    const alerts = reconcileMedications(items);
+
+    const metforminDup = alerts.find((a) => a.activeIngredient === 'metformin');
+    expect(metforminDup).toBeDefined();
+    expect(metforminDup?.severity).toBe('CRITICAL');
+    expect(metforminDup?.cumulativeDailyMg).toBe(2000);
+
+    const amlodipineDup = alerts.find((a) => a.activeIngredient === 'amlodipine');
+    expect(amlodipineDup).toBeDefined();
+    expect(amlodipineDup?.severity).toBe('CRITICAL');
+    expect(amlodipineDup?.cumulativeDailyMg).toBe(10);
+
+    const dualRaas = alerts.find((a) => a.deterministicRuleId === 'RXN-INT-DUAL-RAAS-RAMIPRIL-OLMESARTAN');
+    expect(dualRaas).toBeDefined();
+    expect(dualRaas?.severity).toBe('CRITICAL');
+  });
 });

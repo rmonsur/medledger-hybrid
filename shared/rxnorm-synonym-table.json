@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0-medledger-hybrid-7regions",
+  "version": "3.5.0-medledger-hybrid-cardio-7regions",
   "source": "NLM RxNorm Public Release + WHO INN + FDA / MHRA / EMA / CDSCO / NMPA / HSA / DGDA Reference Limits (7 Jurisdictions: US, BD, SG, IN, UK, CN, EU)",
   "disclaimer": "Informational label-vs-discharge discrepancy and duplicate-ingredient reference table only. Non-diagnostic; does not provide dosing recommendations or medical advice (App Store Guideline 1.4.2 compliant). Verify all discrepancies with a licensed pharmacist or prescriber.",
   "ingredients": [
@@ -254,7 +254,10 @@
         "acylpyrin",
         "disprin",
         "acidum acetylsalicylicum",
-        "acetylsalicylicum"
+        "acetylsalicylicum",
+        "ecosprin",
+        "cardiprin",
+        "carva"
       ]
     },
     {
@@ -330,7 +333,11 @@
         "plavix",
         "氯吡格雷",
         "硫酸氢氯吡格雷",
-        "波立维"
+        "波立维",
+        "clopid",
+        "clopilet",
+        "deplatt",
+        "anclog"
       ]
     },
     {
@@ -354,7 +361,11 @@
         "立普妥",
         "atoris",
         "atorvastatinum",
-        "atorvastatini"
+        "atorvastatini",
+        "atova",
+        "atorva",
+        "tigrin",
+        "অ্যাটোরভাস্ট্যাটিন"
       ]
     },
     {
@@ -392,7 +403,11 @@
         "rosuvastatine",
         "rosuvastatina",
         "瑞舒伐他汀",
-        "可定"
+        "可定",
+        "rovast",
+        "rozavel",
+        "rosuva",
+        "রসুভাস্ট্যাটিন"
       ]
     },
     {
@@ -465,7 +480,12 @@
         "cozaar",
         "氯沙坦",
         "氯沙坦钾",
-        "科素亚"
+        "科素亚",
+        "osartil",
+        "angilock",
+        "losardil",
+        "losar",
+        "লোসারটান"
       ]
     },
     {
@@ -487,7 +507,9 @@
         "toprol",
         "métoprolol",
         "美托洛尔",
-        "倍他乐克"
+        "倍他乐克",
+        "betaloc",
+        "metolar"
       ]
     },
     {
@@ -504,7 +526,10 @@
         "carvedilol",
         "coreg",
         "carvédilol",
-        "卡维地洛"
+        "卡维地洛",
+        "carvista",
+        "carloc",
+        "dilatrend"
       ]
     },
     {
@@ -521,7 +546,9 @@
         "atenolol",
         "tenormin",
         "aténolol",
-        "阿替洛尔"
+        "阿替洛尔",
+        "tenoloc",
+        "aten"
       ]
     },
     {
@@ -544,7 +571,14 @@
         "络活喜",
         "amlodipin",
         "amlodipinum",
-        "amlodipini"
+        "amlodipini",
+        "amdocal",
+        "camlodin",
+        "amlocard",
+        "amlong",
+        "amlovas",
+        "istin",
+        "অ্যামলোডিপিন"
       ]
     },
     {
@@ -571,7 +605,13 @@
         "metformini",
         "metformini hydrochloridum",
         "diabetmin",
-        "siofor"
+        "siofor",
+        "comet",
+        "metfo",
+        "glycomet",
+        "informet",
+        "metformin hydrochloride",
+        "মেটফরমিন"
       ]
     },
     {
@@ -906,6 +946,467 @@
         "zerodol",
         "hifenac",
         "neorelax"
+      ]
+    },
+    {
+      "rxcui": "321064",
+      "genericName": "olmesartan",
+      "displayName": "Olmesartan Medoxomil",
+      "dailyCeilingMg": 40,
+      "warningThresholdMg": 30,
+      "unit": "mg",
+      "riskCategory": "HYPOTENSION_HYPERKALEMIA",
+      "fdaReference": "FDA Olmesartan Medoxomil (Benicar) Prescribing Information: Max 40 mg/day; Dual RAAS Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=olmesartan",
+      "synonyms": [
+        "olmesartan",
+        "olmesartan medoxomil",
+        "benicar",
+        "olmetec",
+        "olmecar",
+        "ransart",
+        "olmezest",
+        "奥美沙坦"
+      ]
+    },
+    {
+      "rxcui": "69749",
+      "genericName": "valsartan",
+      "displayName": "Valsartan",
+      "dailyCeilingMg": 320,
+      "warningThresholdMg": 240,
+      "unit": "mg",
+      "riskCategory": "HYPOTENSION_HYPERKALEMIA",
+      "fdaReference": "FDA Valsartan (Diovan) Prescribing Information: Max 320 mg/day; Avoid Dual RAAS Blockade",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=valsartan",
+      "synonyms": [
+        "valsartan",
+        "diovan",
+        "tareg",
+        "valzaar",
+        "valsartil",
+        "缬沙坦"
+      ]
+    },
+    {
+      "rxcui": "73494",
+      "genericName": "telmisartan",
+      "displayName": "Telmisartan",
+      "dailyCeilingMg": 80,
+      "warningThresholdMg": 60,
+      "unit": "mg",
+      "riskCategory": "HYPOTENSION_HYPERKALEMIA",
+      "fdaReference": "FDA Telmisartan (Micardis) Prescribing Information: Max 80 mg/day; Avoid Dual RAAS Blockade",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=telmisartan",
+      "synonyms": [
+        "telmisartan",
+        "micardis",
+        "telma",
+        "telsartan",
+        "telcardis",
+        "telmitan",
+        "替米沙坦"
+      ]
+    },
+    {
+      "rxcui": "83818",
+      "genericName": "irbesartan",
+      "displayName": "Irbesartan",
+      "dailyCeilingMg": 300,
+      "warningThresholdMg": 225,
+      "unit": "mg",
+      "riskCategory": "HYPOTENSION_HYPERKALEMIA",
+      "fdaReference": "FDA Irbesartan (Avapro) Prescribing Information: Max 300 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=irbesartan",
+      "synonyms": [
+        "irbesartan",
+        "avapro",
+        "aprovel",
+        "irbest",
+        "厄贝沙坦"
+      ]
+    },
+    {
+      "rxcui": "214354",
+      "genericName": "candesartan",
+      "displayName": "Candesartan Cilexetil",
+      "dailyCeilingMg": 32,
+      "warningThresholdMg": 24,
+      "unit": "mg",
+      "riskCategory": "HYPOTENSION_HYPERKALEMIA",
+      "fdaReference": "FDA Candesartan (Atacand) Prescribing Information: Max 32 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=candesartan",
+      "synonyms": [
+        "candesartan",
+        "candesartan cilexetil",
+        "atacand",
+        "amias",
+        "坎地沙坦"
+      ]
+    },
+    {
+      "rxcui": "35296",
+      "genericName": "ramipril",
+      "displayName": "Ramipril",
+      "dailyCeilingMg": 10,
+      "warningThresholdMg": 7.5,
+      "unit": "mg",
+      "riskCategory": "HYPOTENSION_HYPERKALEMIA",
+      "fdaReference": "FDA Ramipril (Altace) Prescribing Information: Max 10 mg/day; Dual RAAS Blockade Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=ramipril",
+      "synonyms": [
+        "ramipril",
+        "altace",
+        "tritace",
+        "ramoril",
+        "cardace",
+        "ramace",
+        "雷米普利"
+      ]
+    },
+    {
+      "rxcui": "54552",
+      "genericName": "perindopril",
+      "displayName": "Perindopril",
+      "dailyCeilingMg": 16,
+      "warningThresholdMg": 12,
+      "unit": "mg",
+      "riskCategory": "HYPOTENSION_HYPERKALEMIA",
+      "fdaReference": "FDA Perindopril (Aceon) Prescribing Information: Max 16 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=perindopril",
+      "synonyms": [
+        "perindopril",
+        "perindopril arginine",
+        "perindopril erbumine",
+        "coversyl",
+        "aceon",
+        "perigard",
+        "培哚普利"
+      ]
+    },
+    {
+      "rxcui": "19484",
+      "genericName": "bisoprolol",
+      "displayName": "Bisoprolol Fumarate",
+      "dailyCeilingMg": 20,
+      "warningThresholdMg": 15,
+      "unit": "mg",
+      "riskCategory": "BRADYCARDIA_HYPOTENSION",
+      "fdaReference": "FDA Bisoprolol Fumarate (Zebeta) Prescribing Information: Max 20 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=bisoprolol",
+      "synonyms": [
+        "bisoprolol",
+        "bisoprolol fumarate",
+        "concor",
+        "zebeta",
+        "bisocor",
+        "biso",
+        "cardicor",
+        "比索洛尔"
+      ]
+    },
+    {
+      "rxcui": "31555",
+      "genericName": "nebivolol",
+      "displayName": "Nebivolol Hydrochloride",
+      "dailyCeilingMg": 40,
+      "warningThresholdMg": 30,
+      "unit": "mg",
+      "riskCategory": "BRADYCARDIA_HYPOTENSION",
+      "fdaReference": "FDA Nebivolol (Bystolic) Prescribing Information: Max 40 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=nebivolol",
+      "synonyms": [
+        "nebivolol",
+        "bystolic",
+        "nebilet",
+        "nebicard",
+        "nebita",
+        "奈必洛尔"
+      ]
+    },
+    {
+      "rxcui": "5487",
+      "genericName": "hydrochlorothiazide",
+      "displayName": "Hydrochlorothiazide (HCTZ)",
+      "dailyCeilingMg": 50,
+      "warningThresholdMg": 37.5,
+      "unit": "mg",
+      "riskCategory": "ELECTROLYTE_HYPOTENSION",
+      "fdaReference": "FDA Hydrochlorothiazide Prescribing Information: Max 50 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=hydrochlorothiazide",
+      "synonyms": [
+        "hydrochlorothiazide",
+        "hctz",
+        "hct",
+        "microzide",
+        "esidrex",
+        "氢氯噻嗪"
+      ]
+    },
+    {
+      "rxcui": "5764",
+      "genericName": "indapamide",
+      "displayName": "Indapamide",
+      "dailyCeilingMg": 5,
+      "warningThresholdMg": 2.5,
+      "unit": "mg",
+      "riskCategory": "ELECTROLYTE_HYPOTENSION",
+      "fdaReference": "FDA Indapamide (Lozol) Prescribing Information: Max 5 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=indapamide",
+      "synonyms": [
+        "indapamide",
+        "natrilix",
+        "lozol",
+        "indap",
+        "吲达帕胺"
+      ]
+    },
+    {
+      "rxcui": "593411",
+      "genericName": "sitagliptin",
+      "displayName": "Sitagliptin Phosphate",
+      "dailyCeilingMg": 100,
+      "warningThresholdMg": 100,
+      "unit": "mg",
+      "riskCategory": "GLYCEMIC_PANCREATITIS",
+      "fdaReference": "FDA Sitagliptin (Januvia) Prescribing Information: Max 100 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=sitagliptin",
+      "synonyms": [
+        "sitagliptin",
+        "sitagliptin phosphate",
+        "januvia",
+        "siglita",
+        "sitaglid",
+        "istavel",
+        "西格列汀"
+      ]
+    },
+    {
+      "rxcui": "1100699",
+      "genericName": "linagliptin",
+      "displayName": "Linagliptin",
+      "dailyCeilingMg": 5,
+      "warningThresholdMg": 5,
+      "unit": "mg",
+      "riskCategory": "GLYCEMIC_PANCREATITIS",
+      "fdaReference": "FDA Linagliptin (Tradjenta) Prescribing Information: Max 5 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=linagliptin",
+      "synonyms": [
+        "linagliptin",
+        "tradjenta",
+        "trajenta",
+        "linaglip",
+        "linatab",
+        "利格列汀"
+      ]
+    },
+    {
+      "rxcui": "596554",
+      "genericName": "vildagliptin",
+      "displayName": "Vildagliptin",
+      "dailyCeilingMg": 100,
+      "warningThresholdMg": 100,
+      "unit": "mg",
+      "riskCategory": "GLYCEMIC_HEPATIC",
+      "fdaReference": "EMA / WHO INN Vildagliptin (Galvus) Reference Labeling: Max 100 mg/day",
+      "fdaUrl": "https://www.ema.europa.eu/en/medicines/human/EPAR/galvus",
+      "synonyms": [
+        "vildagliptin",
+        "galvus",
+        "vildaglip",
+        "jalra",
+        "zomarist",
+        "维格列汀"
+      ]
+    },
+    {
+      "rxcui": "1545653",
+      "genericName": "empagliflozin",
+      "displayName": "Empagliflozin",
+      "dailyCeilingMg": 25,
+      "warningThresholdMg": 25,
+      "unit": "mg",
+      "riskCategory": "KETOACIDOSIS_HYPOTENSION",
+      "fdaReference": "FDA Empagliflozin (Jardiance) Prescribing Information: Max 25 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=empagliflozin",
+      "synonyms": [
+        "empagliflozin",
+        "jardiance",
+        "empaglif",
+        "gibtulio",
+        "empa",
+        "恩格列净"
+      ]
+    },
+    {
+      "rxcui": "1488564",
+      "genericName": "dapagliflozin",
+      "displayName": "Dapagliflozin",
+      "dailyCeilingMg": 10,
+      "warningThresholdMg": 10,
+      "unit": "mg",
+      "riskCategory": "KETOACIDOSIS_HYPOTENSION",
+      "fdaReference": "FDA Dapagliflozin (Farxiga / Forxiga) Prescribing Information: Max 10 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=dapagliflozin",
+      "synonyms": [
+        "dapagliflozin",
+        "farxiga",
+        "forxiga",
+        "dapaglif",
+        "oxra",
+        "达格列净"
+      ]
+    },
+    {
+      "rxcui": "25789",
+      "genericName": "glimepiride",
+      "displayName": "Glimepiride",
+      "dailyCeilingMg": 8,
+      "warningThresholdMg": 6,
+      "unit": "mg",
+      "riskCategory": "SEVERE_HYPOGLYCEMIA",
+      "fdaReference": "FDA Glimepiride (Amaryl) Prescribing Information: Max 8 mg/day; Severe Hypoglycemia Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=glimepiride",
+      "synonyms": [
+        "glimepiride",
+        "amaryl",
+        "secrin",
+        "glimpid",
+        "glimer",
+        "格列美脲"
+      ]
+    },
+    {
+      "rxcui": "4815",
+      "genericName": "gliclazide",
+      "displayName": "Gliclazide",
+      "dailyCeilingMg": 320,
+      "warningThresholdMg": 240,
+      "unit": "mg",
+      "riskCategory": "SEVERE_HYPOGLYCEMIA",
+      "fdaReference": "WHO INN / MHRA Gliclazide (Diamicron) Reference Labeling: Max 320 mg/day (120 mg MR); Hypoglycemia Warning",
+      "fdaUrl": "https://www.medicines.org.uk/emc/search?q=gliclazide",
+      "synonyms": [
+        "gliclazide",
+        "diamicron",
+        "comprid",
+        "glizid",
+        "reclide",
+        "格列齐特"
+      ]
+    },
+    {
+      "rxcui": "33738",
+      "genericName": "pioglitazone",
+      "displayName": "Pioglitazone Hydrochloride",
+      "dailyCeilingMg": 45,
+      "warningThresholdMg": 30,
+      "unit": "mg",
+      "riskCategory": "FLUID_RETENTION_HF",
+      "fdaReference": "FDA Pioglitazone (Actos) Boxed Warning: Congestive Heart Failure; Max 45 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=pioglitazone",
+      "synonyms": [
+        "pioglitazone",
+        "actos",
+        "pioglit",
+        "pioz",
+        "吡格列酮"
+      ]
+    },
+    {
+      "rxcui": "1656328",
+      "genericName": "sacubitril",
+      "displayName": "Sacubitril",
+      "dailyCeilingMg": 194,
+      "warningThresholdMg": 146,
+      "unit": "mg",
+      "riskCategory": "ANGIOEDEMA_HYPOTENSION",
+      "fdaReference": "FDA Entresto (Sacubitril/Valsartan) Boxed Warning: Contraindicated within 36h of ACE Inhibitor; Do Not Duplicate with ARB",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=sacubitril",
+      "synonyms": [
+        "sacubitril",
+        "entresto",
+        "sacuval",
+        "vymada",
+        "azmarda",
+        "诺欣妥"
+      ]
+    },
+    {
+      "rxcui": "1359133",
+      "genericName": "cilnidipine",
+      "displayName": "Cilnidipine",
+      "dailyCeilingMg": 20,
+      "warningThresholdMg": 15,
+      "unit": "mg",
+      "riskCategory": "HYPOTENSION_EDEMA",
+      "fdaReference": "WHO INN / PMDA / DGDA Cilnidipine Reference Labeling: Max 20 mg/day",
+      "fdaUrl": "https://pubmed.ncbi.nlm.nih.gov/?term=cilnidipine",
+      "synonyms": [
+        "cilnidipine",
+        "cildip",
+        "cilacar",
+        "duanil",
+        "duocard",
+        "cilnidip"
+      ]
+    },
+    {
+      "rxcui": "7417",
+      "genericName": "nifedipine",
+      "displayName": "Nifedipine",
+      "dailyCeilingMg": 120,
+      "warningThresholdMg": 90,
+      "unit": "mg",
+      "riskCategory": "HYPOTENSION_EDEMA",
+      "fdaReference": "FDA Nifedipine Extended-Release (Adalat / Procardia XL) Labeling: Max 120 mg/day",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=nifedipine",
+      "synonyms": [
+        "nifedipine",
+        "adalat",
+        "procardia",
+        "nicardia",
+        "nificap",
+        "硝苯地平"
+      ]
+    },
+    {
+      "rxcui": "1116632",
+      "genericName": "ticagrelor",
+      "displayName": "Ticagrelor",
+      "dailyCeilingMg": 180,
+      "warningThresholdMg": 180,
+      "unit": "mg",
+      "riskCategory": "ANTICOAGULATION_BLEEDING",
+      "fdaReference": "FDA Ticagrelor (Brilinta) Boxed Warning: Bleeding Risk & Aspirin Dose Limitation",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=ticagrelor",
+      "synonyms": [
+        "ticagrelor",
+        "brilinta",
+        "brilique",
+        "tica",
+        "axcer",
+        "替格瑞洛"
+      ]
+    },
+    {
+      "rxcui": "10817",
+      "genericName": "trimetazidine",
+      "displayName": "Trimetazidine Dihydrochloride",
+      "dailyCeilingMg": 70,
+      "warningThresholdMg": 70,
+      "unit": "mg",
+      "riskCategory": "CARDIOVASCULAR_MONITORING",
+      "fdaReference": "EMA / WHO INN Trimetazidine (Vastarel MR) Labeling: 35 mg twice daily (70 mg/day max)",
+      "fdaUrl": "https://www.ema.europa.eu/en/medicines/human/referrals/trimetazidine",
+      "synonyms": [
+        "trimetazidine",
+        "vastarel",
+        "vastarel mr",
+        "metacard",
+        "metacard mr",
+        "flavedon",
+        "曲美他嗪"
       ]
     }
   ],
@@ -1653,7 +2154,18 @@
           "genericName": "rosuvastatin",
           "strengthMg": 20
         }
-      ]
+      ],
+      "region": "US",
+      "whoInnName": "rosuvastatin calcium",
+      "equivalents": {
+        "US": "Crestor 20 mg",
+        "BD": "Rovast 20 / Rosuva 20",
+        "SG": "Crestor 20 mg",
+        "IN": "Rozavel 20 / Rosuvas 20",
+        "UK": "Crestor / Rosuvastatin 20 mg (NHS)",
+        "CN": "可定 (Crestor) 10/20 mg",
+        "EU": "Crestor 20 mg"
+      }
     },
     {
       "brandName": "Pravachol 40 mg",
@@ -1683,7 +2195,18 @@
           "genericName": "lisinopril",
           "strengthMg": 20
         }
-      ]
+      ],
+      "region": "US",
+      "whoInnName": "lisinopril",
+      "equivalents": {
+        "US": "Prinivil / Zestril 20 mg",
+        "BD": "Lisinopril / Lipril 10-20 mg",
+        "SG": "Zestril / Lisinopril 20 mg",
+        "IN": "Listril 10 / Lipril 10",
+        "UK": "Zestril / Lisinopril 20 mg (NHS)",
+        "CN": "捷赐瑞 (Zestril) 10 mg",
+        "EU": "Zestril / Acerbon 20 mg"
+      }
     },
     {
       "brandName": "Zestril 10 mg",
@@ -1697,7 +2220,18 @@
           "genericName": "lisinopril",
           "strengthMg": 10
         }
-      ]
+      ],
+      "region": "US",
+      "whoInnName": "lisinopril",
+      "equivalents": {
+        "US": "Zestril / Prinivil 10 mg",
+        "BD": "Lipril 10 / Lisinopril 10 mg",
+        "SG": "Zestril 10 mg",
+        "IN": "Listril 10 / Lipril 10",
+        "UK": "Zestril / Lisinopril 10 mg (NHS)",
+        "CN": "捷赐瑞 (Zestril) 10 mg",
+        "EU": "Zestril / Acerbon 10 mg"
+      }
     },
     {
       "brandName": "Vasotec 10 mg",
@@ -1727,7 +2261,18 @@
           "genericName": "losartan",
           "strengthMg": 50
         }
-      ]
+      ],
+      "region": "US",
+      "whoInnName": "losartan potassium",
+      "equivalents": {
+        "US": "Cozaar 50 mg",
+        "BD": "Osartil 50 / Angilock 50",
+        "SG": "Cozaar / Losartan 50 mg",
+        "IN": "Losar 50 / Repace 50",
+        "UK": "Losartan 50 mg (NHS)",
+        "CN": "科素亚 (Cozaar) 50 mg",
+        "EU": "Cozaar / Lorzaar 50 mg"
+      }
     },
     {
       "brandName": "Lopressor 50 mg",
@@ -1744,7 +2289,18 @@
           "genericName": "metoprolol",
           "strengthMg": 50
         }
-      ]
+      ],
+      "region": "US",
+      "whoInnName": "metoprolol",
+      "equivalents": {
+        "US": "Lopressor / Toprol-XL 50 mg",
+        "BD": "Betaloc 50 / Betanol 50",
+        "SG": "Betaloc / Metoprolol 50 mg",
+        "IN": "Metolar 50 / Betaloc 50",
+        "UK": "Betaloc / Metoprolol 50 mg (NHS)",
+        "CN": "倍他乐克 (Betaloc) 50 mg",
+        "EU": "Seloken / Beloc-Zok 50 mg"
+      }
     },
     {
       "brandName": "Coreg 12.5 mg",
@@ -1758,7 +2314,18 @@
           "genericName": "carvedilol",
           "strengthMg": 12.5
         }
-      ]
+      ],
+      "region": "US",
+      "whoInnName": "carvedilol",
+      "equivalents": {
+        "US": "Coreg 12.5 mg",
+        "BD": "Carvista 12.5 / Cardivas 12.5",
+        "SG": "Dilatrend / Carvedilol 12.5 mg",
+        "IN": "Carloc 12.5 / Cardivas 12.5",
+        "UK": "Eucardic / Carvedilol 12.5 mg (NHS)",
+        "CN": "达利全 (Dilatrend) 12.5 mg",
+        "EU": "Dilatrend / Kredex 12.5 mg"
+      }
     },
     {
       "brandName": "Tenormin 50 mg",
@@ -1853,7 +2420,18 @@
           "genericName": "glipizide",
           "strengthMg": 5
         }
-      ]
+      ],
+      "region": "US",
+      "whoInnName": "glipizide",
+      "equivalents": {
+        "US": "Glucotrol 5 mg",
+        "BD": "Glipizide 5 mg",
+        "SG": "Minidiab / Glipizide 5 mg",
+        "IN": "Glynase 5 mg",
+        "UK": "Minodiab 5 mg (NHS)",
+        "CN": "美吡达 (Glipizide) 5 mg",
+        "EU": "Minidiab / Glibenese 5 mg"
+      }
     },
     {
       "brandName": "Prilosec 20 mg",
@@ -1936,7 +2514,18 @@
           "genericName": "spironolactone",
           "strengthMg": 25
         }
-      ]
+      ],
+      "region": "US",
+      "whoInnName": "spironolactone",
+      "equivalents": {
+        "US": "Aldactone 25 mg",
+        "BD": "Aldactone / Edeloss 25 mg",
+        "SG": "Aldactone 25 mg",
+        "IN": "Aldactone 25 mg",
+        "UK": "Spironolactone 25 mg (NHS)",
+        "CN": "安体舒通 (Aldactone) 20 mg",
+        "EU": "Aldactone 25 mg"
+      }
     },
     {
       "brandName": "Lasix 40 mg",
@@ -3929,6 +4518,1272 @@
           "strengthMg": 0.05
         }
       ]
+    },
+    {
+      "brandName": "Janumet 50/500 mg",
+      "aliases": [
+        "janumet",
+        "janumet 50/500",
+        "janumet 50/1000",
+        "janumet xr",
+        "siglimet",
+        "siglimet 50/500",
+        "sitaglid m",
+        "sitaglid-m",
+        "istamet",
+        "istamet 50/500",
+        "捷诺达"
+      ],
+      "rxcui": "861731",
+      "region": "US",
+      "whoInnName": "sitagliptin / metformin hydrochloride",
+      "equivalents": {
+        "US": "Janumet 50/500 mg",
+        "BD": "Siglimet 50/500 / Sitaglid M",
+        "SG": "Janumet 50/500 mg",
+        "IN": "Janumet / Istamet 50/500",
+        "UK": "Janumet 50/1000 mg (NHS)",
+        "CN": "捷诺达 (Janumet) 50/500 mg",
+        "EU": "Janumet / Velmetia 50/500 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "sitagliptin",
+          "strengthMg": 50
+        },
+        {
+          "genericName": "metformin",
+          "strengthMg": 500
+        }
+      ]
+    },
+    {
+      "brandName": "Jentadueto 2.5/500 mg",
+      "aliases": [
+        "jentadueto",
+        "trajenta duo",
+        "linamet",
+        "linaglip m",
+        "linaglip-m",
+        "linatab m",
+        "欧双宁"
+      ],
+      "rxcui": "1243019",
+      "region": "US",
+      "whoInnName": "linagliptin / metformin hydrochloride",
+      "equivalents": {
+        "US": "Jentadueto 2.5/500 mg",
+        "BD": "Linamet / Linaglip M 2.5/500",
+        "SG": "Trajenta Duo 2.5/500 mg",
+        "IN": "Trajenta Duo 2.5/500",
+        "UK": "Jentadueto 2.5/850 mg (NHS)",
+        "CN": "欧双宁 (Trajenta Duo) 2.5/500",
+        "EU": "Jentadueto 2.5/850 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "linagliptin",
+          "strengthMg": 2.5
+        },
+        {
+          "genericName": "metformin",
+          "strengthMg": 500
+        }
+      ]
+    },
+    {
+      "brandName": "Galvus Met 50/500 mg",
+      "aliases": [
+        "galvus met",
+        "galvusmet",
+        "vildamet",
+        "vildaglip m",
+        "jalra m",
+        "eucreas",
+        "宜合瑞"
+      ],
+      "rxcui": "828529",
+      "region": "EU",
+      "whoInnName": "vildagliptin / metformin hydrochloride",
+      "equivalents": {
+        "US": "Janumet (Sitagliptin/Metformin class alt)",
+        "BD": "Vildamet / Galvus Met 50/500",
+        "SG": "Galvus Met 50/500 mg",
+        "IN": "Galvus Met / Jalra M 50/500",
+        "UK": "Eucreas 50/850 mg (NHS)",
+        "CN": "宜合瑞 (Eucreas) 50/500 mg",
+        "EU": "Eucreas / Galvus Met 50/500 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "vildagliptin",
+          "strengthMg": 50
+        },
+        {
+          "genericName": "metformin",
+          "strengthMg": 500
+        }
+      ]
+    },
+    {
+      "brandName": "Synjardy 12.5/500 mg",
+      "aliases": [
+        "synjardy",
+        "empamet",
+        "empaglif m",
+        "jardiance duo",
+        "jardiance met",
+        "gibtulio met"
+      ],
+      "rxcui": "1664314",
+      "region": "US",
+      "whoInnName": "empagliflozin / metformin hydrochloride",
+      "equivalents": {
+        "US": "Synjardy 12.5/500 mg",
+        "BD": "Empamet / Empaglif M 12.5/500",
+        "SG": "Jardiance Duo 12.5/500 mg",
+        "IN": "Jardiance Met / Gibtulio Met",
+        "UK": "Synjardy 12.5/1000 mg (NHS)",
+        "CN": "恩格列净二甲双胍 (Synjardy)",
+        "EU": "Synjardy 12.5/850 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "empagliflozin",
+          "strengthMg": 12.5
+        },
+        {
+          "genericName": "metformin",
+          "strengthMg": 500
+        }
+      ]
+    },
+    {
+      "brandName": "Xigduo 5/500 mg",
+      "aliases": [
+        "xigduo",
+        "xigduo xr",
+        "dapamet",
+        "oxramet",
+        "forxiga met"
+      ],
+      "rxcui": "1596450",
+      "region": "US",
+      "whoInnName": "dapagliflozin / metformin hydrochloride",
+      "equivalents": {
+        "US": "Xigduo XR 5/500 mg",
+        "BD": "Dapamet / Xigduo 5/500",
+        "SG": "Xigduo XR 5/1000 mg",
+        "IN": "Xigduo XR / Oxramet",
+        "UK": "Xigduo 5/850 mg (NHS)",
+        "CN": "安达释 (Xigduo XR)",
+        "EU": "Xigduo 5/850 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "dapagliflozin",
+          "strengthMg": 5
+        },
+        {
+          "genericName": "metformin",
+          "strengthMg": 500
+        }
+      ]
+    },
+    {
+      "brandName": "Amaryl M 2/500 mg",
+      "aliases": [
+        "amaryl m",
+        "amaryl-m",
+        "secrin m",
+        "glimpid m",
+        "glimer m",
+        "gemer",
+        "gemer 2"
+      ],
+      "rxcui": "1049214",
+      "region": "IN",
+      "whoInnName": "glimepiride / metformin hydrochloride",
+      "equivalents": {
+        "US": "Amaryl + Glucophage (separate)",
+        "BD": "Secrin M / Amaryl M 2/500",
+        "SG": "Amaryl M 2/500 mg",
+        "IN": "Amaryl M / Gemer 2/500",
+        "UK": "Glimepiride + Metformin (NHS)",
+        "CN": "亚莫利 + 格华止",
+        "EU": "Amaryl + Glucophage"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "glimepiride",
+          "strengthMg": 2
+        },
+        {
+          "genericName": "metformin",
+          "strengthMg": 500
+        }
+      ]
+    },
+    {
+      "brandName": "Metfo 500 mg",
+      "aliases": [
+        "metfo",
+        "metfo 500",
+        "metfo 850",
+        "informet",
+        "daomin",
+        "metformin 500",
+        "metformin 850",
+        "metformin 1000"
+      ],
+      "rxcui": "861007",
+      "region": "BD",
+      "whoInnName": "metformin hydrochloride",
+      "equivalents": {
+        "US": "Glucophage / Metformin 500 mg",
+        "BD": "Comet 500 / Metfo 500",
+        "SG": "Glucophage 500 mg",
+        "IN": "Glycomet 500 / Obimet 500",
+        "UK": "Metformin 500 mg (NHS)",
+        "CN": "格华止 (Glucophage) 500 mg",
+        "EU": "Glucophage 500 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "metformin",
+          "strengthMg": 500
+        }
+      ]
+    },
+    {
+      "brandName": "Januvia 100 mg",
+      "aliases": [
+        "januvia",
+        "januvia 50",
+        "januvia 100",
+        "siglita",
+        "sitaglid",
+        "istavel",
+        "捷诺维"
+      ],
+      "rxcui": "665078",
+      "region": "US",
+      "whoInnName": "sitagliptin phosphate",
+      "equivalents": {
+        "US": "Januvia 100 mg",
+        "BD": "Siglita 100 / Sitaglid 100",
+        "SG": "Januvia 100 mg",
+        "IN": "Januvia / Istavel 100 mg",
+        "UK": "Januvia 100 mg (NHS)",
+        "CN": "捷诺维 (Januvia) 100 mg",
+        "EU": "Januvia / Xelevia 100 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "sitagliptin",
+          "strengthMg": 100
+        }
+      ]
+    },
+    {
+      "brandName": "Tradjenta 5 mg",
+      "aliases": [
+        "tradjenta",
+        "trajenta",
+        "linaglip",
+        "linatab",
+        "欧唐宁"
+      ],
+      "rxcui": "1100705",
+      "region": "US",
+      "whoInnName": "linagliptin",
+      "equivalents": {
+        "US": "Tradjenta 5 mg",
+        "BD": "Linaglip 5 / Linatab 5",
+        "SG": "Trajenta 5 mg",
+        "IN": "Trajenta / Linares 5 mg",
+        "UK": "Trajenta 5 mg (NHS)",
+        "CN": "欧唐宁 (Trajenta) 5 mg",
+        "EU": "Trajenta 5 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "linagliptin",
+          "strengthMg": 5
+        }
+      ]
+    },
+    {
+      "brandName": "Galvus 50 mg",
+      "aliases": [
+        "galvus",
+        "vildaglip",
+        "jalra",
+        "zomarist",
+        "佳维乐"
+      ],
+      "rxcui": "596556",
+      "region": "EU",
+      "whoInnName": "vildagliptin",
+      "equivalents": {
+        "US": "Januvia / Tradjenta (DPP-4 class alt)",
+        "BD": "Vildaglip 50 / Galvus 50",
+        "SG": "Galvus 50 mg",
+        "IN": "Galvus / Jalra 50 mg",
+        "UK": "Galvus 50 mg (NHS)",
+        "CN": "佳维乐 (Galvus) 50 mg",
+        "EU": "Galvus 50 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "vildagliptin",
+          "strengthMg": 50
+        }
+      ]
+    },
+    {
+      "brandName": "Jardiance 10 mg",
+      "aliases": [
+        "jardiance",
+        "jardiance 10",
+        "jardiance 25",
+        "empaglif",
+        "empaglif 10",
+        "empaglif 25",
+        "gibtulio",
+        "欧唐静"
+      ],
+      "rxcui": "1545658",
+      "region": "US",
+      "whoInnName": "empagliflozin",
+      "equivalents": {
+        "US": "Jardiance 10 / 25 mg",
+        "BD": "Empaglif 10 / Jardiance 10",
+        "SG": "Jardiance 10 / 25 mg",
+        "IN": "Jardiance / Gibtulio 10 mg",
+        "UK": "Jardiance 10 mg (NHS)",
+        "CN": "欧唐静 (Jardiance) 10 mg",
+        "EU": "Jardiance 10 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "empagliflozin",
+          "strengthMg": 10
+        }
+      ]
+    },
+    {
+      "brandName": "Farxiga 10 mg",
+      "aliases": [
+        "farxiga",
+        "forxiga",
+        "dapaglif",
+        "oxra",
+        "dapa",
+        "安达唐"
+      ],
+      "rxcui": "1488574",
+      "region": "US",
+      "whoInnName": "dapagliflozin",
+      "equivalents": {
+        "US": "Farxiga 10 mg",
+        "BD": "Dapaglif 10 / Forxiga 10",
+        "SG": "Forxiga 10 mg",
+        "IN": "Forxiga / Oxra 10 mg",
+        "UK": "Forxiga 10 mg (NHS)",
+        "CN": "安达唐 (Forxiga) 10 mg",
+        "EU": "Forxiga 10 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "dapagliflozin",
+          "strengthMg": 10
+        }
+      ]
+    },
+    {
+      "brandName": "Amaryl 2 mg",
+      "aliases": [
+        "amaryl",
+        "amaryl 1",
+        "amaryl 2",
+        "amaryl 4",
+        "secrin",
+        "secrin 1",
+        "secrin 2",
+        "glimpid",
+        "glimer",
+        "亚莫利"
+      ],
+      "rxcui": "199246",
+      "region": "US",
+      "whoInnName": "glimepiride",
+      "equivalents": {
+        "US": "Amaryl 2 mg",
+        "BD": "Secrin 2 / Amaryl 2",
+        "SG": "Amaryl 2 mg",
+        "IN": "Amaryl / Glimpid 2 mg",
+        "UK": "Amaryl / Glimepiride 2 mg (NHS)",
+        "CN": "亚莫利 (Amaryl) 2 mg",
+        "EU": "Amaryl / Amarel 2 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "glimepiride",
+          "strengthMg": 2
+        }
+      ]
+    },
+    {
+      "brandName": "Diamicron MR 60 mg",
+      "aliases": [
+        "diamicron",
+        "diamicron mr",
+        "diamicron xr",
+        "comprid",
+        "comprid xr",
+        "glizid",
+        "reclide",
+        "达美康"
+      ],
+      "rxcui": "310489",
+      "region": "EU",
+      "whoInnName": "gliclazide",
+      "equivalents": {
+        "US": "Glucotrol (Glipizide class alt)",
+        "BD": "Comprid XR 60 / Diamicron MR",
+        "SG": "Diamicron MR 60 mg",
+        "IN": "Diamicron XR / Glizid MR 60",
+        "UK": "Diamicron MR 30/60 mg (NHS)",
+        "CN": "达美康 (Diamicron MR) 30/60 mg",
+        "EU": "Diamicron MR 60 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "gliclazide",
+          "strengthMg": 60
+        }
+      ]
+    },
+    {
+      "brandName": "Actos 15 mg",
+      "aliases": [
+        "actos",
+        "pioglit",
+        "pioz",
+        "艾可拓"
+      ],
+      "rxcui": "261241",
+      "region": "US",
+      "whoInnName": "pioglitazone hydrochloride",
+      "equivalents": {
+        "US": "Actos 15 mg",
+        "BD": "Pioglit 15 / Tos 15",
+        "SG": "Actos 15 mg",
+        "IN": "Pioz 15 mg",
+        "UK": "Pioglitazone 15 mg (NHS)",
+        "CN": "艾可拓 (Actos) 15 mg",
+        "EU": "Actos 15 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "pioglitazone",
+          "strengthMg": 15
+        }
+      ]
+    },
+    {
+      "brandName": "Bizoran 5/20 mg",
+      "aliases": [
+        "bizoran",
+        "bizoran 5/20",
+        "bizoran 5/40",
+        "azor",
+        "azor 5/20",
+        "sevikar",
+        "sevikar 20/5",
+        "olmezest am",
+        "olmecar am",
+        "olmesar a",
+        "ransart a"
+      ],
+      "rxcui": "749860",
+      "region": "BD",
+      "whoInnName": "amlodipine / olmesartan medoxomil",
+      "equivalents": {
+        "US": "Azor 5/20 mg",
+        "BD": "Bizoran 5/20 / Olmecar AM",
+        "SG": "Sevikar 20/5 mg",
+        "IN": "Olmezest AM / Olmesar A 5/20",
+        "UK": "Sevikar 20/5 mg (NHS)",
+        "CN": "思卫卡 (Sevikar) 20/5 mg",
+        "EU": "Sevikar / Vocado 20/5 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "amlodipine",
+          "strengthMg": 5
+        },
+        {
+          "genericName": "olmesartan",
+          "strengthMg": 20
+        }
+      ]
+    },
+    {
+      "brandName": "Exforge 5/80 mg",
+      "aliases": [
+        "exforge",
+        "exforge 5/80",
+        "exforge 5/160",
+        "exforge 10/160",
+        "camlosart",
+        "camlosart 5/80",
+        "valzaar am",
+        "倍博特"
+      ],
+      "rxcui": "722131",
+      "region": "US",
+      "whoInnName": "amlodipine / valsartan",
+      "equivalents": {
+        "US": "Exforge 5/80 / 5/160 mg",
+        "BD": "Camlosart 5/80 / Exforge 5/80",
+        "SG": "Exforge 5/80 mg",
+        "IN": "Exforge / Valzaar AM 5/80",
+        "UK": "Exforge 5/80 mg (NHS)",
+        "CN": "倍博特 (Exforge) 5/80 mg",
+        "EU": "Exforge / Copalia 5/80 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "amlodipine",
+          "strengthMg": 5
+        },
+        {
+          "genericName": "valsartan",
+          "strengthMg": 80
+        }
+      ]
+    },
+    {
+      "brandName": "Twynsta 5/40 mg",
+      "aliases": [
+        "twynsta",
+        "twynsta 5/40",
+        "twynsta 5/80",
+        "telma am",
+        "telma-am",
+        "bizotel",
+        "telsartan am",
+        "telmikind am",
+        "telpres am"
+      ],
+      "rxcui": "891878",
+      "region": "US",
+      "whoInnName": "amlodipine / telmisartan",
+      "equivalents": {
+        "US": "Twynsta 5/40 mg",
+        "BD": "Bizotel 5/40 / Telma AM",
+        "SG": "Twynsta 5/40 mg",
+        "IN": "Telma AM / Telmikind AM 5/40",
+        "UK": "Twynsta 40/5 mg (NHS)",
+        "CN": "替米沙坦氨氯地平 (Twynsta)",
+        "EU": "Twynsta 40/5 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "amlodipine",
+          "strengthMg": 5
+        },
+        {
+          "genericName": "telmisartan",
+          "strengthMg": 40
+        }
+      ]
+    },
+    {
+      "brandName": "Osartil Plus 50/12.5 mg",
+      "aliases": [
+        "osartil plus",
+        "angilock plus",
+        "hyzaar",
+        "cozaar plus",
+        "losar h",
+        "losar-h",
+        "repace h",
+        "海捷亚"
+      ],
+      "rxcui": "199903",
+      "region": "BD",
+      "whoInnName": "losartan potassium / hydrochlorothiazide",
+      "equivalents": {
+        "US": "Hyzaar 50/12.5 mg",
+        "BD": "Osartil Plus / Angilock Plus",
+        "SG": "Hyzaar 50/12.5 mg",
+        "IN": "Losar H / Repace H 50/12.5",
+        "UK": "Cozaar-Comp 50/12.5 mg (NHS)",
+        "CN": "海捷亚 (Hyzaar) 50/12.5 mg",
+        "EU": "Cozaar Plus / Fortzaar 50/12.5"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "losartan",
+          "strengthMg": 50
+        },
+        {
+          "genericName": "hydrochlorothiazide",
+          "strengthMg": 12.5
+        }
+      ]
+    },
+    {
+      "brandName": "Telma H 40/12.5 mg",
+      "aliases": [
+        "telma h",
+        "telma-h",
+        "micardis plus",
+        "micardis hct",
+        "telsartan plus",
+        "telcardis plus"
+      ],
+      "rxcui": "351292",
+      "region": "IN",
+      "whoInnName": "telmisartan / hydrochlorothiazide",
+      "equivalents": {
+        "US": "Micardis HCT 40/12.5 mg",
+        "BD": "Telcardis Plus / Telsartan Plus",
+        "SG": "Micardis Plus 40/12.5 mg",
+        "IN": "Telma H 40/12.5 mg",
+        "UK": "MicardisPlus 40/12.5 mg (NHS)",
+        "CN": "美卡素复方 (Micardis Plus)",
+        "EU": "MicardisPlus 40/12.5 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "telmisartan",
+          "strengthMg": 40
+        },
+        {
+          "genericName": "hydrochlorothiazide",
+          "strengthMg": 12.5
+        }
+      ]
+    },
+    {
+      "brandName": "Olmecar Plus 20/12.5 mg",
+      "aliases": [
+        "olmecar plus",
+        "ransart plus",
+        "benicar hct",
+        "olmezest h",
+        "olmetec plus"
+      ],
+      "rxcui": "403917",
+      "region": "BD",
+      "whoInnName": "olmesartan medoxomil / hydrochlorothiazide",
+      "equivalents": {
+        "US": "Benicar HCT 20/12.5 mg",
+        "BD": "Olmecar Plus / Ransart Plus",
+        "SG": "Olmetec Plus 20/12.5 mg",
+        "IN": "Olmezest H 20/12.5 mg",
+        "UK": "Olmetec Plus 20/12.5 mg (NHS)",
+        "CN": "傲坦复方 (Olmetec Plus)",
+        "EU": "Olmetec Plus 20/12.5 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "olmesartan",
+          "strengthMg": 20
+        },
+        {
+          "genericName": "hydrochlorothiazide",
+          "strengthMg": 12.5
+        }
+      ]
+    },
+    {
+      "brandName": "Entresto 49/51 mg",
+      "aliases": [
+        "entresto",
+        "entresto 24/26",
+        "entresto 49/51",
+        "entresto 97/103",
+        "sacuval",
+        "vymada",
+        "azmarda",
+        "cidmus",
+        "诺欣妥"
+      ],
+      "rxcui": "1656349",
+      "region": "US",
+      "whoInnName": "sacubitril / valsartan",
+      "equivalents": {
+        "US": "Entresto 49/51 mg (100 mg)",
+        "BD": "Sacuval / Entresto 100 mg",
+        "SG": "Entresto 100 mg",
+        "IN": "Vymada / Azmarda / Cidmus 100",
+        "UK": "Entresto 49/51 mg (NHS)",
+        "CN": "诺欣妥 (Entresto) 100 mg",
+        "EU": "Entresto 49/51 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "sacubitril",
+          "strengthMg": 49
+        },
+        {
+          "genericName": "valsartan",
+          "strengthMg": 51
+        }
+      ]
+    },
+    {
+      "brandName": "Camlodin Plus 5/50 mg",
+      "aliases": [
+        "camlodin plus",
+        "amdocal plus",
+        "amlokind at",
+        "amlong a",
+        "amlovas at"
+      ],
+      "rxcui": "999901",
+      "region": "BD",
+      "whoInnName": "amlodipine / atenolol",
+      "equivalents": {
+        "US": "Norvasc + Tenormin (separate)",
+        "BD": "Camlodin Plus / Amdocal Plus 5/50",
+        "SG": "Amlodipine + Atenolol",
+        "IN": "Amlong A / Amlokind AT 5/50",
+        "UK": "Amlodipine + Atenolol (NHS)",
+        "CN": "氨氯地平 + 阿替洛尔",
+        "EU": "Amlodipine + Atenolol"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "amlodipine",
+          "strengthMg": 5
+        },
+        {
+          "genericName": "atenolol",
+          "strengthMg": 50
+        }
+      ]
+    },
+    {
+      "brandName": "Osartil 50 mg",
+      "aliases": [
+        "osartil",
+        "osartil 25",
+        "osartil 50",
+        "osartil 100",
+        "angilock",
+        "angilock 50",
+        "losardil",
+        "losar",
+        "losar 50",
+        "repace"
+      ],
+      "rxcui": "979480",
+      "region": "BD",
+      "whoInnName": "losartan potassium",
+      "equivalents": {
+        "US": "Cozaar 50 mg",
+        "BD": "Osartil 50 / Angilock 50",
+        "SG": "Cozaar 50 mg",
+        "IN": "Losar 50 / Repace 50",
+        "UK": "Losartan 50 mg (NHS)",
+        "CN": "科素亚 (Cozaar) 50 mg",
+        "EU": "Cozaar / Lorzaar 50 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "losartan",
+          "strengthMg": 50
+        }
+      ]
+    },
+    {
+      "brandName": "Olmecar 20 mg",
+      "aliases": [
+        "olmecar",
+        "olmecar 20",
+        "olmecar 40",
+        "ransart",
+        "benicar",
+        "olmetec",
+        "olmezest",
+        "olmesar",
+        "傲坦"
+      ],
+      "rxcui": "349250",
+      "region": "BD",
+      "whoInnName": "olmesartan medoxomil",
+      "equivalents": {
+        "US": "Benicar 20 mg",
+        "BD": "Olmecar 20 / Ransart 20",
+        "SG": "Olmetec 20 mg",
+        "IN": "Olmezest 20 / Olmesar 20",
+        "UK": "Olmetec 20 mg (NHS)",
+        "CN": "傲坦 (Olmetec) 20 mg",
+        "EU": "Olmetec / Votum 20 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "olmesartan",
+          "strengthMg": 20
+        }
+      ]
+    },
+    {
+      "brandName": "Telma 40 mg",
+      "aliases": [
+        "telma",
+        "telma 20",
+        "telma 40",
+        "telma 80",
+        "micardis",
+        "telsartan",
+        "telcardis",
+        "telmitan",
+        "telmikind",
+        "美卡素"
+      ],
+      "rxcui": "313219",
+      "region": "IN",
+      "whoInnName": "telmisartan",
+      "equivalents": {
+        "US": "Micardis 40 mg",
+        "BD": "Telcardis 40 / Telsartan 40",
+        "SG": "Micardis 40 mg",
+        "IN": "Telma 40 / Telmikind 40",
+        "UK": "Micardis 40 mg (NHS)",
+        "CN": "美卡素 (Micardis) 40 mg",
+        "EU": "Micardis / Kinzalmono 40 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "telmisartan",
+          "strengthMg": 40
+        }
+      ]
+    },
+    {
+      "brandName": "Diovan 80 mg",
+      "aliases": [
+        "diovan",
+        "diovan 80",
+        "diovan 160",
+        "valzaar",
+        "valsartil",
+        "tareg",
+        "代文"
+      ],
+      "rxcui": "349401",
+      "region": "US",
+      "whoInnName": "valsartan",
+      "equivalents": {
+        "US": "Diovan 80 / 160 mg",
+        "BD": "Valsartil 80 / Diovan 80",
+        "SG": "Diovan 80 mg",
+        "IN": "Valzaar 80 / Diovan 80",
+        "UK": "Diovan / Valsartan 80 mg (NHS)",
+        "CN": "代文 (Diovan) 80 mg",
+        "EU": "Diovan / Tareg 80 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "valsartan",
+          "strengthMg": 80
+        }
+      ]
+    },
+    {
+      "brandName": "Camlodin 5 mg",
+      "aliases": [
+        "camlodin",
+        "camlodin 5",
+        "camlodin 10",
+        "amlocard",
+        "amlovas",
+        "istin",
+        "amlokind"
+      ],
+      "rxcui": "197361",
+      "region": "BD",
+      "whoInnName": "amlodipine besylate",
+      "equivalents": {
+        "US": "Norvasc 5 mg",
+        "BD": "Amdocal 5 / Camlodin 5",
+        "SG": "Norvasc 5 mg",
+        "IN": "Amlong 5 / Amlovas 5",
+        "UK": "Istin / Amlodipine 5 mg (NHS)",
+        "CN": "络活喜 (Norvasc) 5 mg",
+        "EU": "Norvasc / Amlor 5 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "amlodipine",
+          "strengthMg": 5
+        }
+      ]
+    },
+    {
+      "brandName": "Cildip 10 mg",
+      "aliases": [
+        "cildip",
+        "cildip 5",
+        "cildip 10",
+        "cilacar",
+        "cilacar 10",
+        "duanil",
+        "duocard",
+        "cilnidip"
+      ],
+      "rxcui": "1359135",
+      "region": "BD",
+      "whoInnName": "cilnidipine",
+      "equivalents": {
+        "US": "Norvasc (Amlodipine CCB class alt)",
+        "BD": "Cildip 10 / Duanil 10",
+        "SG": "Cilnidipine / Amlodipine alt",
+        "IN": "Cilacar 10 / Cinod 10",
+        "UK": "Amlodipine (CCB class alt, NHS)",
+        "CN": "西尼地平 (Cilnidipine) 10 mg",
+        "EU": "Amlodipine / Lercanidipine alt"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "cilnidipine",
+          "strengthMg": 10
+        }
+      ]
+    },
+    {
+      "brandName": "Ramoril 5 mg",
+      "aliases": [
+        "ramoril",
+        "ramoril 2.5",
+        "ramoril 5",
+        "ramoril 10",
+        "cardace",
+        "cardace 5",
+        "altace",
+        "tritace",
+        "ramace",
+        "瑞泰"
+      ],
+      "rxcui": "854905",
+      "region": "BD",
+      "whoInnName": "ramipril",
+      "equivalents": {
+        "US": "Altace 5 mg",
+        "BD": "Ramoril 5 / Ramace 5",
+        "SG": "Tritace 5 mg",
+        "IN": "Cardace 5 mg",
+        "UK": "Tritace / Ramipril 5 mg (NHS)",
+        "CN": "瑞泰 (Tritace) 5 mg",
+        "EU": "Tritace / Delix / Triatec 5 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "ramipril",
+          "strengthMg": 5
+        }
+      ]
+    },
+    {
+      "brandName": "Coversyl 5 mg",
+      "aliases": [
+        "coversyl",
+        "coversyl 5",
+        "coversyl 10",
+        "aceon",
+        "perigard",
+        "雅施达"
+      ],
+      "rxcui": "54554",
+      "region": "EU",
+      "whoInnName": "perindopril",
+      "equivalents": {
+        "US": "Aceon 4 / 8 mg",
+        "BD": "Coversyl 5 / Perigard 4",
+        "SG": "Coversyl 5 mg",
+        "IN": "Coversyl 4 / 8 mg",
+        "UK": "Coversyl Arginine 5 mg (NHS)",
+        "CN": "雅施达 (Coversyl) 4 mg",
+        "EU": "Coversyl 5 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "perindopril",
+          "strengthMg": 5
+        }
+      ]
+    },
+    {
+      "brandName": "Concor 5 mg",
+      "aliases": [
+        "concor",
+        "concor 2.5",
+        "concor 5",
+        "concor 10",
+        "bisocor",
+        "bisocor 2.5",
+        "bisocor 5",
+        "zebeta",
+        "cardicor",
+        "康忻"
+      ],
+      "rxcui": "854936",
+      "region": "EU",
+      "whoInnName": "bisoprolol fumarate",
+      "equivalents": {
+        "US": "Zebeta / Bisoprolol 5 mg",
+        "BD": "Bisocor 5 / Concor 5",
+        "SG": "Concor 5 mg",
+        "IN": "Concor 5 / Corbis 5",
+        "UK": "Cardicor / Bisoprolol 5 mg (NHS)",
+        "CN": "康忻 (Concor) 5 mg",
+        "EU": "Concor / Detensiel 5 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "bisoprolol",
+          "strengthMg": 5
+        }
+      ]
+    },
+    {
+      "brandName": "Nebilet 5 mg",
+      "aliases": [
+        "nebilet",
+        "bystolic",
+        "nebicard",
+        "nebita"
+      ],
+      "rxcui": "757704",
+      "region": "EU",
+      "whoInnName": "nebivolol hydrochloride",
+      "equivalents": {
+        "US": "Bystolic 5 mg",
+        "BD": "Nebita 5 / Nebicard 5",
+        "SG": "Nebilet 5 mg",
+        "IN": "Nebicard 5 / Nebistar 5",
+        "UK": "Nebilet / Nebivolol 5 mg (NHS)",
+        "CN": "奈必洛尔 (Nebilet) 5 mg",
+        "EU": "Nebilet / Temerit 5 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "nebivolol",
+          "strengthMg": 5
+        }
+      ]
+    },
+    {
+      "brandName": "Betaloc 50 mg",
+      "aliases": [
+        "betaloc",
+        "betaloc zok",
+        "metolar",
+        "metolar xr",
+        "toprol",
+        "toprol-xl",
+        "倍他乐克"
+      ],
+      "rxcui": "866924",
+      "region": "BD",
+      "whoInnName": "metoprolol",
+      "equivalents": {
+        "US": "Toprol-XL / Lopressor 50 mg",
+        "BD": "Betaloc 50 / Betanol 50",
+        "SG": "Betaloc ZOK 50 mg",
+        "IN": "Metolar XR 50 / Betaloc 50",
+        "UK": "Betaloc / Metoprolol 50 mg (NHS)",
+        "CN": "倍他乐克 (Betaloc) 47.5/50 mg",
+        "EU": "Seloken / Beloc-Zok 50 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "metoprolol",
+          "strengthMg": 50
+        }
+      ]
+    },
+    {
+      "brandName": "Rovast 10 mg",
+      "aliases": [
+        "rovast",
+        "rovast 10",
+        "rovast 20",
+        "rosuva",
+        "rozavel",
+        "rosuvas",
+        "可定"
+      ],
+      "rxcui": "859747",
+      "region": "BD",
+      "whoInnName": "rosuvastatin calcium",
+      "equivalents": {
+        "US": "Crestor 10 / 20 mg",
+        "BD": "Rovast 10 / Rosuva 10",
+        "SG": "Crestor 10 mg",
+        "IN": "Rozavel 10 / Rosuvas 10",
+        "UK": "Crestor / Rosuvastatin 10 mg (NHS)",
+        "CN": "可定 (Crestor) 10 mg",
+        "EU": "Crestor 10 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "rosuvastatin",
+          "strengthMg": 10
+        }
+      ]
+    },
+    {
+      "brandName": "Clopid 75 mg",
+      "aliases": [
+        "clopid",
+        "clopid 75",
+        "anclog",
+        "deplatt",
+        "clopilet",
+        "波立维"
+      ],
+      "rxcui": "309362",
+      "region": "BD",
+      "whoInnName": "clopidogrel bisulfate",
+      "equivalents": {
+        "US": "Plavix 75 mg",
+        "BD": "Clopid 75 / Anclog 75",
+        "SG": "Plavix 75 mg",
+        "IN": "Deplatt 75 / Clopilet 75",
+        "UK": "Plavix / Clopidogrel 75 mg (NHS)",
+        "CN": "波立维 (Plavix) 75 mg",
+        "EU": "Plavix / Iscover 75 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "clopidogrel",
+          "strengthMg": 75
+        }
+      ]
+    },
+    {
+      "brandName": "Brilinta 90 mg",
+      "aliases": [
+        "brilinta",
+        "brilique",
+        "tica",
+        "axcer",
+        "替格瑞洛"
+      ],
+      "rxcui": "1116635",
+      "region": "US",
+      "whoInnName": "ticagrelor",
+      "equivalents": {
+        "US": "Brilinta 90 mg",
+        "BD": "Tica 90 / Brilinta 90",
+        "SG": "Brilinta 90 mg",
+        "IN": "Brilinta / Axcer 90 mg",
+        "UK": "Brilique 90 mg (NHS)",
+        "CN": "倍林达 (Brilinta) 90 mg",
+        "EU": "Brilique 90 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "ticagrelor",
+          "strengthMg": 90
+        }
+      ]
+    },
+    {
+      "brandName": "Vastarel MR 35 mg",
+      "aliases": [
+        "vastarel",
+        "vastarel mr",
+        "metacard",
+        "metacard mr",
+        "flavedon",
+        "flavedon mr",
+        "万爽力"
+      ],
+      "rxcui": "313507",
+      "region": "EU",
+      "whoInnName": "trimetazidine dihydrochloride",
+      "equivalents": {
+        "US": "Ranexa (Ranolazine anti-anginal alt)",
+        "BD": "Metacard MR 35 / Vastarel MR 35",
+        "SG": "Vastarel MR 35 mg",
+        "IN": "Flavedon MR 35 / Carvidon MR",
+        "UK": "Vastarel MR (non-NHS specialist)",
+        "CN": "万爽力 (Vastarel MR) 35 mg",
+        "EU": "Vastarel MR 35 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "trimetazidine",
+          "strengthMg": 35
+        }
+      ]
+    },
+    {
+      "brandName": "Adalat LA 30 mg",
+      "aliases": [
+        "adalat",
+        "adalat la",
+        "adalat oros",
+        "procardia xl",
+        "nicardia",
+        "nificap",
+        "拜新同"
+      ],
+      "rxcui": "198031",
+      "region": "EU",
+      "whoInnName": "nifedipine",
+      "equivalents": {
+        "US": "Procardia XL / Adalat CC 30 mg",
+        "BD": "Nificap 30 / Adalat LA 30",
+        "SG": "Adalat LA 30 mg",
+        "IN": "Nicardia Retard 20 / Depin",
+        "UK": "Adalat LA 30 mg (NHS)",
+        "CN": "拜新同 (Adalat GITS) 30 mg",
+        "EU": "Adalat OROS / Chronadalate 30 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "nifedipine",
+          "strengthMg": 30
+        }
+      ]
+    },
+    {
+      "brandName": "Natrilix SR 1.5 mg",
+      "aliases": [
+        "natrilix",
+        "natrilix sr",
+        "lozol",
+        "indap",
+        "纳催离"
+      ],
+      "rxcui": "197806",
+      "region": "EU",
+      "whoInnName": "indapamide",
+      "equivalents": {
+        "US": "Lozol / Indapamide 1.25–2.5 mg",
+        "BD": "Natrilix SR 1.5 / Indap SR",
+        "SG": "Natrilix SR 1.5 mg",
+        "IN": "Natrilix SR / Indicontin 1.5",
+        "UK": "Natrilix SR 1.5 mg (NHS)",
+        "CN": "纳催离 (Natrilix SR) 1.5 mg",
+        "EU": "Fludex / Natrilix SR 1.5 mg"
+      },
+      "defaultComponents": [
+        {
+          "genericName": "indapamide",
+          "strengthMg": 1.5
+        }
+      ]
     }
   ],
   "interactionPairs": [
@@ -4107,6 +5962,314 @@
       "caregiverActionPrompt": "Confirm safer analgesic options with a licensed pharmacist or anticoagulation clinic.",
       "fdaReference": "FDA Warfarin & Diclofenac Bleeding Interaction Labeling",
       "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=warfarin"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-LISINOPRIL-LOSARTAN",
+      "ingredientA": "lisinopril",
+      "ingredientB": "losartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Lisinopril + Losartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (lisinopril) with an ARB (losartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=losartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-LISINOPRIL-OLMESARTAN",
+      "ingredientA": "lisinopril",
+      "ingredientB": "olmesartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Lisinopril + Olmesartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (lisinopril) with an ARB (olmesartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=olmesartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-LISINOPRIL-VALSARTAN",
+      "ingredientA": "lisinopril",
+      "ingredientB": "valsartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Lisinopril + Valsartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (lisinopril) with an ARB (valsartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=valsartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-LISINOPRIL-TELMISARTAN",
+      "ingredientA": "lisinopril",
+      "ingredientB": "telmisartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Lisinopril + Telmisartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (lisinopril) with an ARB (telmisartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=telmisartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-LISINOPRIL-IRBESARTAN",
+      "ingredientA": "lisinopril",
+      "ingredientB": "irbesartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Lisinopril + Irbesartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (lisinopril) with an ARB (irbesartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=irbesartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-LISINOPRIL-CANDESARTAN",
+      "ingredientA": "lisinopril",
+      "ingredientB": "candesartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Lisinopril + Candesartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (lisinopril) with an ARB (candesartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=candesartan"
+    },
+    {
+      "ruleId": "RXN-INT-ARNI-ACEI-LISINOPRIL",
+      "ingredientA": "sacubitril",
+      "ingredientB": "lisinopril",
+      "severity": "CRITICAL",
+      "title": "CONTRAINDICATED Angioedema Risk: Sacubitril/Valsartan + Lisinopril",
+      "mechanismSummary": "Concomitant use of sacubitril (Entresto/Sacuval) with an ACE inhibitor (lisinopril) is FDA-contraindicated due to life-threatening angioedema; a 36-hour washout is mandatory.",
+      "caregiverActionPrompt": "DO NOT combine these medications. Call the prescribing cardiologist or pharmacist urgently.",
+      "fdaReference": "FDA Entresto (Sacubitril/Valsartan) Contraindications: ACE Inhibitor Washout",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=sacubitril"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-ENALAPRIL-LOSARTAN",
+      "ingredientA": "enalapril",
+      "ingredientB": "losartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Enalapril + Losartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (enalapril) with an ARB (losartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=losartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-ENALAPRIL-OLMESARTAN",
+      "ingredientA": "enalapril",
+      "ingredientB": "olmesartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Enalapril + Olmesartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (enalapril) with an ARB (olmesartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=olmesartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-ENALAPRIL-VALSARTAN",
+      "ingredientA": "enalapril",
+      "ingredientB": "valsartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Enalapril + Valsartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (enalapril) with an ARB (valsartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=valsartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-ENALAPRIL-TELMISARTAN",
+      "ingredientA": "enalapril",
+      "ingredientB": "telmisartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Enalapril + Telmisartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (enalapril) with an ARB (telmisartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=telmisartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-ENALAPRIL-IRBESARTAN",
+      "ingredientA": "enalapril",
+      "ingredientB": "irbesartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Enalapril + Irbesartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (enalapril) with an ARB (irbesartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=irbesartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-ENALAPRIL-CANDESARTAN",
+      "ingredientA": "enalapril",
+      "ingredientB": "candesartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Enalapril + Candesartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (enalapril) with an ARB (candesartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=candesartan"
+    },
+    {
+      "ruleId": "RXN-INT-ARNI-ACEI-ENALAPRIL",
+      "ingredientA": "sacubitril",
+      "ingredientB": "enalapril",
+      "severity": "CRITICAL",
+      "title": "CONTRAINDICATED Angioedema Risk: Sacubitril/Valsartan + Enalapril",
+      "mechanismSummary": "Concomitant use of sacubitril (Entresto/Sacuval) with an ACE inhibitor (enalapril) is FDA-contraindicated due to life-threatening angioedema; a 36-hour washout is mandatory.",
+      "caregiverActionPrompt": "DO NOT combine these medications. Call the prescribing cardiologist or pharmacist urgently.",
+      "fdaReference": "FDA Entresto (Sacubitril/Valsartan) Contraindications: ACE Inhibitor Washout",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=sacubitril"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-RAMIPRIL-LOSARTAN",
+      "ingredientA": "ramipril",
+      "ingredientB": "losartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Ramipril + Losartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (ramipril) with an ARB (losartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=losartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-RAMIPRIL-OLMESARTAN",
+      "ingredientA": "ramipril",
+      "ingredientB": "olmesartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Ramipril + Olmesartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (ramipril) with an ARB (olmesartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=olmesartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-RAMIPRIL-VALSARTAN",
+      "ingredientA": "ramipril",
+      "ingredientB": "valsartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Ramipril + Valsartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (ramipril) with an ARB (valsartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=valsartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-RAMIPRIL-TELMISARTAN",
+      "ingredientA": "ramipril",
+      "ingredientB": "telmisartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Ramipril + Telmisartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (ramipril) with an ARB (telmisartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=telmisartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-RAMIPRIL-IRBESARTAN",
+      "ingredientA": "ramipril",
+      "ingredientB": "irbesartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Ramipril + Irbesartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (ramipril) with an ARB (irbesartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=irbesartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-RAMIPRIL-CANDESARTAN",
+      "ingredientA": "ramipril",
+      "ingredientB": "candesartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Ramipril + Candesartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (ramipril) with an ARB (candesartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=candesartan"
+    },
+    {
+      "ruleId": "RXN-INT-ARNI-ACEI-RAMIPRIL",
+      "ingredientA": "sacubitril",
+      "ingredientB": "ramipril",
+      "severity": "CRITICAL",
+      "title": "CONTRAINDICATED Angioedema Risk: Sacubitril/Valsartan + Ramipril",
+      "mechanismSummary": "Concomitant use of sacubitril (Entresto/Sacuval) with an ACE inhibitor (ramipril) is FDA-contraindicated due to life-threatening angioedema; a 36-hour washout is mandatory.",
+      "caregiverActionPrompt": "DO NOT combine these medications. Call the prescribing cardiologist or pharmacist urgently.",
+      "fdaReference": "FDA Entresto (Sacubitril/Valsartan) Contraindications: ACE Inhibitor Washout",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=sacubitril"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-PERINDOPRIL-LOSARTAN",
+      "ingredientA": "perindopril",
+      "ingredientB": "losartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Perindopril + Losartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (perindopril) with an ARB (losartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=losartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-PERINDOPRIL-OLMESARTAN",
+      "ingredientA": "perindopril",
+      "ingredientB": "olmesartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Perindopril + Olmesartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (perindopril) with an ARB (olmesartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=olmesartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-PERINDOPRIL-VALSARTAN",
+      "ingredientA": "perindopril",
+      "ingredientB": "valsartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Perindopril + Valsartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (perindopril) with an ARB (valsartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=valsartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-PERINDOPRIL-TELMISARTAN",
+      "ingredientA": "perindopril",
+      "ingredientB": "telmisartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Perindopril + Telmisartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (perindopril) with an ARB (telmisartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=telmisartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-PERINDOPRIL-IRBESARTAN",
+      "ingredientA": "perindopril",
+      "ingredientB": "irbesartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Perindopril + Irbesartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (perindopril) with an ARB (irbesartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=irbesartan"
+    },
+    {
+      "ruleId": "RXN-INT-DUAL-RAAS-PERINDOPRIL-CANDESARTAN",
+      "ingredientA": "perindopril",
+      "ingredientB": "candesartan",
+      "severity": "CRITICAL",
+      "title": "FDA Dual RAAS Blockade Warning (Perindopril + Candesartan)",
+      "mechanismSummary": "Combining an ACE inhibitor (perindopril) with an ARB (candesartan) increases risks of severe hypotension, syncope, hyperkalemia, and acute renal failure without added cardiovascular benefit.",
+      "caregiverActionPrompt": "Contact the prescribing cardiologist or pharmacist immediately before taking both blood pressure agents together.",
+      "fdaReference": "FDA / ONTARGET Dual RAAS Blockade Contraindication & Prescribing Warning",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=candesartan"
+    },
+    {
+      "ruleId": "RXN-INT-ARNI-ACEI-PERINDOPRIL",
+      "ingredientA": "sacubitril",
+      "ingredientB": "perindopril",
+      "severity": "CRITICAL",
+      "title": "CONTRAINDICATED Angioedema Risk: Sacubitril/Valsartan + Perindopril",
+      "mechanismSummary": "Concomitant use of sacubitril (Entresto/Sacuval) with an ACE inhibitor (perindopril) is FDA-contraindicated due to life-threatening angioedema; a 36-hour washout is mandatory.",
+      "caregiverActionPrompt": "DO NOT combine these medications. Call the prescribing cardiologist or pharmacist urgently.",
+      "fdaReference": "FDA Entresto (Sacubitril/Valsartan) Contraindications: ACE Inhibitor Washout",
+      "fdaUrl": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=sacubitril"
     }
   ],
   "therapeuticClassDuplicates": [
@@ -4146,7 +6309,9 @@
       "severity": "WARNING",
       "ingredients": [
         "lisinopril",
-        "enalapril"
+        "enalapril",
+        "ramipril",
+        "perindopril"
       ],
       "summary": "Duplicate ACE inhibitor labels detected, increasing risks of hypotension, hyperkalemia, and renal impairment.",
       "caregiverActionPrompt": "Reconcile active blood pressure bottles with the prescribing clinician or pharmacist.",
@@ -4159,7 +6324,9 @@
       "ingredients": [
         "metoprolol",
         "carvedilol",
-        "atenolol"
+        "atenolol",
+        "bisoprolol",
+        "nebivolol"
       ],
       "summary": "Duplicate beta-blocker labels detected, risking additive bradycardia, dizziness, or hypotension.",
       "caregiverActionPrompt": "Confirm the single intended beta-blocker regimen with the prescribing clinician before making any changes.",
@@ -4203,6 +6370,84 @@
       "summary": "Duplicate oral anticoagulant therapy detected across labels, carrying critical risk of major hemorrhage.",
       "caregiverActionPrompt": "Escalate immediately to the prescribing clinician or anticoagulation clinic before taking duplicate blood thinners.",
       "fdaReference": "FDA Oral Anticoagulant Class Hemorrhage Warnings"
+    },
+    {
+      "ruleId": "RXN-DUP-ARB",
+      "className": "Angiotensin II Receptor Blockers (ARBs)",
+      "severity": "CRITICAL",
+      "ingredients": [
+        "losartan",
+        "olmesartan",
+        "valsartan",
+        "telmisartan",
+        "irbesartan",
+        "candesartan"
+      ],
+      "summary": "Multiple ARB blood pressure medications detected (e.g., Osartil + Bizoran or Entresto + Cozaar), risking severe hypotension, acute kidney injury, and hyperkalemia.",
+      "caregiverActionPrompt": "Confirm with the cardiologist or pharmacist which single ARB product should remain active before the next dose.",
+      "fdaReference": "FDA ARB Class Labeling: Duplicate RAAS Blockade Warning"
+    },
+    {
+      "ruleId": "RXN-DUP-CCB",
+      "className": "Dihydropyridine Calcium Channel Blockers (CCBs)",
+      "severity": "WARNING",
+      "ingredients": [
+        "amlodipine",
+        "cilnidipine",
+        "nifedipine"
+      ],
+      "summary": "Multiple calcium channel blocker blood pressure pills detected (often hidden inside fixed-dose combinations like Amdocal + Bizoran or Exforge + Norvasc), risking dizziness, hypotension, and ankle edema.",
+      "caregiverActionPrompt": "Verify with the prescribing cardiologist or pharmacist whether a standalone CCB should be stopped now that a combination pill is prescribed.",
+      "fdaReference": "FDA Calcium Channel Blocker Class Labeling: Duplicate Therapy & Hypotension Risk"
+    },
+    {
+      "ruleId": "RXN-DUP-BIGUANIDE",
+      "className": "Biguanide Antidiabetics (Metformin)",
+      "severity": "CRITICAL",
+      "ingredients": [
+        "metformin"
+      ],
+      "summary": "Multiple metformin-containing medications detected (e.g., standalone Comet/Glucophage alongside combination Janumet/Galvus Met/Synjardy), risking unintentional double dosing and lactic acidosis.",
+      "caregiverActionPrompt": "Verify total daily metformin dose with the prescribing clinician or pharmacist before taking both pills together.",
+      "fdaReference": "FDA Metformin Prescribing Information: Maximum 2,550 mg/day & Lactic Acidosis Warning"
+    },
+    {
+      "ruleId": "RXN-DUP-SULFONYLUREA",
+      "className": "Sulfonylurea Antidiabetics",
+      "severity": "CRITICAL",
+      "ingredients": [
+        "glipizide",
+        "glimepiride",
+        "gliclazide"
+      ],
+      "summary": "Multiple sulfonylurea diabetes medications detected (e.g., Glimepiride + Gliclazide or Amaryl + Amaryl M), carrying high risk of severe, life-threatening hypoglycemia.",
+      "caregiverActionPrompt": "Escalate to the prescribing doctor or pharmacist immediately before taking duplicate sulfonylurea doses.",
+      "fdaReference": "FDA Sulfonylurea Class Labeling: Severe Hypoglycemia Warning"
+    },
+    {
+      "ruleId": "RXN-DUP-SGLT2",
+      "className": "SGLT2 Inhibitors",
+      "severity": "WARNING",
+      "ingredients": [
+        "empagliflozin",
+        "dapagliflozin"
+      ],
+      "summary": "Multiple SGLT2 inhibitor diabetes/cardiology medications detected (e.g., Jardiance + Farxiga or Synjardy + Empaglif), risking dehydration, hypotension, and ketoacidosis.",
+      "caregiverActionPrompt": "Confirm which single SGLT2 inhibitor should remain on the medication plan.",
+      "fdaReference": "FDA SGLT2 Inhibitor Class Labeling"
+    },
+    {
+      "ruleId": "RXN-DUP-DPP4",
+      "className": "DPP-4 Inhibitors (Gliptins)",
+      "severity": "WARNING",
+      "ingredients": [
+        "sitagliptin",
+        "linagliptin",
+        "vildagliptin"
+      ],
+      "summary": "Multiple DPP-4 inhibitor diabetes pills detected (e.g., Januvia + Janumet or Trajenta + Galvus Met), duplicating incretin therapy without added benefit.",
+      "caregiverActionPrompt": "Verify with the clinician or pharmacist which single gliptin tablet should be continued.",
+      "fdaReference": "FDA DPP-4 Inhibitor Class Labeling"
     }
   ]
 }

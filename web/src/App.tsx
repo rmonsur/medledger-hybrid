@@ -6,7 +6,8 @@ import { BenchmarkModal } from '@/components/BenchmarkModal';
 import { DeviceSyncModal } from '@/components/DeviceSyncModal';
 import {
   DualPrescriptionCompareStage,
-  type CapturedPrescriptionSlot,
+  type CapturedPrescriptionPhoto,
+  type CapturePhotoPayload,
 } from '@/components/DualPrescriptionCompareStage';
 import { OnboardingHub, type UseCaseId } from '@/components/OnboardingHub';
 import { FaqPage } from '@/components/pages/FaqPage';
@@ -43,6 +44,7 @@ import {
   createChainedAuditLog,
   escalateFdaGroundingCloud,
   extractMedicationHybrid,
+  extractRedactedPrescriptionImageHybrid,
   generateCaregiverAudioTTS,
   verifyAuditChain,
 } from '@/lib/hybridRouter';
@@ -67,10 +69,8 @@ import type {
   ForeignBrandLookupResult,
   LedgerSyncState,
   MedicationItem,
-  PiiRegion,
   ReconciliationAlert,
   RemoteConfigState,
-  SourceType,
 } from '@/types/medledger';
 
 interface StatusBanner {
@@ -141,10 +141,8 @@ export function App(): React.ReactElement {
   const [judgeCloudFallback, setJudgeCloudFallback] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState<CaregiverLanguage>('en-US');
 
-  // Side-by-side 2-photo juxtaposition state (Image 1 vs. Image 2)
-  const [compareSlot1, setCompareSlot1] = useState<CapturedPrescriptionSlot | null>(null);
-  const [compareSlot2, setCompareSlot2] = useState<CapturedPrescriptionSlot | null>(null);
-  const [activeCaptureSlot, setActiveCaptureSlot] = useState<1 | 2>(1);
+  // Flexible multi-photo prescription & bottle capture state (0, 1, 2, ... N photos — no 2-photo minimum)
+  const [capturedPhotos, setCapturedPhotos] = useState<CapturedPrescriptionPhoto[]>([]);
 
   const [isScanning, setIsScanning] = useState(false);
   const [scanningLabel, setScanningLabel] = useState<string | undefined>(undefined);
@@ -637,20 +635,22 @@ export function App(): React.ReactElement {
       setAlerts(beat1Alerts);
       setDeviceCapability(norcoResult.capability);
       appendAuditLogs([norcoResult.auditLog]);
-      setCompareSlot1({
-        slotNumber: 1,
-        label: 'Image 1 · Discharge Rx',
-        imageUrl: norcoFixture.imageUrl,
-        brandTitle: 'Norco 5/325 mg (Discharge)',
-        activeSummary: 'Acetaminophen 1,300 mg/day · Hydrocodone 20 mg/day',
-        dailyMg: 1300,
-        ingredientName: 'acetaminophen',
-        region: 'US RX',
-        sourceType: 'DISCHARGE',
-        redactedFieldCount: norcoFixture.piiRegions.length,
-      });
-      setCompareSlot2(null);
-      setActiveCaptureSlot(2);
+      setCapturedPhotos([
+        {
+          id: 'demo-discharge-norco',
+          photoNumber: 1,
+          label: 'Photo 1 · Discharge Rx',
+          imageUrl: norcoFixture.imageUrl,
+          brandTitle: 'Norco 5/325 mg (Discharge)',
+          activeSummary: 'Acetaminophen 1,300 mg/day · Hydrocodone 20 mg/day',
+          extractedCount: norcoResult.items.length,
+          dailyMg: 1300,
+          ingredientName: 'acetaminophen',
+          region: 'US RX',
+          sourceType: 'DISCHARGE',
+          redactedFieldCount: norcoFixture.piiRegions.length,
+        },
+      ]);
       setScanningLabel('Norco 5/325 checked: 1,300 mg/day acetaminophen (safe). Scanning home Tylenol...');
 
       for (const item of norcoResult.items) {
@@ -685,18 +685,23 @@ export function App(): React.ReactElement {
       setAlerts(flagshipAlerts);
       setDeviceCapability(tylenolResult.capability);
       appendAuditLogs([tylenolResult.auditLog]);
-      setCompareSlot2({
-        slotNumber: 2,
-        label: 'Image 2 · Home Bottle',
-        imageUrl: tylenolFixture.imageUrl,
-        brandTitle: 'Tylenol Extra Strength 500 mg',
-        activeSummary: 'Acetaminophen 4,000 mg/day (Combined: 5,300 / 4,000 mg)',
-        dailyMg: 4000,
-        ingredientName: 'acetaminophen',
-        region: 'US OTC',
-        sourceType: 'BOTTLE',
-        redactedFieldCount: tylenolFixture.piiRegions.length,
-      });
+      setCapturedPhotos((prev) => [
+        ...prev.filter((p) => p.id !== 'demo-home-tylenol'),
+        {
+          id: 'demo-home-tylenol',
+          photoNumber: 2,
+          label: 'Photo 2 · Home Bottle',
+          imageUrl: tylenolFixture.imageUrl,
+          brandTitle: 'Tylenol Extra Strength 500 mg',
+          activeSummary: 'Acetaminophen 4,000 mg/day (Combined: 5,300 / 4,000 mg)',
+          extractedCount: tylenolResult.items.length,
+          dailyMg: 4000,
+          ingredientName: 'acetaminophen',
+          region: 'US OTC',
+          sourceType: 'BOTTLE',
+          redactedFieldCount: tylenolFixture.piiRegions.length,
+        },
+      ]);
 
       let latestSync = ledgerStore.getSyncState();
       for (const item of tylenolResult.items) {
@@ -996,32 +1001,35 @@ export function App(): React.ReactElement {
         },
       };
 
-      setCompareSlot1({
-        slotNumber: 1,
-        label: 'Image 1 · Your Home Rx',
-        imageUrl: norcoFixture.imageUrl,
-        brandTitle:
-          country === 'EU' || country === 'SG'
-            ? 'US Norco 5/325 + Coumadin 5 mg'
-            : 'US Norco 5/325 mg (Home Rx)',
-        activeSummary: 'Acetaminophen 1,300 mg/day · Hydrocodone 20 mg/day',
-        dailyMg: 1300,
-        ingredientName: 'acetaminophen',
-        region: 'US HOME',
-        sourceType: 'DISCHARGE',
-        redactedFieldCount: norcoFixture.piiRegions.length,
-      });
-      setCompareSlot2({
-        slotNumber: 2,
-        label: `Image 2 · ${country} Pharmacy Pack`,
-        imageUrl: travelSlot2Meta[country].imageUrl,
-        brandTitle: travelSlot2Meta[country].brandTitle,
-        activeSummary: travelSlot2Meta[country].activeSummary,
-        region: country,
-        sourceType: 'BOTTLE',
-        redactedFieldCount: travelSlot2Meta[country].redacted,
-      });
-      setActiveCaptureSlot(2);
+      setCapturedPhotos([
+        {
+          id: 'demo-travel-home',
+          photoNumber: 1,
+          label: 'Photo 1 · Your Home Rx',
+          imageUrl: norcoFixture.imageUrl,
+          brandTitle:
+            country === 'EU' || country === 'SG'
+              ? 'US Norco 5/325 + Coumadin 5 mg'
+              : 'US Norco 5/325 mg (Home Rx)',
+          activeSummary: 'Acetaminophen 1,300 mg/day · Hydrocodone 20 mg/day',
+          dailyMg: 1300,
+          ingredientName: 'acetaminophen',
+          region: 'US HOME',
+          sourceType: 'DISCHARGE',
+          redactedFieldCount: norcoFixture.piiRegions.length,
+        },
+        {
+          id: `demo-travel-${country.toLowerCase()}`,
+          photoNumber: 2,
+          label: `Photo 2 · ${country} Pharmacy Pack`,
+          imageUrl: travelSlot2Meta[country].imageUrl,
+          brandTitle: travelSlot2Meta[country].brandTitle,
+          activeSummary: travelSlot2Meta[country].activeSummary,
+          region: country,
+          sourceType: 'BOTTLE',
+          redactedFieldCount: travelSlot2Meta[country].redacted,
+        },
+      ]);
 
       const bannerByCountry: Record<TravelCountry, string> = {
         BD: 'Bangladesh ↔ US check: Caught 5,290 / 4,000 mg Acetaminophen overlap (Paracetamol ≡ Acetaminophen across US Norco and Dhaka Napa Extend).',
@@ -1209,29 +1217,32 @@ export function App(): React.ReactElement {
       setAlerts(reliefAlerts);
       setScanSequenceKey((k) => k + 1);
       appendAuditLogs(reliefLogs);
-      setCompareSlot1({
-        slotNumber: 1,
-        label: 'Image 1 · Chronic Prescription',
-        imageUrl: '/fixtures/hospital-discharge-sheet.png',
-        brandTitle: 'Coumadin 5 mg (Chronic Rx)',
-        activeSummary: 'Warfarin Sodium 5 mg/day · Anticoagulant',
-        region: 'CHRONIC',
-        sourceType: 'DISCHARGE',
-        redactedFieldCount: 2,
-      });
-      setCompareSlot2({
-        slotNumber: 2,
-        label: 'Image 2 · Donated Relief Packs',
-        imageUrl: '/real-packs/in-howrah-combo-strip.jpg',
-        brandTitle: 'EU Doliprane + IN Combiflam + SG Cardiprin',
-        activeSummary: 'Paracetamol 5,300 mg/day + Ibuprofen + Aspirin (Bleed Risk)',
-        dailyMg: 5300,
-        ingredientName: 'acetaminophen',
-        region: 'RELIEF KIT',
-        sourceType: 'BOTTLE',
-        redactedFieldCount: 0,
-      });
-      setActiveCaptureSlot(2);
+      setCapturedPhotos([
+        {
+          id: 'demo-disaster-chronic',
+          photoNumber: 1,
+          label: 'Photo 1 · Chronic Prescription',
+          imageUrl: '/fixtures/hospital-discharge-sheet.png',
+          brandTitle: 'Coumadin 5 mg (Chronic Rx)',
+          activeSummary: 'Warfarin Sodium 5 mg/day · Anticoagulant',
+          region: 'CHRONIC',
+          sourceType: 'DISCHARGE',
+          redactedFieldCount: 2,
+        },
+        {
+          id: 'demo-disaster-relief',
+          photoNumber: 2,
+          label: 'Photo 2 · Donated Relief Packs',
+          imageUrl: '/real-packs/in-howrah-combo-strip.jpg',
+          brandTitle: 'EU Doliprane + IN Combiflam + SG Cardiprin',
+          activeSummary: 'Paracetamol 5,300 mg/day + Ibuprofen + Aspirin (Bleed Risk)',
+          dailyMg: 5300,
+          ingredientName: 'acetaminophen',
+          region: 'RELIEF KIT',
+          sourceType: 'BOTTLE',
+          redactedFieldCount: 0,
+        },
+      ]);
 
       let latestSync = ledgerStore.getSyncState();
       for (const item of reliefItems) {
@@ -1258,94 +1269,237 @@ export function App(): React.ReactElement {
     }
   };
 
-  const handleCaptureToSlot = async (payload: {
-    slot: 1 | 2;
-    imageDataUrl: string;
-    redactedImageUrl: string;
-    rawOcrText: string;
-    fileName: string;
-    sourceType: SourceType;
-    piiRegions: PiiRegion[];
-    ocrTooBlurry: boolean;
-  }) => {
-    const slotSetter = payload.slot === 1 ? setCompareSlot1 : setCompareSlot2;
-    if (payload.ocrTooBlurry) {
-      slotSetter({
-        slotNumber: payload.slot,
-        label: `Image ${payload.slot} · Unreadable`,
-        imageUrl: payload.redactedImageUrl,
-        brandTitle: payload.fileName,
-        activeSummary: 'Too blurry / low text — retake closer in brighter light',
-        sourceType: payload.sourceType,
-        redactedFieldCount: payload.piiRegions.length,
-        isLiveCapture: true,
-      });
-      pushStatusBanner(
-        'amber',
-        `Image ${payload.slot} was too blurry to verify safely — 0 medications committed. Please retake closer.`,
-      );
-      return;
+  const summarizePhotoItems = (extracted: MedicationItem[], fallbackName: string) => {
+    if (extracted.length === 0) {
+      return {
+        brandTitle: fallbackName,
+        activeSummary: 'Handwritten or unclear text — tap "Read handwriting (Redacted AI)"',
+      };
     }
+    if (extracted.length === 1) {
+      const only = extracted[0];
+      const ingSummary =
+        only.genericIngredients
+          .map(
+            (g) =>
+              `${g.name.charAt(0).toUpperCase() + g.name.slice(1)} ${Math.round(g.strengthMg * only.dosesPerDay).toLocaleString()} mg/day`,
+          )
+          .join(' · ') || 'Verify dose with pharmacist';
+      return { brandTitle: only.brandName, activeSummary: ingSummary };
+    }
+    const previewNames = extracted
+      .slice(0, 3)
+      .map((i) => i.brandName)
+      .join(' · ');
+    const more = extracted.length > 3 ? ` +${extracted.length - 3} more` : '';
+    return {
+      brandTitle: `${extracted.length} medications on sheet`,
+      activeSummary: `${previewNames}${more}`,
+    };
+  };
 
+  const handleAddCapturedPhoto = async (payload: CapturePhotoPayload) => {
+    const isOfflineNow = airplaneMode || isBrowserOffline;
     setIsScanning(true);
-    setScanningLabel(`Comparing Image ${payload.slot} locally (0 B uploaded)...`);
+    setScanningLabel(`Checking Photo ${payload.photoNumber} locally (0 B uploaded)...`);
+
     try {
-      const result = await extractMedicationHybrid(payload.rawOcrText, payload.sourceType, {
-        airplaneMode: airplaneMode || isBrowserOffline,
-        judgeCloudFallback: judgeCloudFallback && !airplaneMode && !isBrowserOffline,
-        remoteConfig: remoteConfigRef.current,
-        redactedPiiFields: Array.from(new Set(payload.piiRegions.map((r) => r.fieldType))),
-        fixtureId: `camera-slot-${payload.slot}`,
-      });
+      // If user starts fresh from a demo state with a real live capture, clear demo-only cards/items
+      // when capturing Photo 1 so their real cardiologist prescription isn't polluted by Norco/Tylenol!
+      const isReplacingDemoWithFirstLive =
+        capturedPhotos.every((p) => !p.isLiveCapture) && capturedPhotos.length > 0;
+      const baseItems = isReplacingDemoWithFirstLive ? [] : items;
+      const basePhotos = isReplacingDemoWithFirstLive ? [] : capturedPhotos;
+      if (isReplacingDemoWithFirstLive) {
+        await ledgerStore.clearLedgerAll();
+      }
 
-      const primaryExtracted = result.items[0];
-      const extractedSummary = primaryExtracted
-        ? primaryExtracted.genericIngredients
-            .map(
-              (g) =>
-                `${g.name.charAt(0).toUpperCase() + g.name.slice(1)} ${Math.round(g.strengthMg * primaryExtracted.dosesPerDay).toLocaleString()} mg/day`,
-            )
-            .join(' · ') || 'Verify dose with pharmacist'
-        : 'Needs pharmacist verification';
+      let extractedItems: MedicationItem[] = [];
+      let auditLog: EgressAuditLog | null = null;
+      let usedHandwritingAi = false;
+      let displayImageUrl = payload.redactedImageUrl;
 
-      slotSetter({
-        slotNumber: payload.slot,
-        label: `Image ${payload.slot} · Captured`,
-        imageUrl: payload.redactedImageUrl,
-        brandTitle: primaryExtracted?.brandName ?? payload.fileName,
-        activeSummary: extractedSummary,
-        region: primaryExtracted?.originRegion ?? (payload.slot === 2 && activeUseCase === 'TRAVEL' ? travelCountry : undefined),
+      if (!payload.ocrTooBlurry) {
+        const localRes = await extractMedicationHybrid(payload.rawOcrText, payload.sourceType, {
+          airplaneMode: isOfflineNow,
+          judgeCloudFallback: judgeCloudFallback && !isOfflineNow,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: Array.from(new Set(payload.piiRegions.map((r) => r.fieldType))),
+          fixtureId: payload.photoId,
+        });
+        extractedItems = localRes.items.filter((i) => i.genericIngredients.length > 0);
+        auditLog = localRes.auditLog;
+        setDeviceCapability(localRes.capability);
+      }
+
+      // Automatic PII-Masked Handwriting Fallback when local OCR finds 0 recognized medications
+      // (e.g., handwritten cardiologist Diabetes + BP Rx pad) and device is online!
+      if (extractedItems.length === 0 && !isOfflineNow) {
+        setScanningLabel(
+          `Photo ${payload.photoNumber}: masking patient header locally & reading handwriting via Hybrid AI...`,
+        );
+        try {
+          const hwRes = await extractRedactedPrescriptionImageHybrid(
+            payload.headerMaskedImageUrl,
+            payload.sourceType,
+            {
+              airplaneMode: false,
+              judgeCloudFallback: true,
+              remoteConfig: remoteConfigRef.current,
+              redactedPiiFields: Array.from(new Set(payload.piiRegions.map((r) => r.fieldType))),
+              fixtureId: payload.photoId,
+            },
+          );
+          if (hwRes.items.length > 0) {
+            extractedItems = hwRes.items;
+            auditLog = hwRes.auditLog;
+            usedHandwritingAi = true;
+            displayImageUrl = payload.headerMaskedImageUrl;
+          }
+        } catch {
+          // Graceful fallback to local card with manual retry button
+        }
+      }
+
+      const photoIndex = basePhotos.length + 1;
+      const summary = summarizePhotoItems(extractedItems, payload.fileName);
+      const newPhoto: CapturedPrescriptionPhoto = {
+        id: payload.photoId,
+        photoNumber: photoIndex,
+        label: `Photo ${photoIndex} · ${usedHandwritingAi ? 'Handwriting AI' : 'Scanned'}`,
+        imageUrl: displayImageUrl,
+        rawImageUrl: payload.headerMaskedImageUrl,
+        brandTitle: summary.brandTitle,
+        activeSummary: summary.activeSummary,
+        extractedCount: extractedItems.length,
+        region:
+          extractedItems[0]?.originRegion ??
+          (activeUseCase === 'TRAVEL' ? travelCountry : undefined),
         sourceType: payload.sourceType,
-        redactedFieldCount: payload.piiRegions.length,
+        redactedFieldCount: usedHandwritingAi
+          ? Math.max(1, payload.piiRegions.length)
+          : payload.piiRegions.length,
+        piiRegions: payload.piiRegions,
         isLiveCapture: true,
-      });
+        usedHandwritingAi,
+        needsHandwritingHelp: extractedItems.length === 0,
+      };
 
-      const merged = [
-        ...items.filter((existing) => existing.fixtureId !== `camera-slot-${payload.slot}`),
-        ...result.items,
+      const nextPhotos = [...basePhotos, newPhoto];
+      const mergedItems = [
+        ...baseItems.filter((existing) => existing.fixtureId !== payload.photoId),
+        ...extractedItems,
       ];
-      const reconciled = runDeterministicReconcile(merged, [], remoteConfigRef.current);
-      setItems(merged);
+      const reconciled = runDeterministicReconcile(mergedItems, [], remoteConfigRef.current);
+
+      setCapturedPhotos(nextPhotos);
+      setItems(mergedItems);
       setAlerts(reconciled);
-      setDeviceCapability(result.capability);
       setScanSequenceKey((k) => k + 1);
-      appendAuditLogs([result.auditLog]);
+      if (auditLog) {
+        appendAuditLogs([auditLog]);
+      }
 
       let latestSync = ledgerStore.getSyncState();
-      for (const item of result.items) {
+      for (const item of extractedItems) {
         latestSync = await ledgerStore.persistMedicationItem(item);
       }
       latestSync = await ledgerStore.persistAlerts(reconciled);
-      await ledgerStore.persistAuditLog(result.auditLog);
+      if (auditLog) {
+        await ledgerStore.persistAuditLog(auditLog);
+      }
+      setSyncState(latestSync);
+
+      const hasCritical = reconciled.some((a) => a.severity === 'CRITICAL');
+      pushStatusBanner(
+        hasCritical ? 'amber' : extractedItems.length > 0 ? 'emerald' : 'amber',
+        extractedItems.length === 0
+          ? `Photo ${photoIndex} could not be read locally — tap "Read handwriting (Redacted AI)" or retake in brighter light.`
+          : `Photo ${photoIndex}: extracted ${extractedItems.length} medication${extractedItems.length === 1 ? '' : 's'} — ${
+              hasCritical
+                ? `caught ${reconciled.length} double-dosage / interaction finding${reconciled.length === 1 ? '' : 's'}!`
+                : 'checked double dosage & 7-country equivalents.'
+            }`,
+      );
+    } finally {
+      setIsScanning(false);
+      setScanningLabel(undefined);
+    }
+  };
+
+  const handleRemoveCapturedPhoto = (photoId: string) => {
+    const nextPhotos = capturedPhotos
+      .filter((p) => p.id !== photoId)
+      .map((p, idx) => ({ ...p, photoNumber: idx + 1 }));
+    const nextItems = items.filter((item) => item.fixtureId !== photoId);
+    const nextAlerts = runDeterministicReconcile(nextItems, [], remoteConfigRef.current);
+    setCapturedPhotos(nextPhotos);
+    setItems(nextItems);
+    setAlerts(nextAlerts);
+    ledgerStore.saveItemsLocally(nextItems);
+    ledgerStore.saveAlertsLocally(nextAlerts);
+  };
+
+  const handleRunHandwritingAiOnPhoto = async (photoId: string) => {
+    const target = capturedPhotos.find((p) => p.id === photoId);
+    if (!target || !target.rawImageUrl || airplaneMode || isBrowserOffline) return;
+
+    setIsScanning(true);
+    setScanningLabel(`Masking patient header & reading Photo ${target.photoNumber} handwriting via Hybrid AI...`);
+    try {
+      const hwRes = await extractRedactedPrescriptionImageHybrid(
+        target.rawImageUrl,
+        target.sourceType,
+        {
+          airplaneMode: false,
+          judgeCloudFallback: true,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: Array.from(new Set((target.piiRegions ?? []).map((r) => r.fieldType))),
+          fixtureId: target.id,
+        },
+      );
+
+      const summary = summarizePhotoItems(hwRes.items, target.brandTitle);
+      setCapturedPhotos((prev) =>
+        prev.map((p) =>
+          p.id === photoId
+            ? {
+                ...p,
+                label: `Photo ${p.photoNumber} · Handwriting AI`,
+                imageUrl: p.rawImageUrl ?? p.imageUrl,
+                brandTitle: summary.brandTitle,
+                activeSummary: summary.activeSummary,
+                extractedCount: hwRes.items.length,
+                redactedFieldCount: Math.max(1, p.redactedFieldCount),
+                usedHandwritingAi: true,
+                needsHandwritingHelp: hwRes.items.length === 0,
+              }
+            : p,
+        ),
+      );
+
+      const mergedItems = [
+        ...items.filter((existing) => existing.fixtureId !== photoId),
+        ...hwRes.items,
+      ];
+      const reconciled = runDeterministicReconcile(mergedItems, [], remoteConfigRef.current);
+      setItems(mergedItems);
+      setAlerts(reconciled);
+      appendAuditLogs([hwRes.auditLog]);
+
+      let latestSync = ledgerStore.getSyncState();
+      for (const item of hwRes.items) {
+        latestSync = await ledgerStore.persistMedicationItem(item);
+      }
+      latestSync = await ledgerStore.persistAlerts(reconciled);
+      await ledgerStore.persistAuditLog(hwRes.auditLog);
       setSyncState(latestSync);
 
       pushStatusBanner(
         reconciled.some((a) => a.severity === 'CRITICAL') ? 'amber' : 'emerald',
-        `Image ${payload.slot} (${primaryExtracted?.brandName ?? payload.fileName}) compared locally — ${
-          reconciled.some((a) => a.severity === 'CRITICAL')
-            ? 'critical dosage/interaction conflict caught!'
-            : 'daily totals updated.'
-        }`,
+        hwRes.items.length > 0
+          ? `Handwriting AI read ${hwRes.items.length} medication${hwRes.items.length === 1 ? '' : 's'} from Photo ${target.photoNumber} (patient header masked locally, 0 B PII).`
+          : `Could not detect medications on Photo ${target.photoNumber}. Try a closer, flat well-lit shot.`,
       );
     } finally {
       setIsScanning(false);
@@ -1573,27 +1727,30 @@ export function App(): React.ReactElement {
       setAlerts(nextAlerts);
       setScanSequenceKey((k) => k + 1);
       appendAuditLogs([...allLogs].reverse());
-      setCompareSlot1({
-        slotNumber: 1,
-        label: 'Image 1 · Discharge Summary',
-        imageUrl: '/fixtures/hospital-discharge-sheet.png',
-        brandTitle: 'Hospital Discharge Sheet (4 Orders)',
-        activeSummary: 'Norco 5/325 · Coumadin 5 · Atorvastatin 40 · Lisinopril 10',
-        region: 'DISCHARGE',
-        sourceType: 'DISCHARGE',
-        redactedFieldCount: 6,
-      });
-      setCompareSlot2({
-        slotNumber: 2,
-        label: 'Image 2 · Home Cabinet Bottles',
-        imageUrl: '/fixtures/aspirin-lipitor-home-bottles.png',
-        brandTitle: 'Tylenol 500 + Advil + Aspirin + Lipitor',
-        activeSummary: 'Multiple overlaps: APAP 5,300 mg + Warfarin/ASA + Dual Statin',
-        region: 'HOME CABINET',
-        sourceType: 'BOTTLE',
-        redactedFieldCount: 5,
-      });
-      setActiveCaptureSlot(2);
+      setCapturedPhotos([
+        {
+          id: 'demo-cabinet-discharge',
+          photoNumber: 1,
+          label: 'Photo 1 · Discharge Summary',
+          imageUrl: '/fixtures/hospital-discharge-sheet.png',
+          brandTitle: 'Hospital Discharge Sheet (4 Orders)',
+          activeSummary: 'Norco 5/325 · Coumadin 5 · Atorvastatin 40 · Lisinopril 10',
+          region: 'DISCHARGE',
+          sourceType: 'DISCHARGE',
+          redactedFieldCount: 6,
+        },
+        {
+          id: 'demo-cabinet-home',
+          photoNumber: 2,
+          label: 'Photo 2 · Home Cabinet Bottles',
+          imageUrl: '/fixtures/aspirin-lipitor-home-bottles.png',
+          brandTitle: 'Tylenol 500 + Advil + Aspirin + Lipitor',
+          activeSummary: 'Multiple overlaps: APAP 5,300 mg + Warfarin/ASA + Dual Statin',
+          region: 'HOME CABINET',
+          sourceType: 'BOTTLE',
+          redactedFieldCount: 5,
+        },
+      ]);
 
       let latestSync = ledgerStore.getSyncState();
       for (const item of allExtracted) {
@@ -1827,9 +1984,7 @@ export function App(): React.ReactElement {
     void ledgerStore.clearLedgerAll();
     setItems([]);
     setAlerts([]);
-    setCompareSlot1(null);
-    setCompareSlot2(null);
-    setActiveCaptureSlot(1);
+    setCapturedPhotos([]);
     setGlareMerged(false);
     setSyncState(ledgerStore.getSyncState());
     scheduleUndoToast({
@@ -2340,15 +2495,14 @@ export function App(): React.ReactElement {
             </div>
           )}
 
-          {/* Side-by-Side 2-Photo Juxtaposition Stage (Image 1 vs. Image 2 + Unified Camera + Travel/Blackout Money Shot) */}
+          {/* Flexible 0..N Multi-Photo Prescription & Bottle Check Stage (1 sheet OR multiple packs + 7-Country Equivalents) */}
           <DualPrescriptionCompareStage
             activeUseCase={activeUseCase}
             travelCountry={travelCountry}
-            slot1={compareSlot1}
-            slot2={compareSlot2}
-            activeSlot={activeCaptureSlot}
-            onSelectActiveSlot={setActiveCaptureSlot}
-            onCaptureToSlot={handleCaptureToSlot}
+            photos={capturedPhotos}
+            onAddCapturedPhoto={handleAddCapturedPhoto}
+            onRemovePhoto={handleRemoveCapturedPhoto}
+            onRunHandwritingAiOnPhoto={handleRunHandwritingAiOnPhoto}
             onRunSamplePair={() => {
               if (activeUseCase === 'TRAVEL') {
                 void handleRunTravelDemo(travelCountry);

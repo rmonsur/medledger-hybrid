@@ -1,19 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeftRight,
   Camera,
   CheckCircle2,
   Globe2,
   Loader2,
+  Plus,
   RotateCcw,
   ScanLine,
   ShieldAlert,
+  Sparkles,
   Square,
   Upload,
   Volume2,
   Wifi,
   WifiOff,
+  X,
 } from 'lucide-react';
 import type { UseCaseId } from '@/components/OnboardingHub';
 import type { TravelCountry } from '@/components/TravelEquivalenceBar';
@@ -26,6 +28,7 @@ import { redactImageOnCanvas } from '@/lib/piiFirewall';
 import { lookupOfflineInternationalBrand } from '@/lib/rxnormVerifier';
 import type {
   CaregiverLanguage,
+  InternationalEquivalents,
   MedicationItem,
   PiiRegion,
   ReconciliationAlert,
@@ -33,37 +36,50 @@ import type {
   SourceType,
 } from '@/types/medledger';
 
-export interface CapturedPrescriptionSlot {
-  slotNumber: 1 | 2;
+export interface CapturedPrescriptionPhoto {
+  id: string;
+  photoNumber: number;
   label: string;
   imageUrl: string;
+  rawImageUrl?: string;
   brandTitle: string;
   activeSummary: string;
+  extractedCount?: number;
   dailyMg?: number;
   ingredientName?: string;
   region?: string;
   sourceType: SourceType;
   redactedFieldCount: number;
+  piiRegions?: PiiRegion[];
   isLiveCapture?: boolean;
+  usedHandwritingAi?: boolean;
+  needsHandwritingHelp?: boolean;
+}
+
+/** Backwards-compatible alias for any callers importing the prior name. */
+export type CapturedPrescriptionSlot = CapturedPrescriptionPhoto;
+
+export interface CapturePhotoPayload {
+  photoId: string;
+  photoNumber: number;
+  imageDataUrl: string;
+  redactedImageUrl: string;
+  headerMaskedImageUrl: string;
+  rawOcrText: string;
+  fileName: string;
+  sourceType: SourceType;
+  piiRegions: PiiRegion[];
+  ocrTooBlurry: boolean;
+  preferHandwritingAi?: boolean;
 }
 
 export interface DualPrescriptionCompareStageProps {
   activeUseCase: UseCaseId;
   travelCountry: TravelCountry;
-  slot1: CapturedPrescriptionSlot | null;
-  slot2: CapturedPrescriptionSlot | null;
-  activeSlot: 1 | 2;
-  onSelectActiveSlot: (slot: 1 | 2) => void;
-  onCaptureToSlot: (payload: {
-    slot: 1 | 2;
-    imageDataUrl: string;
-    redactedImageUrl: string;
-    rawOcrText: string;
-    fileName: string;
-    sourceType: SourceType;
-    piiRegions: PiiRegion[];
-    ocrTooBlurry: boolean;
-  }) => Promise<void>;
+  photos: CapturedPrescriptionPhoto[];
+  onAddCapturedPhoto: (payload: CapturePhotoPayload) => Promise<void>;
+  onRemovePhoto: (photoId: string) => void;
+  onRunHandwritingAiOnPhoto: (photoId: string) => Promise<void>;
   onRunSamplePair: () => void;
   items: MedicationItem[];
   alerts: ReconciliationAlert[];
@@ -90,57 +106,58 @@ const LANGUAGE_OPTIONS: ReadonlyArray<{ code: CaregiverLanguage; label: string; 
 ];
 
 const REGION_BADGES: ReadonlyArray<{
-  key: 'US' | 'IN' | 'UK' | 'EU' | 'CN' | 'BD' | 'SG';
+  key: 'US' | 'BD' | 'IN' | 'UK' | 'EU' | 'CN' | 'SG';
   flag: string;
   label: string;
 }> = [
   { key: 'US', flag: '🇺🇸', label: 'US' },
+  { key: 'BD', flag: '🇧🇩', label: 'BD' },
   { key: 'IN', flag: '🇮🇳', label: 'IN' },
   { key: 'UK', flag: '🇬🇧', label: 'UK' },
   { key: 'EU', flag: '🇪🇺', label: 'EU' },
   { key: 'CN', flag: '🇨🇳', label: 'CN' },
-  { key: 'BD', flag: '🇧🇩', label: 'BD' },
   { key: 'SG', flag: '🇸🇬', label: 'SG' },
 ];
 
-function slotRoleCopy(useCase: UseCaseId): {
+const HEADER_PII_MASK_REGION: PiiRegion = {
+  label: 'PATIENT HEADER MASKED',
+  fieldType: 'NAME',
+  text: '[PATIENT HEADER MASKED LOCALLY]',
+  x: 0.0,
+  y: 0.0,
+  width: 1.0,
+  height: 0.18,
+};
+
+function stageRoleCopy(useCase: UseCaseId): {
   eyebrow: string;
   headline: string;
-  slot1Title: string;
-  slot1Hint: string;
-  slot2Title: string;
-  slot2Hint: string;
+  emptyPrompt: string;
   sampleBtnLabel: string;
 } {
   if (useCase === 'TRAVEL') {
     return {
-      eyebrow: 'Cross-Border Camera Comparison',
-      headline: 'Snap your home Rx beside any foreign pharmacy pack',
-      slot1Title: 'Image 1 · Your Home Rx',
-      slot1Hint: 'Existing prescription from home (e.g., Norco 5/325)',
-      slot2Title: 'Image 2 · Foreign Pharmacy Pack',
-      slot2Hint: 'Snap any foreign box to resolve all 7 country equivalents + dose',
+      eyebrow: 'Flexible Cross-Border Prescription Check',
+      headline: 'Snap 1 prescription or multiple packs to find global equivalents & double doses',
+      emptyPrompt:
+        'Upload 1 doctor prescription or photograph multiple bottles/boxes. Every extracted medication shows 7-country equivalents and checks daily overlap.',
       sampleBtnLabel: 'Load country pair',
     };
   }
   if (useCase === 'DISASTER') {
     return {
       eyebrow: 'Zero-Wi-Fi Blackout Shelter Check',
-      headline: 'Compare chronic Rx against donated relief packs offline',
-      slot1Title: 'Image 1 · Chronic Prescription',
-      slot1Hint: 'Displaced patient’s daily medicine (e.g., Coumadin 5 mg)',
-      slot2Title: 'Image 2 · Donated Relief Pack',
-      slot2Hint: 'Snap donated EU/IN/SG relief boxes with Wi-Fi disabled (0 B)',
+      headline: 'Scan 1 or more chronic prescriptions & donated relief packs offline (0 B)',
+      emptyPrompt:
+        'Works with Wi-Fi completely disabled. Capture 1 sheet or add as many donated relief boxes as needed — all checks run locally on-device.',
       sampleBtnLabel: 'Re-run shelter kit',
     };
   }
   return {
-    eyebrow: 'Side-by-Side Prescription Juxtaposition',
-    headline: 'Compare Image 1 (Existing Rx) against Image 2 (New / Home Bottle)',
-    slot1Title: 'Image 1 · Existing / Discharge Rx',
-    slot1Hint: 'Photograph or upload your hospital discharge sheet or current Rx',
-    slot2Title: 'Image 2 · New / Home Bottle',
-    slot2Hint: 'Photograph or upload the second bottle to check combined daily dosage',
+    eyebrow: 'Flexible Prescription & Bottle Check',
+    headline: 'Scan 1 prescription sheet — or add multiple bottles to compare',
+    emptyPrompt:
+      'No 2-photo minimum: a single doctor’s prescription sheet checks every drug on the page for double dosage, interactions, and 7-country equivalents. Add more photos anytime.',
     sampleBtnLabel: 'Run 2-bottle demo',
   };
 }
@@ -148,11 +165,10 @@ function slotRoleCopy(useCase: UseCaseId): {
 export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStageProps> = ({
   activeUseCase,
   travelCountry,
-  slot1,
-  slot2,
-  activeSlot,
-  onSelectActiveSlot,
-  onCaptureToSlot,
+  photos,
+  onAddCapturedPhoto,
+  onRemovePhoto,
+  onRunHandwritingAiOnPhoto,
   onRunSamplePair,
   items,
   alerts,
@@ -176,6 +192,7 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [handwritingBusyId, setHandwritingBusyId] = useState<string | null>(null);
   const [ocrState, setOcrState] = useState<{
     running: boolean;
     pct: number;
@@ -183,8 +200,9 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
     warning: string | null;
   }>({ running: false, pct: 0, message: null, warning: null });
 
-  const copy = slotRoleCopy(activeUseCase);
+  const copy = stageRoleCopy(activeUseCase);
   const isOfflineActive = airplaneMode || isBrowserOffline;
+  const nextPhotoNumber = photos.length + 1;
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -235,20 +253,23 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Camera permission declined';
       setCameraStarting(false);
-      setCameraError(`Camera unavailable (${msg}). Use Upload / Screenshot to scan Image ${activeSlot} locally.`);
+      setCameraError(
+        `Camera unavailable (${msg}). Use Upload / Screenshot to scan Photo ${nextPhotoNumber} locally.`,
+      );
     }
   };
 
   const processCapturedImage = async (
-    targetSlot: 1 | 2,
+    photoNumber: number,
     imageDataUrl: string,
     ocrSource: File | HTMLCanvasElement | string,
     fileName: string,
   ) => {
+    const photoId = `photo-${Date.now().toString(36)}-${photoNumber}`;
     setOcrState({
       running: true,
       pct: 12,
-      message: `Reading Image ${targetSlot} locally on-device (0 B uploaded)...`,
+      message: `Reading Photo ${photoNumber} locally on-device (0 B uploaded)...`,
       warning: null,
     });
     try {
@@ -256,13 +277,14 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
         setOcrState({
           running: true,
           pct: Math.max(15, Math.min(96, Math.round(pctValue * 100))),
-          message: `Reading Image ${targetSlot} locally...`,
+          message: `Reading Photo ${photoNumber} locally...`,
           warning: null,
         });
       });
 
       const readableChars = countReadableOcrChars(result.rawText);
       const tooBlurry = result.tooBlurryToRead || readableChars < MIN_READABLE_OCR_CHARS;
+
       let redactedUrl = imageDataUrl;
       if (result.piiRegions.length > 0) {
         try {
@@ -273,40 +295,54 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
         }
       }
 
-      const sourceType: SourceType = targetSlot === 1 ? 'DISCHARGE' : 'BOTTLE';
-      await onCaptureToSlot({
-        slot: targetSlot,
+      // Always prepare a header-masked copy locally on-device for handwritten prescriptions
+      // so patient name/age/DOB/phone at the top of an Rx pad NEVER leave the device.
+      let headerMaskedUrl = redactedUrl;
+      try {
+        const maskedRes = await redactImageOnCanvas(imageDataUrl, [
+          HEADER_PII_MASK_REGION,
+          ...result.piiRegions,
+        ]);
+        headerMaskedUrl = maskedRes.redactedDataUrl || redactedUrl;
+      } catch {
+        headerMaskedUrl = redactedUrl;
+      }
+
+      const sourceType: SourceType = photoNumber === 1 ? 'DISCHARGE' : 'BOTTLE';
+      await onAddCapturedPhoto({
+        photoId,
+        photoNumber,
         imageDataUrl,
         redactedImageUrl: redactedUrl,
+        headerMaskedImageUrl: headerMaskedUrl,
         rawOcrText: result.rawText,
         fileName,
         sourceType,
         piiRegions: result.piiRegions,
         ocrTooBlurry: tooBlurry,
+        preferHandwritingAi: tooBlurry && !isOfflineActive,
       });
 
       setOcrState({
         running: false,
         pct: 100,
         message: tooBlurry
-          ? null
-          : `Image ${targetSlot} read locally in ${result.durationMs} ms (${result.piiRegions.length} personal field${result.piiRegions.length === 1 ? '' : 's'} hidden).`,
-        warning: tooBlurry
-          ? `Image ${targetSlot} had too little readable text (${readableChars} chars) — retake closer in brighter light.`
-          : null,
+          ? isOfflineActive
+            ? null
+            : `Photo ${photoNumber}: low printed text (${readableChars} chars) — masked patient header locally & checked handwriting via Hybrid AI.`
+          : `Photo ${photoNumber} read locally in ${result.durationMs} ms (${result.piiRegions.length} personal field${result.piiRegions.length === 1 ? '' : 's'} hidden).`,
+        warning:
+          tooBlurry && isOfflineActive
+            ? `Photo ${photoNumber} looks handwritten or low-contrast (${readableChars} printed chars) while Offline (0 B). Go online to use Redacted Handwriting AI, or retake closer.`
+            : null,
       });
-
-      // Automatically advance from Image 1 -> Image 2 so user uses the SAME camera button twice!
-      if (!tooBlurry && targetSlot === 1) {
-        onSelectActiveSlot(2);
-      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Local OCR failed';
       setOcrState({
         running: false,
         pct: 0,
         message: null,
-        warning: `Could not read Image ${targetSlot} locally (${msg}). Try a clearer photo.`,
+        warning: `Could not read Photo ${photoNumber} locally (${msg}). Try a clearer photo.`,
       });
     }
   };
@@ -323,28 +359,38 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
     const dataUrl = canvas.toDataURL('image/png');
     stopCamera();
     await processCapturedImage(
-      activeSlot,
+      nextPhotoNumber,
       dataUrl,
       canvas,
-      `camera-image-${activeSlot}-${Date.now()}.png`,
+      `camera-photo-${nextPhotoNumber}-${Date.now()}.png`,
     );
   };
 
-  const handleFilePicked = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleFilesPicked = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
     event.target.value = '';
-    if (!file) return;
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result ?? ''));
-      reader.onerror = () => reject(new Error('Failed to read image file'));
-      reader.readAsDataURL(file);
-    });
-    await processCapturedImage(activeSlot, dataUrl, file, file.name);
+    if (files.length === 0) return;
+
+    let runningNum = photos.length + 1;
+    for (const file of files) {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ''));
+        reader.onerror = () => reject(new Error('Failed to read image file'));
+        reader.readAsDataURL(file);
+      });
+      await processCapturedImage(runningNum, dataUrl, file, file.name);
+      runningNum += 1;
+    }
   };
 
-  // Compute live combined acetaminophen + primary critical alert for the instant juxtaposition verdict
   const activeItems = useMemo(() => items.filter((item) => !item.held), [items]);
+
+  const primaryAlert = useMemo(() => {
+    const critical = alerts.find((a) => a.severity === 'CRITICAL');
+    return critical ?? alerts[0] ?? null;
+  }, [alerts]);
+
   const totalApapMg = useMemo(
     () =>
       activeItems.reduce((sum, item) => {
@@ -358,144 +404,66 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
   const apapCeiling = remoteConfig.acetaminophenCeilingMg;
   const apapExceeded = totalApapMg > apapCeiling;
 
-  const primaryAlert = useMemo(() => {
-    const critical = alerts.find((a) => a.severity === 'CRITICAL');
-    return critical ?? alerts[0] ?? null;
-  }, [alerts]);
+  // Build Per-Medication 7-Jurisdiction International Equivalents across EVERY active drug on the prescription(s)
+  const medicationEquivalentsRows = useMemo(() => {
+    const seen = new Set<string>();
+    const rows: Array<{
+      id: string;
+      brandName: string;
+      whoInnName: string;
+      dailySummary: string;
+      equivalents: InternationalEquivalents;
+      originRegion?: string;
+    }> = [];
 
-  // Resolve 7-jurisdiction equivalents for Travel mode from Slot 2 or the newest international item
-  const travelEquivalents = useMemo(() => {
-    if (activeUseCase !== 'TRAVEL') return null;
-    const candidateQuery =
-      slot2?.brandTitle ||
-      activeItems.find((i) => i.sourceType === 'BOTTLE')?.brandName ||
-      '';
-    if (!candidateQuery) return null;
-    return lookupOfflineInternationalBrand(candidateQuery);
-  }, [activeItems, activeUseCase, slot2?.brandTitle]);
+    for (const item of activeItems) {
+      let eq = item.internationalEquivalents;
+      let inn = item.whoInnName;
+      if (!eq) {
+        const byBrand = lookupOfflineInternationalBrand(item.brandName);
+        if (byBrand) {
+          eq = byBrand.equivalents;
+          inn = inn ?? byBrand.whoInnName;
+        } else if (item.genericIngredients[0]) {
+          const byIng = lookupOfflineInternationalBrand(item.genericIngredients[0].name);
+          if (byIng) {
+            eq = byIng.equivalents;
+            inn = inn ?? byIng.whoInnName;
+          }
+        }
+      }
+      if (!eq) continue;
+
+      const dedupKey = `${item.brandName.toLowerCase()}|${item.dailyTotalMg}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+
+      const dailySummary =
+        item.genericIngredients
+          .map((g) => {
+            const total = Math.round(g.strengthMg * item.dosesPerDay * 100) / 100;
+            return `${g.name.charAt(0).toUpperCase() + g.name.slice(1)} ${total.toLocaleString()} mg/day`;
+          })
+          .join(' + ') || `${item.dailyTotalMg.toLocaleString()} mg/day`;
+
+      rows.push({
+        id: item.id,
+        brandName: item.brandName,
+        whoInnName: inn ?? item.genericIngredients.map((g) => g.name).join(' / '),
+        dailySummary,
+        equivalents: eq,
+        originRegion: item.originRegion,
+      });
+    }
+    return rows;
+  }, [activeItems]);
 
   const isPlayingPrimaryTts = Boolean(primaryAlert && playingTtsAlertId === primaryAlert.id);
   const isLoadingPrimaryTts = Boolean(primaryAlert && ttsLoadingAlertId === primaryAlert.id);
 
-  const renderSlotCard = (
-    slotNumber: 1 | 2,
-    slotData: CapturedPrescriptionSlot | null,
-    title: string,
-    hint: string,
-  ) => {
-    const isSelected = activeSlot === slotNumber;
-    return (
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => onSelectActiveSlot(slotNumber)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onSelectActiveSlot(slotNumber);
-          }
-        }}
-        className={`flex flex-col rounded-[14px] bg-[var(--color-paper)] p-3.5 transition-shadow duration-150 cursor-pointer ${
-          isSelected
-            ? 'ring-2 ring-[var(--color-accent)] bg-[var(--color-surface)]'
-            : 'ring-1 ring-[var(--color-rule)] hover:ring-[var(--color-ink-muted)]/40'
-        }`}
-      >
-        {/* Slot Header */}
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <span
-              className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
-                slotData
-                  ? 'bg-[var(--color-accent)] text-white'
-                  : isSelected
-                    ? 'bg-[var(--color-ink)] text-white'
-                    : 'bg-[var(--color-rule)] text-[var(--color-ink)]'
-              }`}
-            >
-              {slotNumber}
-            </span>
-            <span className="truncate text-[14px] font-bold text-[var(--color-ink)]">
-              {title}
-            </span>
-          </div>
-          {slotData ? (
-            <span className="shrink-0 rounded-full bg-[var(--color-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-accent-deep)]">
-              {slotData.redactedFieldCount > 0
-                ? `${slotData.redactedFieldCount} PII hidden`
-                : '0 B PII'}
-            </span>
-          ) : (
-            <span className="shrink-0 rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-ink-muted)]">
-              {isSelected ? 'Next capture' : 'Waiting'}
-            </span>
-          )}
-        </div>
-
-        {/* Image Preview Frame (Concentric radius 10px = 14px - 4px padding/inset, pure black 0.1 outline) */}
-        {slotData ? (
-          <div className="space-y-2.5">
-            <div className="dose-media-outline relative overflow-hidden rounded-[10px] bg-[var(--color-surface)]">
-              <img
-                src={slotData.imageUrl}
-                alt={`${title}: ${slotData.brandTitle}`}
-                className="h-[156px] w-full object-cover"
-              />
-              {slotData.region && (
-                <span className="absolute top-2 left-2 rounded-full bg-[var(--color-ink)]/85 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-white">
-                  {slotData.region}
-                </span>
-              )}
-              <span className="absolute right-2 bottom-2 rounded-full bg-[var(--color-accent)]/92 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                Image {slotNumber} · Masked locally
-              </span>
-            </div>
-
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="truncate text-[15px] font-bold text-[var(--color-ink)]">
-                  {slotData.brandTitle}
-                </p>
-                <p className="mt-0.5 font-mono text-[13px] font-semibold text-[var(--color-accent-deep)] tabular-nums">
-                  {slotData.activeSummary}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectActiveSlot(slotNumber);
-                  fileInputRef.current?.click();
-                }}
-                className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1 rounded-[8px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-2.5 text-[12px] font-semibold text-[var(--color-ink-muted)] transition-transform active:scale-[0.96] hover:text-[var(--color-ink)]"
-              >
-                <Camera className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
-                <span>Retake</span>
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex h-[196px] flex-col items-center justify-center rounded-[10px] border border-dashed border-[var(--color-rule)] bg-[var(--color-surface)] px-4 text-center">
-            <Camera
-              className="h-6 w-6 text-[var(--color-accent)]"
-              strokeWidth={1.65}
-              aria-hidden="true"
-            />
-            <p className="mt-2 text-[14px] font-semibold text-[var(--color-ink)]">
-              Tap Camera below for Image {slotNumber}
-            </p>
-            <p className="mt-1 max-w-[230px] text-[12px] leading-relaxed text-[var(--color-ink-muted)]">
-              {hint}
-            </p>
-          </div>
-        )}
-      </div>
-    );
-  };
-
   return (
     <section
-      aria-label="Side-by-side two-photo dosage comparison"
+      aria-label="Flexible multi-photo prescription check and global equivalents"
       className="dose-card mb-7 p-5 sm:p-6"
     >
       {/* Header Row */}
@@ -514,9 +482,15 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
               ) : activeUseCase === 'TRAVEL' ? (
                 <Globe2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               ) : (
-                <ArrowLeftRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                <ScanLine className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               )}
               <span>{copy.eyebrow}</span>
+            </span>
+
+            <span className="inline-flex items-center rounded-full bg-[var(--color-paper)] px-2.5 py-1 font-mono text-[12px] font-semibold text-[var(--color-ink-muted)] tabular-nums">
+              {photos.length === 0
+                ? '0 photos · 1+ supported'
+                : `${photos.length} photo${photos.length === 1 ? '' : 's'} · ${activeItems.length} med${activeItems.length === 1 ? '' : 's'}`}
             </span>
 
             {isOfflineActive && (
@@ -533,7 +507,7 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
           </h2>
         </div>
 
-        {/* Unified Single Camera Button (captures Image 1 -> auto-advances to Image 2) + Upload + Sample Pair */}
+        {/* Flexible Camera + Multi-Upload Controls (works for 1 single Rx sheet OR 2, 3, 4+ bottles!) */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -547,7 +521,9 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
                 ? 'Close camera'
                 : cameraStarting
                   ? 'Opening camera...'
-                  : `Capture Image ${activeSlot}`}
+                  : photos.length === 0
+                    ? 'Take photo'
+                    : `Add photo ${nextPhotoNumber}`}
             </span>
           </button>
 
@@ -558,7 +534,7 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
             className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] py-2 pr-4 pl-3.5 text-[14px] font-semibold text-[var(--color-ink)] transition-transform active:scale-[0.96] hover:border-[var(--color-ink-muted)] disabled:opacity-55"
           >
             <Upload className="h-4 w-4 shrink-0" strokeWidth={1.85} aria-hidden="true" />
-            <span>Photo / Screenshot {activeSlot}</span>
+            <span>{photos.length === 0 ? 'Upload Rx / Photo' : 'Add photo(s)'}</span>
           </button>
 
           {activeUseCase === 'DISASTER' ? (
@@ -593,7 +569,7 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
         </div>
       </div>
 
-      {/* Live Inline Webcam Viewfinder (appears when user opens Camera for Image 1 or Image 2) */}
+      {/* Live Inline Webcam Viewfinder */}
       {cameraOpen && (
         <div className="dose-media-outline mt-4 overflow-hidden rounded-[14px] bg-[var(--color-ink)]">
           <div className="relative">
@@ -602,11 +578,11 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
               autoPlay
               playsInline
               muted
-              className="block max-h-[260px] w-full object-cover"
+              className="block max-h-[280px] w-full object-cover"
             />
             <div className="pointer-events-none absolute inset-4 rounded-[10px] border border-dashed border-white/75" />
             <span className="absolute top-3 left-3 rounded-full bg-[var(--color-ink)]/85 px-3 py-1 text-xs font-semibold text-white">
-              Framing Image {activeSlot} · {activeSlot === 1 ? copy.slot1Title : copy.slot2Title}
+              Framing Photo {nextPhotoNumber} · Personal info masked locally
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 p-3">
@@ -616,7 +592,7 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
               className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-4 py-2 text-[14px] font-semibold text-white transition-transform active:scale-[0.96]"
             >
               <ScanLine className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              <span>Snap Image {activeSlot} &amp; mask locally</span>
+              <span>Snap Photo {nextPhotoNumber} &amp; check locally</span>
             </button>
             <button
               type="button"
@@ -660,70 +636,173 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
         </div>
       )}
 
-      {/* Side-by-Side Juxtaposed Prescription Cards: IMAGE 1  vs  IMAGE 2 */}
-      <div className="mt-5 grid grid-cols-1 items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        {renderSlotCard(1, slot1, copy.slot1Title, copy.slot1Hint)}
-
-        <div className="flex items-center justify-center py-0.5 md:px-1">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-ink)] font-mono text-[12px] font-bold tracking-wider text-white">
-            VS
+      {/* Flexible 0..N Photo Strip (Single Prescription Sheet OR Multiple Bottles — NO forced 2-photo lock!) */}
+      {photos.length === 0 ? (
+        <div className="mt-5 flex flex-col items-center justify-center rounded-[14px] border border-dashed border-[var(--color-rule)] bg-[var(--color-paper)] px-6 py-8 text-center">
+          <Camera className="h-7 w-7 text-[var(--color-accent)]" strokeWidth={1.65} aria-hidden="true" />
+          <p className="mt-2.5 text-[15px] font-bold text-[var(--color-ink)]">
+            Snap or upload 1 prescription sheet — or add multiple bottles
+          </p>
+          <p className="mt-1 max-w-[540px] text-[13px] leading-relaxed text-[var(--color-ink-muted)]">
+            {copy.emptyPrompt}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-4 py-2 text-[13px] font-semibold text-white transition-transform active:scale-[0.96] hover:bg-[var(--color-accent-deep)]"
+            >
+              <Upload className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              <span>Upload Rx / Screenshot</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void startCamera()}
+              className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-4 py-2 text-[13px] font-semibold text-[var(--color-ink)] transition-transform active:scale-[0.96]"
+            >
+              <Camera className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              <span>Use camera</span>
+            </button>
           </div>
         </div>
-
-        {renderSlotCard(2, slot2, copy.slot2Title, copy.slot2Hint)}
-      </div>
-
-      {/* Travel Mode Money Shot: Instant 7-Jurisdiction Equivalent Grid for Image 2 */}
-      {activeUseCase === 'TRAVEL' && travelEquivalents && (
-        <div className="mt-4 rounded-[14px] bg-[var(--color-surface-tint)] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Globe2 className="h-4 w-4 text-[var(--color-accent)]" strokeWidth={2} aria-hidden="true" />
-              <span className="text-[14px] font-bold text-[var(--color-ink)]">
-                Global equivalents for {slot2?.brandTitle ?? travelEquivalents.brandName}
-              </span>
-              <span className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 font-mono text-[12px] font-semibold text-[var(--color-accent-deep)]">
-                WHO INN: {travelEquivalents.whoInnName}
-              </span>
-            </div>
-            <span className="font-mono text-[12px] text-[var(--color-ink-muted)]">
-              Active region: {travelCountry} · &lt; 1 ms offline
-            </span>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-            {REGION_BADGES.map((reg) => {
-              const name = travelEquivalents.equivalents[reg.key];
-              const isSelectedCountry = reg.key === travelCountry;
-              return (
-                <div
-                  key={reg.key}
-                  className={`rounded-[10px] px-2.5 py-2 ${
-                    isSelectedCountry
-                      ? 'bg-[var(--color-accent)] text-white'
-                      : 'bg-[var(--color-surface)] text-[var(--color-ink)] ring-1 ring-[var(--color-rule)]'
-                  }`}
-                >
-                  <div className="flex items-center gap-1 text-[11px] font-bold opacity-85">
-                    <span aria-hidden="true">{reg.flag}</span>
-                    <span>{reg.label}</span>
+      ) : (
+        <div
+          className={`mt-5 grid grid-cols-1 gap-3 ${
+            photos.length === 1
+              ? 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'
+              : 'sm:grid-cols-2 lg:grid-cols-3'
+          }`}
+        >
+          {photos.map((photo, index) => {
+            const isBusyAi = handwritingBusyId === photo.id;
+            return (
+              <div
+                key={photo.id}
+                className="flex flex-col rounded-[14px] bg-[var(--color-paper)] p-3.5 ring-1 ring-[var(--color-rule)]"
+              >
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-xs font-bold text-white tabular-nums">
+                      {index + 1}
+                    </span>
+                    <span className="truncate text-[14px] font-bold text-[var(--color-ink)]">
+                      {photo.label}
+                    </span>
                   </div>
-                  <p className="mt-0.5 truncate text-[12px] font-semibold" title={name ?? '—'}>
-                    {name ?? '—'}
-                  </p>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="rounded-full bg-[var(--color-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-accent-deep)]">
+                      {photo.redactedFieldCount > 0
+                        ? `${photo.redactedFieldCount} PII hidden`
+                        : '0 B PII'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onRemovePhoto(photo.id)}
+                      aria-label={`Remove Photo ${index + 1}`}
+                      className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--color-ink-muted)] transition-transform active:scale-[0.92] hover:bg-[var(--color-surface)] hover:text-[var(--color-danger)]"
+                    >
+                      <X className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
-              );
-            })}
-          </div>
+
+                {/* Image Preview Frame (Concentric radius 10px, subtle pure-black 1px outline) */}
+                <div className="dose-media-outline relative overflow-hidden rounded-[10px] bg-[var(--color-surface)]">
+                  <img
+                    src={photo.imageUrl}
+                    alt={`${photo.label}: ${photo.brandTitle}`}
+                    className="h-[164px] w-full object-cover"
+                  />
+                  {photo.region && (
+                    <span className="absolute top-2 left-2 rounded-full bg-[var(--color-ink)]/85 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-white">
+                      {photo.region}
+                    </span>
+                  )}
+                  <span className="absolute right-2 bottom-2 rounded-full bg-[var(--color-accent)]/92 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                    {photo.usedHandwritingAi
+                      ? 'Header masked · Hybrid AI'
+                      : `Photo ${index + 1} · Masked locally`}
+                  </span>
+                </div>
+
+                <div className="mt-2.5 flex flex-1 flex-col justify-between gap-2">
+                  <div>
+                    <p className="truncate text-[15px] font-bold text-[var(--color-ink)]">
+                      {photo.brandTitle}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[13px] font-semibold text-[var(--color-accent-deep)] tabular-nums">
+                      {photo.activeSummary}
+                    </p>
+                  </div>
+
+                  {/* 1-Tap Redacted Handwriting AI button for live uploaded/captured prescriptions */}
+                  {photo.isLiveCapture && !isOfflineActive && (
+                    <button
+                      type="button"
+                      disabled={isBusyAi || isScanning}
+                      onClick={async () => {
+                        setHandwritingBusyId(photo.id);
+                        try {
+                          await onRunHandwritingAiOnPhoto(photo.id);
+                        } finally {
+                          setHandwritingBusyId(null);
+                        }
+                      }}
+                      className={`inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[12px] font-semibold transition-transform active:scale-[0.96] disabled:opacity-55 ${
+                        photo.needsHandwritingHelp
+                          ? 'bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-deep)]'
+                          : 'border border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent-deep)]'
+                      }`}
+                    >
+                      {isBusyAi ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                      )}
+                      <span>
+                        {isBusyAi
+                          ? 'Reading handwriting (header masked)...'
+                          : photo.usedHandwritingAi
+                            ? 'Re-read handwriting (Redacted AI)'
+                            : 'Read handwriting (Redacted AI)'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Optional "+ Add another photo" card — never mandatory! */}
+          <button
+            type="button"
+            disabled={isScanning || ocrState.running}
+            onClick={() => fileInputRef.current?.click()}
+            className="flex min-h-[210px] cursor-pointer flex-col items-center justify-center rounded-[14px] border border-dashed border-[var(--color-rule)] bg-[var(--color-surface)] px-4 py-6 text-center transition-transform active:scale-[0.98] hover:border-[var(--color-accent)] hover:bg-[var(--color-surface-tint)] disabled:opacity-55"
+          >
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]">
+              <Plus className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
+            </span>
+            <span className="mt-2.5 text-[14px] font-bold text-[var(--color-ink)]">
+              Add another photo (optional)
+            </span>
+            <span className="mt-1 max-w-[210px] text-[12px] leading-relaxed text-[var(--color-ink-muted)]">
+              Compare an extra bottle, second page, or foreign pack alongside Photo 1
+            </span>
+          </button>
         </div>
       )}
 
-      {/* Immediate Juxtaposed Dosage Comparison & 5-Language TTS Instruction Bar */}
+      {/* OUTCOME 1: Immediate Double-Dosage & Interaction Verdict + 5-Language TTS */}
       {(activeItems.length > 0 || primaryAlert) && (
         <div
           className={`mt-4 rounded-[14px] p-4 ${
             primaryAlert?.severity === 'CRITICAL' || apapExceeded
               ? 'bg-[var(--color-danger-soft)] ring-1 ring-[var(--color-danger)]/25'
-              : 'bg-[var(--color-accent-soft)] ring-1 ring-[var(--color-accent)]/25'
+              : primaryAlert
+                ? 'bg-[var(--color-warn-soft)] ring-1 ring-[var(--color-warn)]/25'
+                : 'bg-[var(--color-accent-soft)] ring-1 ring-[var(--color-accent)]/25'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -753,13 +832,21 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
                   className={`text-[15px] font-bold ${
                     primaryAlert?.severity === 'CRITICAL' || apapExceeded
                       ? 'text-[var(--color-danger)]'
-                      : 'text-[var(--color-accent-deep)]'
+                      : primaryAlert
+                        ? 'text-[var(--color-warn)]'
+                        : 'text-[var(--color-accent-deep)]'
                   }`}
                 >
                   {primaryAlert
                     ? primaryAlert.title
-                    : 'No conflicting active ingredients across Image 1 and Image 2'}
+                    : `All ${activeItems.length} scanned medication${activeItems.length === 1 ? '' : 's'} checked — no double dosage detected`}
                 </span>
+
+                {alerts.length > 1 && (
+                  <span className="rounded-full bg-[var(--color-danger)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-white tabular-nums">
+                    {alerts.length} findings
+                  </span>
+                )}
 
                 {totalApapMg > 0 && (
                   <span
@@ -845,13 +932,80 @@ export const DualPrescriptionCompareStage: React.FC<DualPrescriptionCompareStage
         </div>
       )}
 
+      {/* OUTCOME 2: Per-Medication 7-Jurisdiction International Equivalents Matrix (ALWAYS shown for every extracted drug!) */}
+      {medicationEquivalentsRows.length > 0 && (
+        <div className="mt-4 rounded-[14px] bg-[var(--color-surface-tint)] p-4 ring-1 ring-[var(--color-rule)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Globe2 className="h-4 w-4 text-[var(--color-accent)]" strokeWidth={2} aria-hidden="true" />
+              <span className="text-[14px] font-bold text-[var(--color-ink)]">
+                International equivalents across 7 jurisdictions ({medicationEquivalentsRows.length}{' '}
+                medication{medicationEquivalentsRows.length === 1 ? '' : 's'})
+              </span>
+            </div>
+            <span className="font-mono text-[12px] text-[var(--color-ink-muted)]">
+              WHO INN · US · BD · IN · UK · EU · CN · SG · offline
+            </span>
+          </div>
+
+          <div className="mt-3 space-y-2.5">
+            {medicationEquivalentsRows.map((row) => (
+              <div
+                key={row.id}
+                className="rounded-[12px] bg-[var(--color-surface)] p-3 ring-1 ring-[var(--color-rule)]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[14px] font-bold text-[var(--color-ink)]">
+                      {row.brandName}
+                    </span>
+                    <span className="rounded-full bg-[var(--color-accent-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--color-accent-deep)]">
+                      WHO INN: {row.whoInnName}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[12px] font-semibold text-[var(--color-ink-muted)] tabular-nums">
+                    {row.dailySummary}
+                  </span>
+                </div>
+
+                <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7">
+                  {REGION_BADGES.map((reg) => {
+                    const name = row.equivalents[reg.key];
+                    const isHighlighted = activeUseCase === 'TRAVEL' && reg.key === travelCountry;
+                    return (
+                      <div
+                        key={reg.key}
+                        className={`rounded-[8px] px-2.5 py-1.5 ${
+                          isHighlighted
+                            ? 'bg-[var(--color-accent)] text-white'
+                            : 'bg-[var(--color-paper)] text-[var(--color-ink)]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1 text-[10px] font-bold opacity-80">
+                          <span aria-hidden="true">{reg.flag}</span>
+                          <span>{reg.label}</span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[12px] font-semibold" title={name ?? '—'}>
+                          {name ?? '—'}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <input
         ref={fileInputRef}
         type="file"
         accept="image/*"
-        onChange={(e) => void handleFilePicked(e)}
+        multiple
+        onChange={(e) => void handleFilesPicked(e)}
         className="hidden"
-        aria-label={`Upload photo or screenshot for Image ${activeSlot}`}
+        aria-label="Upload one or more prescription or bottle photos"
       />
     </section>
   );

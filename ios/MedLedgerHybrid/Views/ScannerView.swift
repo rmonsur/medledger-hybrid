@@ -633,34 +633,29 @@ public struct DualPrescriptionCompareCard: View {
     @State private var showCameraSheet = false
     @State private var showLiveARCamera = false
     @State private var showCameraUnavailableAlert = false
-    @State private var pickedPhotoItem: PhotosPickerItem?
+    @State private var pickedPhotoItems: [PhotosPickerItem] = []
 
     public init(viewModel: LedgerViewModel, mode: DualCompareMode) {
         self.viewModel = viewModel
         self.mode = mode
     }
 
-    private var slot1Title: String {
-        switch mode {
-        case .discharge: return "Image 1 · Existing Rx"
-        case .travel: return "Image 1 · Home Rx"
-        case .disaster: return "Image 1 · Chronic Rx"
-        }
-    }
-
-    private var slot2Title: String {
-        switch mode {
-        case .discharge: return "Image 2 · New Bottle"
-        case .travel: return "Image 2 · Foreign Pack"
-        case .disaster: return "Image 2 · Relief Pack"
-        }
-    }
-
     private var headerTitle: String {
         switch mode {
-        case .discharge: return "Compare two labels side-by-side"
-        case .travel: return "Snap foreign pack vs. home Rx"
-        case .disaster: return "Compare chronic Rx vs. relief pack"
+        case .discharge: return "Scan 1 Rx or multiple bottles"
+        case .travel: return "Snap Rx or foreign packs"
+        case .disaster: return "Scan chronic Rx & relief packs"
+        }
+    }
+
+    private var emptyGuidance: String {
+        switch mode {
+        case .discharge:
+            return "No 2-photo minimum: even 1 doctor prescription sheet checks every medication on the page for double dosage and 7-country equivalents."
+        case .travel:
+            return "Snap 1 prescription or multiple foreign packs to resolve 7-country equivalents and catch overlapping active ingredients."
+        case .disaster:
+            return "Works with Wi-Fi off (0 B network). Capture 1 prescription or add donated relief boxes offline."
         }
     }
 
@@ -673,17 +668,24 @@ public struct DualPrescriptionCompareCard: View {
     }
 
     public var body: some View {
+        let photoCount = viewModel.capturedPhotos.count
+        let activeMedCount = viewModel.medications.filter { !$0.held }.count
+        let cameraButtonLabel = photoCount == 0 ? "Take photo" : "Add photo \(photoCount + 1)"
+        let pickerButtonLabel = photoCount == 0 ? "Photos" : "Add photos"
+
         VStack(alignment: .leading, spacing: 14) {
             // Header
             HStack(alignment: .center, spacing: 8) {
-                Image(systemName: mode == .travel ? "camera.viewfinder" : (mode == .disaster ? "wifi.slash" : "rectangle.split.2x1.fill"))
+                Image(systemName: mode == .travel ? "camera.viewfinder" : (mode == .disaster ? "wifi.slash" : "doc.viewfinder.fill"))
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(mode == .disaster ? DoseTheme.warningAmber : DoseTheme.accent)
                 Text(headerTitle)
                     .font(.headline.weight(.bold))
                     .foregroundStyle(DoseTheme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
                 Spacer(minLength: 4)
-                Text("Step \(viewModel.activeCaptureSlot) of 2")
+                Text(photoCount == 0 ? "1+ photos" : "\(photoCount)p · \(activeMedCount) meds")
                     .font(.system(.caption2, design: .monospaced).weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(mode == .disaster ? DoseTheme.warningAmber : DoseTheme.accent)
@@ -692,24 +694,42 @@ public struct DualPrescriptionCompareCard: View {
                     .background(mode == .disaster ? DoseTheme.softAmber : DoseTheme.softMint, in: Capsule())
             }
 
-            // Side-by-side Image 1  VS  Image 2 tiles (concentric radii: outer 20 -> slot 14 -> photo 10)
-            HStack(alignment: .top, spacing: 10) {
-                slotTile(slotNumber: 1, title: slot1Title, preview: viewModel.slot1Preview)
-
-                VStack {
-                    Spacer(minLength: 44)
-                    Text("VS")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.white)
-                        .frame(width: 26, height: 26)
-                        .background(DoseTheme.ink, in: Circle())
-                    Spacer()
+            // Flexible 0..N Photo Strip (single Rx sheet works cleanly on its own — NO mandatory 2-photo lock!)
+            if viewModel.capturedPhotos.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "camera.viewfinder")
+                        .font(.title2.weight(.medium))
+                        .foregroundStyle(DoseTheme.accent)
+                    Text("Tap Camera or Photos to scan 1+ labels")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(DoseTheme.ink)
+                    Text(emptyGuidance)
+                        .font(.caption)
+                        .foregroundStyle(DoseTheme.secondaryInk)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-
-                slotTile(slotNumber: 2, title: slot2Title, preview: viewModel.slot2Preview)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 18)
+                .frame(maxWidth: .infinity)
+                .background(DoseTheme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                        .foregroundStyle(DoseTheme.borderSubtle)
+                )
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 10) {
+                        ForEach(Array(viewModel.capturedPhotos.enumerated()), id: \.element.id) { index, preview in
+                            capturedPhotoTile(index: index, preview: preview)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
             }
 
-            // ONE Unified Smart Camera Button (fills Image 1, auto-advances to Image 2) + Photo Picker
+            // Unified Camera + Multi-Photo Picker row (can add 1 single Rx sheet OR 2, 3, 4+ bottles!)
             HStack(spacing: 10) {
                 Button {
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
@@ -718,21 +738,17 @@ public struct DualPrescriptionCompareCard: View {
                         showCameraUnavailableAlert = true
                     }
                 } label: {
-                    Label(
-                        viewModel.activeCaptureSlot == 1 ? "Capture Image 1" : "Capture Image 2",
-                        systemImage: "camera.fill"
-                    )
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .frame(maxWidth: .infinity)
+                    Label(cameraButtonLabel, systemImage: "camera.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.elastic(DosePiecesStyle.primaryButton))
                 .disabled(viewModel.isScanning)
 
-                let photoSlotLabel = "Photo \(viewModel.activeCaptureSlot)"
-                PhotosPicker(selection: $pickedPhotoItem, matching: .images) {
-                    Label(photoSlotLabel, systemImage: "photo.on.rectangle")
+                PhotosPicker(selection: $pickedPhotoItems, maxSelectionCount: 6, matching: .images) {
+                    Label(pickerButtonLabel, systemImage: "photo.on.rectangle.angled")
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -744,14 +760,26 @@ public struct DualPrescriptionCompareCard: View {
                 .disabled(viewModel.isScanning)
             }
 
-            // Travel Mode Money Shot: Instant 7-Jurisdiction Equivalent Grid
-            if mode == .travel, let eq = viewModel.latestTravelEquivalents {
-                travelEquivalentsStrip(eq)
-            }
-
-            // Immediate Head-to-Head Analysis + 5-Language TTS Instruction Bar
+            // OUTCOME 1: Immediate Double-Dosage & Interaction Verdict + 5-Language TTS Bar
             if let alert = primaryAlert {
                 inlineVerdictAndVoiceBar(alert: alert)
+            } else if activeMedCount > 0 {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .foregroundStyle(DoseTheme.accent)
+                    Text("Checked \(activeMedCount) medication\(activeMedCount == 1 ? "" : "s") — no double dosage detected.")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(DoseTheme.accent)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(DoseTheme.softMint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            // OUTCOME 2: Per-Medication 7-Jurisdiction International Equivalents (ALWAYS visible for every extracted drug!)
+            let equivalentsList = viewModel.allActiveMedicationEquivalents
+            if !equivalentsList.isEmpty {
+                allMedicationsEquivalentsSection(equivalentsList)
             }
         }
         .padding(16)
@@ -765,8 +793,7 @@ public struct DualPrescriptionCompareCard: View {
         .sheet(isPresented: $showCameraSheet) {
             CameraCaptureRepresentable { captured in
                 Task { @MainActor in
-                    let targetSlot = viewModel.activeCaptureSlot
-                    await viewModel.captureImage(captured, intoSlot: targetSlot)
+                    await viewModel.capturePhoto(captured)
                 }
             }
             .ignoresSafeArea()
@@ -790,136 +817,184 @@ public struct DualPrescriptionCompareCard: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Use the Photo button to pick Image \(viewModel.activeCaptureSlot) from Simulator Photos, open Live AR Preview, or load the paired clinical labels.")
+            Text("Use the Photos button to select 1 or more prescription/bottle images from Simulator Photos, open Live AR Preview, or load the sample labels.")
         }
-        .onChange(of: pickedPhotoItem) { _, newItem in
-            guard let newItem else { return }
-            let targetSlot = viewModel.activeCaptureSlot
+        .onChange(of: pickedPhotoItems) { _, newItems in
+            guard !newItems.isEmpty else { return }
+            let selected = newItems
+            pickedPhotoItems = []
             Task {
-                if let data = try? await newItem.loadTransferable(type: Data.self),
-                   let img = UIImage(data: data) {
-                    await viewModel.captureImage(img, intoSlot: targetSlot)
+                for item in selected {
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       let img = UIImage(data: data) {
+                        await viewModel.capturePhoto(img)
+                    }
                 }
-                pickedPhotoItem = nil
             }
         }
     }
 
-    private func slotTile(slotNumber: Int, title: String, preview: CapturedSlotPreview?) -> some View {
-        let isActive = viewModel.activeCaptureSlot == slotNumber
-        return Button {
-            DoseHaptics.selection()
-            viewModel.activeCaptureSlot = slotNumber
-        } label: {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 5) {
-                    Text("\(slotNumber)")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.white)
-                        .frame(width: 20, height: 20)
-                        .background(preview != nil ? DoseTheme.accentSolid : (isActive ? DoseTheme.ink : DoseTheme.secondaryInk.opacity(0.5)), in: Circle())
-                    Text(title)
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(DoseTheme.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+    private func capturedPhotoTile(index: Int, preview: CapturedSlotPreview) -> some View {
+        let isHwBusy = viewModel.handwritingBusyPhotoId == preview.id
+        let tileWidth: CGFloat = viewModel.capturedPhotos.count == 1 ? 268 : 206
+
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Text("\(index + 1)")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white)
+                    .frame(width: 20, height: 20)
+                    .background(DoseTheme.accentSolid, in: Circle())
+                Text(preview.usedHandwritingAi ? "Photo \(index + 1) · AI" : "Photo \(index + 1)")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(DoseTheme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(preview.redactedCount > 0 ? "\(preview.redactedCount) PII" : "0 B PII")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DoseTheme.accent)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(DoseTheme.softMint, in: Capsule())
+                Button {
+                    viewModel.removeCapturedPhoto(id: preview.id)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(DoseTheme.secondaryInk)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove photo \(index + 1)")
+            }
 
-                if let preview {
-                    Image(uiImage: preview.image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(height: 92)
-                        .frame(maxWidth: .infinity)
-                        .clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(mediaOutlineColor, lineWidth: 1)
-                        )
+            Image(uiImage: preview.image)
+                .resizable()
+                .scaledToFill()
+                .frame(height: 100)
+                .frame(maxWidth: .infinity)
+                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(mediaOutlineColor, lineWidth: 1)
+                )
 
-                    Text(preview.brandTitle)
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(DoseTheme.ink)
-                        .lineLimit(1)
-                    Text(preview.doseSummary)
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundStyle(DoseTheme.accent)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    VStack(spacing: 6) {
-                        Image(systemName: "camera.viewfinder")
-                            .font(.title3.weight(.medium))
-                            .foregroundStyle(DoseTheme.accent)
-                        Text(isActive ? "Tap Camera below" : "Tap to select")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(DoseTheme.secondaryInk)
+            Text(preview.brandTitle)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(DoseTheme.ink)
+                .lineLimit(1)
+            Text(preview.doseSummary)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(DoseTheme.accent)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if preview.isLiveCapture && !viewModel.airplaneMode && preview.headerMaskedJpegData != nil {
+                Button {
+                    Task { await viewModel.runHandwritingAi(forPhotoId: preview.id) }
+                } label: {
+                    HStack(spacing: 5) {
+                        if isHwBusy {
+                            ProgressView().controlSize(.mini)
+                        } else {
+                            Image(systemName: "sparkles")
+                                .font(.caption2.weight(.bold))
+                        }
+                        Text(isHwBusy ? "Reading handwriting…" : "Read handwriting (AI)")
+                            .font(.caption2.weight(.bold))
+                            .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 122)
-                    .background(DoseTheme.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                            .foregroundStyle(DoseTheme.borderSubtle)
+                    .padding(.vertical, 7)
+                    .foregroundStyle(preview.needsHandwritingHelp ? .white : DoseTheme.accent)
+                    .background(
+                        preview.needsHandwritingHelp ? DoseTheme.accentSolid : DoseTheme.softMint,
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                     )
                 }
+                .buttonStyle(.plain)
+                .disabled(isHwBusy || viewModel.isScanning)
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isActive ? DoseTheme.surface : DoseTheme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(isActive ? DoseTheme.accent : DoseTheme.borderSubtle, lineWidth: isActive ? 2 : 1)
-            )
         }
-        .buttonStyle(.plain)
+        .padding(10)
+        .frame(width: tileWidth, alignment: .leading)
+        .background(DoseTheme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(DoseTheme.borderSubtle, lineWidth: 1)
+        )
     }
 
-    private func travelEquivalentsStrip(_ eq: InternationalBrandLookupResult) -> some View {
-        let rows: [(String, String?)] = [
-            ("🇺🇸 US", eq.equivalents.US),
-            ("🇮🇳 IN", eq.equivalents.IN),
-            ("🇬🇧 UK", eq.equivalents.UK),
-            ("🇪🇺 EU", eq.equivalents.EU),
-            ("🇨🇳 CN", eq.equivalents.CN),
-            ("🇧🇩 BD", eq.equivalents.BD),
-            ("🇸🇬 SG", eq.equivalents.SG)
-        ]
-
-        return VStack(alignment: .leading, spacing: 8) {
+    private func allMedicationsEquivalentsSection(_ list: [MedicationEquivalentSummary]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("7-Country Equivalents", systemImage: "globe.asia.australia.fill")
+                Label("7-Country Equivalents (\(list.count))", systemImage: "globe.asia.australia.fill")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(DoseTheme.accent)
                 Spacer()
-                Text("INN: \(eq.whoInnName.capitalized)")
-                    .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                Text("US · BD · IN · UK · EU · CN · SG")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundStyle(DoseTheme.secondaryInk)
             }
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 6)], spacing: 6) {
-                ForEach(rows, id: \.0) { flagCode, brand in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(flagCode)
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(DoseTheme.secondaryInk)
-                        Text(brand ?? "—")
-                            .font(.caption2.weight(.semibold))
+            ForEach(list) { row in
+                let countryRows: [(String, String?)] = [
+                    ("🇺🇸 US", row.equivalents.US),
+                    ("🇧🇩 BD", row.equivalents.BD),
+                    ("🇮🇳 IN", row.equivalents.IN),
+                    ("🇬🇧 UK", row.equivalents.UK),
+                    ("🇪🇺 EU", row.equivalents.EU),
+                    ("🇨🇳 CN", row.equivalents.CN),
+                    ("🇸🇬 SG", row.equivalents.SG)
+                ]
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(row.brandName)
+                            .font(.caption.weight(.bold))
                             .foregroundStyle(DoseTheme.ink)
                             .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(row.dailyDoseSummary)
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(DoseTheme.accent)
+                            .lineLimit(1)
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(DoseTheme.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                    Text("WHO INN: \(row.whoInnName)")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(DoseTheme.secondaryInk)
+
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 5)], spacing: 5) {
+                        ForEach(countryRows, id: \.0) { flagCode, brand in
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(flagCode)
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(DoseTheme.secondaryInk)
+                                Text(brand ?? "—")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(DoseTheme.ink)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 5)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(DoseTheme.paper, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        }
+                    }
                 }
+                .padding(10)
+                .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(DoseTheme.borderSubtle, lineWidth: 1)
+                )
             }
         }
         .padding(12)
-        .background(DoseTheme.softMint.opacity(0.65), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(DoseTheme.softMint.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private func inlineVerdictAndVoiceBar(alert: ReconciliationAlert) -> some View {
@@ -933,22 +1008,27 @@ public struct DualPrescriptionCompareCard: View {
                     .font(.subheadline)
                     .foregroundStyle(isCritical ? DoseTheme.danger : DoseTheme.warningAmber)
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(alert.title)
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(isCritical ? DoseTheme.danger : DoseTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    if viewModel.cumulativeAcetaminophenMg > 0 {
-                        Text("Combined: \(Int(viewModel.cumulativeAcetaminophenMg).formatted()) / \(Int(viewModel.acetaminophenCeilingMg).formatted()) mg/day")
+                    Text(alert.description)
+                        .font(.caption)
+                        .foregroundStyle(DoseTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if let total = alert.cumulativeDailyMg, let ceiling = alert.ceilingMg, total > 0, ceiling > 0 {
+                        Text("Combined: \(Int(total).formatted()) / \(Int(ceiling).formatted()) mg/day")
                             .font(.system(.caption, design: .monospaced).weight(.bold))
                             .monospacedDigit()
-                            .foregroundStyle(viewModel.cumulativeAcetaminophenMg > viewModel.acetaminophenCeilingMg ? DoseTheme.danger : DoseTheme.accent)
+                            .foregroundStyle(total > ceiling ? DoseTheme.danger : DoseTheme.accent)
                     }
                 }
             }
 
-            // 5-Language TTS Instruction Controls right beneath Image 1 vs Image 2
+            // 5-Language TTS Instruction Controls right beneath captured prescription(s)
             GlassSegments(
                 options: CaregiverLanguage.allCases,
                 selection: $viewModel.selectedAudioLanguage,

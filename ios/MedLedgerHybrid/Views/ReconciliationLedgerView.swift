@@ -20,7 +20,7 @@ public struct ReconciliationLedgerView: View {
                 if viewModel.activeUseCase == .disaster {
                     disasterBlackoutBanner
                     DualPrescriptionCompareCard(viewModel: viewModel, mode: .disaster)
-                } else if viewModel.slot1Preview != nil || viewModel.slot2Preview != nil {
+                } else {
                     DualPrescriptionCompareCard(viewModel: viewModel, mode: .discharge)
                 }
 

@@ -852,7 +852,14 @@ function parseJsonModelOutput(
     return list.map((entry, idx) => {
       const rawBrand = entry.brandName?.trim() || 'Unknown Medication';
       const rawSig = entry.sigRaw?.trim() || '';
-      const resolved = resolveProductIngredients(rawBrand, sanitizedText);
+      const entryIngredientHint = (entry.ingredients ?? [])
+        .filter((i): i is { name: string; strengthMg: number } => Boolean(i.name))
+        .map((i) => `${i.name} ${i.strengthMg} mg`)
+        .join(' / ');
+      const resolved = resolveProductIngredients(
+        rawBrand,
+        entryIngredientHint || (list.length === 1 ? sanitizedText : `${rawBrand} ${rawSig}`),
+      );
       const sigCheck = parseSigToDosesPerDay(rawSig);
 
       const verifiedIngredients =
@@ -864,6 +871,18 @@ function parseJsonModelOutput(
                 name: i.name.toLowerCase().trim(),
                 strengthMg: Number(i.strengthMg) || 0,
               }));
+
+      const fallbackIntl =
+        !resolved.equivalents && verifiedIngredients.length > 0
+          ? lookupOfflineInternationalBrand(verifiedIngredients[0].name)
+          : null;
+      const finalEquivalents = resolved.equivalents ?? fallbackIntl?.equivalents;
+      const finalWhoInn =
+        resolved.whoInnName ??
+        fallbackIntl?.whoInnName ??
+        (verifiedIngredients.length > 0
+          ? verifiedIngredients.map((i) => i.name).join(' / ')
+          : undefined);
 
       const dosesPerDay =
         sigCheck.confidence >= 0.75
@@ -879,8 +898,8 @@ function parseJsonModelOutput(
 
       const confidence = Math.min(
         typeof entry.confidence === 'number' ? entry.confidence : 0.95,
-        resolved.confidence,
-        sigCheck.confidence,
+        resolved.matched ? resolved.confidence : 0.84,
+        sigCheck.confidence >= 0.75 ? sigCheck.confidence : 0.84,
       );
 
       return {
@@ -896,14 +915,20 @@ function parseJsonModelOutput(
         redactedPiiFields,
         createdAt: new Date().toISOString(),
         fixtureId,
-        needsHumanReview: confidence < 0.75 || sigCheck.needsHumanReview || !resolved.matched,
-        reviewReason: sigCheck.reviewReason,
+        needsHumanReview:
+          confidence < 0.75 ||
+          (sigCheck.needsHumanReview && !(typeof entry.dosesPerDay === 'number' && entry.dosesPerDay > 0)) ||
+          verifiedIngredients.length === 0,
+        reviewReason:
+          verifiedIngredients.length === 0
+            ? `Medication "${rawBrand}" needs pharmacist verification.`
+            : sigCheck.reviewReason,
         held: false,
         platform,
-        rxcui: resolved.rxcui,
+        rxcui: resolved.rxcui ?? fallbackIntl?.rxcui,
         ...(resolved.region ? { originRegion: resolved.region } : {}),
-        ...(resolved.whoInnName ? { whoInnName: resolved.whoInnName } : {}),
-        ...(resolved.equivalents ? { internationalEquivalents: resolved.equivalents } : {}),
+        ...(finalWhoInn ? { whoInnName: finalWhoInn } : {}),
+        ...(finalEquivalents ? { internationalEquivalents: finalEquivalents } : {}),
         ...(adversarialEvidence.length > 0 ? { adversarialEvidence } : {}),
       };
     });
@@ -1184,6 +1209,154 @@ export async function extractMedicationHybrid(
     auditLog,
     blockedFailOpen,
     adversarialEvidence,
+    capability,
+  };
+}
+
+/**
+ * Multimodal PII-Masked Handwriting Reader (Explicit ONLY_IN_CLOUD Gemini Fallback).
+ * Used ONLY when local OCR cannot read handwritten physician prescriptions (e.g., cursive
+ * cardiology Rx pads) and the device is online. Requires a locally PII-masked image data URL
+ * (patient header & detected PII boxes blacked out on-device before calling this function).
+ * Every extracted medication still passes through Layer 3 deterministic RxNorm verification.
+ */
+export async function extractRedactedPrescriptionImageHybrid(
+  redactedImageDataUrl: string,
+  sourceType: SourceType,
+  options: HybridExtractionOptions,
+): Promise<HybridExtractionResult> {
+  const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const remoteConfig = options.remoteConfig ?? DEFAULT_REMOTE_CONFIG_STATE;
+  const platform = options.platform ?? 'Web';
+  const capability = await checkOnDeviceAvailability();
+  const ai = getFirebaseAIInstance();
+  const browserOffline =
+    options.airplaneMode || (typeof navigator !== 'undefined' && navigator.onLine === false);
+  const redactedFields = Array.from(
+    new Set([...(options.redactedPiiFields ?? []), 'PATIENT_HEADER_MASKED']),
+  );
+
+  if (browserOffline || !ai) {
+    const auditLog = await createChainedAuditLog({
+      operation: 'EXTRACT_REDACTED_RX_IMAGE_BLOCKED_OFFLINE',
+      mode: 'ON_DEVICE',
+      platform,
+      modelEngine: 'DETERMINISTIC_LOCAL',
+      blockedFailOpen: true,
+      outboundPayload: {
+        reason: browserOffline ? 'OFFLINE_ZERO_EGRESS' : 'FIREBASE_NOT_CONFIGURED',
+        sourceType,
+        redactedPiiFields: redactedFields,
+      },
+    });
+    const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt;
+    return {
+      items: [],
+      inferenceSource: 'ON_DEVICE',
+      modelEngine: 'DETERMINISTIC_LOCAL',
+      latencyMs: Math.max(1, Math.round(elapsed)),
+      auditLog,
+      blockedFailOpen: true,
+      adversarialEvidence: [],
+      capability,
+    };
+  }
+
+  const dataUrlMatch = redactedImageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!dataUrlMatch) {
+    throw new Error('Expected base64 image data URL for locally redacted prescription image.');
+  }
+  const mimeType = dataUrlMatch[1];
+  const base64Data = dataUrlMatch[2];
+
+  const prompt = [
+    'You are a clinical pharmacy prescription reader. Read EVERY medication written or printed on this PII-masked prescription or bottle photo (including handwritten cardiologist/diabetes/hypertension prescriptions).',
+    'STRICT PRIVACY RULE: Completely ignore any blacked-out redaction boxes and NEVER output any patient name, age, DOB, phone number, address, clinic ID, or doctor name.',
+    'For EACH medication line, extract:',
+    '  - brandName: exact brand or generic name + strength (e.g. "Comet 500 mg", "Janumet 50/500 mg", "Bizoran 5/20 mg", "Amdocal 5 mg", "Osartil 50 mg")',
+    '  - sigRaw: exact dosing schedule as written (e.g. "1+0+1 after meal", "0+0+1", "OD", "BD", "HS", "Take 1 tab every 6 hours")',
+    '  - dosesPerDay: exact total tablets/units per 24h (e.g. "1+0+1" = 2, "1+1+1" = 3, "0+0+1" = 1, "OD" = 1, "BD" = 2, "TDS" = 3)',
+    '  - ingredients: ALL active generic WHO INN ingredients + strengthMg per single tablet (MUST expand fixed-dose combinations! e.g. Janumet 50/500 = sitagliptin 50 + metformin 500; Bizoran 5/20 = amlodipine 5 + olmesartan 20; Osartil Plus 50/12.5 = losartan 50 + hydrochlorothiazide 12.5)',
+    '  - confidence: 0.0 to 1.0 legibility confidence',
+    'Return ONLY valid JSON matching the schema.',
+  ].join('\n');
+
+  const cloudModel = getGenerativeModel(ai, {
+    mode: InferenceMode.ONLY_IN_CLOUD,
+    inCloudParams: {
+      model: remoteConfig.cloudModelName,
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: 2048,
+        responseMimeType: 'application/json',
+        responseSchema: MEDICATION_EXTRACTION_SCHEMA,
+      },
+    },
+  });
+
+  const result = await cloudModel.generateContent([
+    { inlineData: { mimeType, data: base64Data } },
+    prompt,
+  ]);
+  const response = result.response as unknown as ResponseWithHybridMetadata;
+  const items = parseJsonModelOutput(
+    response.text(),
+    '',
+    sourceType,
+    'IN_CLOUD',
+    redactedFields,
+    options.fixtureId,
+    platform,
+    [],
+  );
+
+  // Enrich any unlisted regional brand names with live 7-country equivalents (0 B PII — drug brand only)
+  const enrichedItems: MedicationItem[] = [];
+  for (const item of items) {
+    if (!item.internationalEquivalents && item.brandName) {
+      try {
+        const intl = await resolveInternationalBrandHybrid(
+          item.genericIngredients[0]?.name || item.brandName,
+          'US',
+          { airplaneMode: false, remoteConfig },
+        );
+        enrichedItems.push({
+          ...item,
+          whoInnName: item.whoInnName ?? intl.whoInnName,
+          internationalEquivalents: intl.equivalents,
+        });
+      } catch {
+        enrichedItems.push(item);
+      }
+    } else {
+      enrichedItems.push(item);
+    }
+  }
+
+  const auditLog = await createChainedAuditLog({
+    operation: `EXTRACT_${sourceType}_REDACTED_HANDWRITING_AI`,
+    mode: 'IN_CLOUD',
+    platform,
+    modelEngine: 'GEMINI_FLASH_LITE_CLOUD',
+    outboundPayload: {
+      model: remoteConfig.cloudModelName,
+      sourceType,
+      piiHeaderMaskedLocally: true,
+      redactedPiiFields: redactedFields,
+      extractedDrugCount: enrichedItems.length,
+      extractedGenerics: enrichedItems.flatMap((i) => i.genericIngredients.map((g) => g.name)),
+    },
+  });
+
+  const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt;
+  return {
+    items: enrichedItems,
+    inferenceSource: 'IN_CLOUD',
+    modelEngine: 'GEMINI_FLASH_LITE_CLOUD',
+    latencyMs: Math.max(1, Math.round(elapsed)),
+    auditLog,
+    blockedFailOpen: false,
+    adversarialEvidence: [],
     capability,
   };
 }

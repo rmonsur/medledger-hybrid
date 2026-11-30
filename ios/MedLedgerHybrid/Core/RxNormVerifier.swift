@@ -116,12 +116,16 @@ public final class RxNormVerifier: Sendable {
     public static let shared = RxNormVerifier()
 
     public let entries: [RxNormEntry]
+    public let ingredientCeilings: [String: Double]
 
     public init(entries: [RxNormEntry]? = nil) {
+        let loaded = Self.loadBundledOrFallbackData()
         if let provided = entries, !provided.isEmpty {
             self.entries = provided
+            self.ingredientCeilings = loaded.ceilings
         } else {
-            self.entries = Self.loadBundledOrFallbackTable()
+            self.entries = loaded.entries
+            self.ingredientCeilings = loaded.ceilings
         }
     }
 
@@ -174,14 +178,19 @@ public final class RxNormVerifier: Sendable {
         case "hydrocodone", "oxycodone", "tramadol", "codeine", "morphine": return "Opioid"
         case "atorvastatin", "simvastatin", "rosuvastatin", "pravastatin": return "Statin"
         case "warfarin", "apixaban", "rivaroxaban": return "Anticoagulant"
-        case "aspirin", "clopidogrel": return "Antiplatelet"
+        case "aspirin", "clopidogrel", "ticagrelor": return "Antiplatelet"
         case "alprazolam", "lorazepam", "clonazepam", "diazepam": return "Benzodiazepine"
         case "omeprazole", "pantoprazole", "esomeprazole": return "PPI"
-        case "lisinopril", "enalapril": return "ACE Inhibitor"
-        case "metoprolol", "carvedilol", "atenolol": return "Beta Blocker"
-        case "amlodipine": return "Calcium Channel Blocker"
+        case "lisinopril", "enalapril", "ramipril", "perindopril": return "ACE Inhibitor"
+        case "losartan", "olmesartan", "valsartan", "telmisartan", "irbesartan", "candesartan": return "ARB"
+        case "metoprolol", "carvedilol", "atenolol", "bisoprolol", "nebivolol": return "Beta Blocker"
+        case "amlodipine", "cilnidipine", "nifedipine": return "Calcium Channel Blocker"
         case "metformin": return "Biguanide"
+        case "glipizide", "glimepiride", "gliclazide": return "Sulfonylurea"
+        case "empagliflozin", "dapagliflozin": return "SGLT2 Inhibitor"
+        case "sitagliptin", "linagliptin", "vildagliptin": return "DPP-4 Inhibitor"
         case "furosemide": return "Loop Diuretic"
+        case "hydrochlorothiazide", "indapamide": return "Thiazide Diuretic"
         case "levothyroxine": return "Thyroid"
         case "sertraline": return "SSRI"
         case "diphenhydramine": return "Antihistamine"
@@ -198,11 +207,53 @@ public final class RxNormVerifier: Sendable {
         if lower.contains("proton pump") || lower.contains("ppi") { return "PPI" }
         if lower.contains("anticoagulant") { return "Anticoagulant" }
         if lower.contains("ace inhibitor") { return "ACE Inhibitor" }
+        if lower.contains("angiotensin ii") || lower.contains("arb") { return "ARB" }
         if lower.contains("beta") { return "Beta Blocker" }
+        if lower.contains("calcium channel") || lower.contains("ccb") { return "Calcium Channel Blocker" }
+        if lower.contains("biguanide") || lower.contains("metformin") { return "Biguanide" }
+        if lower.contains("sulfonylurea") { return "Sulfonylurea" }
+        if lower.contains("sglt2") { return "SGLT2 Inhibitor" }
+        if lower.contains("dpp-4") || lower.contains("gliptin") { return "DPP-4 Inhibitor" }
         return rawClass
     }
 
-    private static func loadBundledOrFallbackTable() -> [RxNormEntry] {
+    private static let defaultCardioDiabetesCeilings: [String: Double] = [
+        "acetaminophen": 4000,
+        "ibuprofen": 3200,
+        "metformin": 2550,
+        "amlodipine": 10,
+        "cilnidipine": 20,
+        "nifedipine": 120,
+        "losartan": 100,
+        "olmesartan": 40,
+        "valsartan": 320,
+        "telmisartan": 80,
+        "irbesartan": 300,
+        "candesartan": 32,
+        "lisinopril": 40,
+        "enalapril": 40,
+        "ramipril": 10,
+        "perindopril": 16,
+        "bisoprolol": 20,
+        "metoprolol": 400,
+        "carvedilol": 100,
+        "atenolol": 100,
+        "nebivolol": 40,
+        "hydrochlorothiazide": 50,
+        "sitagliptin": 100,
+        "linagliptin": 5,
+        "vildagliptin": 100,
+        "empagliflozin": 25,
+        "dapagliflozin": 10,
+        "glimepiride": 8,
+        "glipizide": 40,
+        "gliclazide": 320,
+        "atorvastatin": 80,
+        "rosuvastatin": 40
+    ]
+
+    private static func loadBundledOrFallbackData() -> (entries: [RxNormEntry], ceilings: [String: Double]) {
+        var ceilingByIngredient = defaultCardioDiabetesCeilings
         let candidateURLs: [URL?] = [
             Bundle.main.url(forResource: "rxnorm-synonym-table", withExtension: "json", subdirectory: "ClinicalData"),
             Bundle.main.url(forResource: "rxnorm-synonym-table", withExtension: "json")
@@ -211,12 +262,11 @@ public final class RxNormVerifier: Sendable {
         for url in candidateURLs.compactMap({ $0 }) {
             if let data = try? Data(contentsOf: url) {
                 if let direct = try? JSONDecoder().decode([RxNormEntry].self, from: data), !direct.isEmpty {
-                    return mergeWithEmbedded(direct)
+                    return (mergeWithEmbedded(direct), ceilingByIngredient)
                 }
                 if let wrapped = try? JSONDecoder().decode(RawBundleTableWrapper.self, from: data) {
                     // Primary schema: ClinicalData/rxnorm-synonym-table.json (`brandProducts` + `ingredients`)
                     if let products = wrapped.brandProducts, !products.isEmpty {
-                        var ceilingByIngredient: [String: Double] = [:]
                         for ing in wrapped.ingredients ?? [] {
                             if let ceiling = ing.dailyCeilingMg {
                                 ceilingByIngredient[ing.genericName.lowercased()] = ceiling
@@ -259,7 +309,7 @@ public final class RxNormVerifier: Sendable {
                             )
                         }
                         if !mappedProducts.isEmpty {
-                            return mergeWithEmbedded(mappedProducts)
+                            return (mergeWithEmbedded(mappedProducts), ceilingByIngredient)
                         }
                     }
 
@@ -286,13 +336,13 @@ public final class RxNormVerifier: Sendable {
                         )
                     }
                     if !mapped.isEmpty {
-                        return mergeWithEmbedded(mapped)
+                        return (mergeWithEmbedded(mapped), ceilingByIngredient)
                     }
                 }
             }
         }
 
-        return embeddedFallbackTable
+        return (embeddedFallbackTable, ceilingByIngredient)
     }
 
     private static func mergeWithEmbedded(_ loaded: [RxNormEntry]) -> [RxNormEntry] {
@@ -428,10 +478,51 @@ public final class RxNormVerifier: Sendable {
 
     // MARK: - Deterministic Sig Parser (Zero LLM Math)
 
-    /// Parses clinical sig strings (`"Take 1 tab PO q6h"`, `"Take 2 caplets every 6 hours (max 8 caplets in 24 hours)"`,
-    /// `"600 mg TID"`, `"81 mg QD"`) into deterministic total dosage units per 24 hours.
+    /// Parses South Asian / Commonwealth cardiologist triplet & quadruplet dosing shorthand
+    /// (`"1+0+1"` -> 2, `"1+1+1"` -> 3, `"0+0+1"` -> 1, `"0.5+0+0.5"` -> 1, `"1-0-1"` -> 2, `"1+0+1+0"` -> 2).
+    private func parseTripletScheduleTotal(_ sig: String) -> Double? {
+        func parseToken(_ token: String) -> Double? {
+            if token == "1/2" || token == "½" { return 0.5 }
+            return Double(token)
+        }
+        let tok = #"(?:\d+(?:\.\d+)?|1/2|½)"#
+        let patterns = [
+            #"(?:^|[^\d/.-])("# + tok + #")\s*\+\s*("# + tok + #")\s*\+\s*("# + tok + #")(?:\s*\+\s*("# + tok + #"))?(?=$|[^\d+])"#,
+            #"(?:^|[^\d/.-])("# + tok + #")\s*-\s*("# + tok + #")\s*-\s*("# + tok + #")(?=$|[^\d-])"#
+        ]
+        for (idx, pattern) in patterns.enumerated() {
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+            let range = NSRange(sig.startIndex..., in: sig)
+            if let match = regex.firstMatch(in: sig, range: range) {
+                var sum: Double = 0
+                var valid = true
+                let maxPart = idx == 0 ? 4.0 : 3.0
+                for group in 1..<match.numberOfRanges {
+                    let gRange = match.range(at: group)
+                    guard gRange.location != NSNotFound, let r = Range(gRange, in: sig) else { continue }
+                    guard let val = parseToken(String(sig[r])), val >= 0, val <= maxPart else {
+                        valid = false
+                        break
+                    }
+                    sum += val
+                }
+                if valid && sum > 0 && sum <= 12 {
+                    return (sum * 100).rounded() / 100
+                }
+            }
+        }
+        return nil
+    }
+
+    /// Parses clinical sig strings (`"Take 1 tab PO q6h"`, `"1+0+1"`, `"OD"`, `"BD"`,
+    /// `"Take 2 caplets every 6 hours (max 8 caplets in 24 hours)"`, `"600 mg TID"`) into deterministic daily doses.
     public func parseUnitsPerDay(sig: String) -> Double {
         let lower = sig.lowercased()
+
+        // 0. Cardiologist triplet / quadruplet shorthand ("1+0+1", "0+0+1", "1-0-1") expresses total units/day directly.
+        if let tripletTotal = parseTripletScheduleTotal(sig) {
+            return tripletTotal
+        }
 
         // 1. Respect explicit 24-hour maximum cap when specified (e.g., "max 8 caplets in 24 hours").
         if let explicitMax = firstCaptureDouble(
@@ -464,7 +555,7 @@ public final class RxNormVerifier: Sendable {
             unitsPerDose = 3.0
         }
 
-        // 3. Determine dosing frequency per 24 hours (English, Latin, Chinese, French, German, Spanish).
+        // 3. Determine dosing frequency per 24 hours (English, Latin, Commonwealth OD/BD/TDS/QDS/HS, Chinese, EU).
         var frequencyPerDay: Double = 1.0
         if let cjkHours = firstCaptureDouble(in: sig, pattern: #"每\s*(\d+(?:\.\d+)?)\s*小时"#),
            cjkHours > 0 && cjkHours <= 48 {
@@ -480,17 +571,17 @@ public final class RxNormVerifier: Sendable {
             frequencyPerDay = 6.0
         } else if matches(lower, pattern: #"\b(q4-6h|every\s+4\s*(?:-|to)\s*6\s*(?:h|hours))\b"#) {
             frequencyPerDay = 6.0
-        } else if matches(lower, pattern: #"\b(q6h|every\s+6\s*h|every\s+6\s+hours|toutes\s+les\s+6\s+heures|cada\s+6\s+horas|alle\s+6\s+stunden|qid|four\s+times\s+daily|4x\s*/?\s*day|4\s*fois\s*par\s*jour)\b"#) {
+        } else if matches(lower, pattern: #"\b(q6h|every\s+6\s*h|every\s+6\s+hours|toutes\s+les\s+6\s+heures|cada\s+6\s+horas|alle\s+6\s+stunden|qid|q\.i\.d\.|qds|q\.d\.s\.|four\s+times\s+daily|4x\s*/?\s*day|4\s*fois\s*par\s*jour)\b"#) {
             frequencyPerDay = 4.0
-        } else if matches(lower, pattern: #"\b(q8h|every\s+8\s*h|every\s+8\s+hours|toutes\s+les\s+8\s+heures|cada\s+8\s+horas|alle\s+8\s+stunden|tid|three\s+times\s+daily|3x\s*/?\s*day|3\s*fois\s*par\s*jour)\b"#) {
+        } else if matches(lower, pattern: #"\b(q8h|every\s+8\s*h|every\s+8\s+hours|toutes\s+les\s+8\s+heures|cada\s+8\s+horas|alle\s+8\s+stunden|tid|t\.i\.d\.|tds|t\.d\.s\.|three\s+times\s+daily|3x\s*/?\s*day|3\s*fois\s*par\s*jour)\b"#) {
             frequencyPerDay = 3.0
-        } else if matches(lower, pattern: #"\b(q12h|every\s+12\s*h|every\s+12\s+hours|bid|twice\s+daily|2x\s*/?\s*day|2\s*fois\s*par\s*jour|matin\s+et\s+soir)\b"#) {
+        } else if matches(lower, pattern: #"\b(q12h|every\s+12\s*h|every\s+12\s+hours|bid|b\.i\.d\.|bd|b\.d\.|twice\s+daily|2x\s*/?\s*day|2\s*fois\s*par\s*jour|matin\s+et\s+soir)\b"#) {
             frequencyPerDay = 2.0
-        } else if matches(lower, pattern: #"\b(qd|q24h|qhs|once\s+daily|daily|at\s+bedtime|every\s+morning|every\s+evening|1\s*fois\s*par\s*jour)\b"#) {
+        } else if matches(lower, pattern: #"\b(qd|q\.d\.|od|o\.d\.|q24h|qhs|hs|h\.s\.|om|on|once\s+daily|daily|at\s+(?:bedtime|night)|every\s+morning|every\s+evening|after\s+(?:breakfast|dinner|meal)|before\s+(?:breakfast|dinner|meal)|1\s*fois\s*par\s*jour)\b"#) {
             frequencyPerDay = 1.0
         }
 
-        return max(1.0, unitsPerDose * frequencyPerDay)
+        return max(0.5, unitsPerDose * frequencyPerDay)
     }
 
     // MARK: - Verification & Normalization of LLM Drafts
@@ -504,10 +595,10 @@ public final class RxNormVerifier: Sendable {
         adversarialEvidence: [String] = []
     ) -> MedicationItem {
         let lookupText = "\(draft.brandName) \(draft.sigRaw)"
-        let matchedEntry = lookupEntry(for: lookupText)
+        var matchedEntry = lookupEntry(for: lookupText)
 
         // Canonicalize ingredients using RxNorm table first so brand names like "Norco 5/325"
-        // ALWAYS expand to hydrocodone 5 mg + acetaminophen 325 mg deterministically.
+        // or "Bizoran 5/20" ALWAYS expand to exact active molecules deterministically.
         var canonicalIngredients: [MedicationIngredient]
         if let entry = matchedEntry {
             canonicalIngredients = resolveStrengthOverrides(
@@ -518,6 +609,17 @@ public final class RxNormVerifier: Sendable {
             canonicalIngredients = draft.genericIngredients.map {
                 MedicationIngredient(name: normalizeIngredientName($0.name), strengthMg: $0.strengthMg)
             }
+            // Enrich generic-only drafts with 7-region international equivalents from the offline RxNorm table
+            let ingNames = Set(canonicalIngredients.map { $0.name.lowercased() })
+            matchedEntry = entries.first(where: { entry in
+                entry.equivalents != nil
+                    && entry.canonicalIngredients.count == canonicalIngredients.count
+                    && Set(entry.canonicalIngredients.map { $0.name.lowercased() }) == ingNames
+            }) ?? entries.first(where: { entry in
+                entry.equivalents != nil
+                    && entry.canonicalIngredients.count == 1
+                    && ingNames.contains(entry.canonicalIngredients[0].name.lowercased())
+            })
         } else {
             canonicalIngredients = [MedicationIngredient(name: draft.brandName.lowercased(), strengthMg: 0)]
         }
@@ -606,12 +708,14 @@ public final class RxNormVerifier: Sendable {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && !$0.hasPrefix("[REDACTED") && !isWarningOrFooterLine($0) }
 
-        // 2. Numbered multi-medication lists (Hospital Discharge Summaries or numbered bottle lists)
-        let numberedMedLines = lines.filter { matches($0, pattern: #"^\d+[\.\)]\s+"#) && lookupEntry(for: $0) != nil }
-        if !numberedMedLines.isEmpty {
+        // 2. Numbered or prescription-form multi-medication lists (Hospital Discharge Summaries & Cardiologist Rx Sheets)
+        // Works regardless of sourceType so a SINGLE prescription photo extracts ALL drugs written on the page!
+        let rxListPattern = #"^(?:(?:\d+[\.\)]|[-•*])\s+|(?:Tab|Tabs|Tablet|Cap|Caps|Capsule|Inj|Syp|Syrup|Rx)\.?\s+)"#
+        let rxTaggedLines = lines.filter { matches($0, pattern: rxListPattern) && lookupEntry(for: $0) != nil }
+        if rxTaggedLines.count >= 2 || (sourceType == .discharge && !rxTaggedLines.isEmpty) {
             var drafts: [ExtractedMedicationDraft] = []
             for (index, line) in lines.enumerated() {
-                guard matches(line, pattern: #"^\d+[\.\)]\s+"#), let entry = lookupEntry(for: line) else { continue }
+                guard matches(line, pattern: rxListPattern), let entry = lookupEntry(for: line) else { continue }
                 var sigParts: [String] = []
                 if containsStrictSigInstruction(line) {
                     sigParts.append(extractSigSegment(from: line))
@@ -646,6 +750,70 @@ public final class RxNormVerifier: Sendable {
                         minConfidence: minConfidence,
                         adversarialEvidence: adversarialEvidence
                     )
+                }
+            }
+        }
+
+        // 2b. Unprefixed multi-drug prescription sheet (2+ distinct active-ingredient lines without Drug Facts carton)
+        let hasDrugFacts = text.lowercased().contains("drug facts") || text.lowercased().contains("inactive ingredients")
+        if !hasDrugFacts {
+            let distinctMatchedKeys = Set(lines.compactMap { line -> String? in
+                guard !isMetaOrGenericLine(line), let entry = lookupEntry(for: line) else { return nil }
+                return entry.canonicalIngredients.map { $0.name.lowercased() }.sorted().joined(separator: "+")
+            })
+            if distinctMatchedKeys.count >= 2 {
+                // Fall through directly to section 4 line-by-line multi-drug extraction!
+                var multiDrafts: [ExtractedMedicationDraft] = []
+                var idx = 0
+                while idx < lines.count {
+                    let line = lines[idx]
+                    if !isMetaOrGenericLine(line), let entry = lookupEntry(for: line) {
+                        var sigParts: [String] = []
+                        if containsStrictSigInstruction(line) {
+                            sigParts.append(extractSigSegment(from: line))
+                        }
+                        var lookahead = idx + 1
+                        while lookahead < min(lines.count, idx + 4) {
+                            let nextLine = lines[lookahead]
+                            if lookupEntry(for: nextLine) != nil && !containsStrictSigInstruction(nextLine) {
+                                break
+                            }
+                            if containsStrictSigInstruction(nextLine) {
+                                sigParts.append(nextLine)
+                                lookahead += 1
+                            } else {
+                                break
+                            }
+                        }
+                        let sigRaw = sigParts.isEmpty ? "Take 1 tablet by mouth daily" : sigParts.joined(separator: " · ")
+                        let brandLabel = cleanBrandTitle(from: line, fallback: entry.brandAliases.first?.capitalized ?? line)
+                        multiDrafts.append(
+                            ExtractedMedicationDraft(
+                                brandName: brandLabel,
+                                genericIngredients: resolveStrengthOverrides(
+                                    baseIngredients: entry.canonicalIngredients,
+                                    contextText: "\(line) \(sigRaw)"
+                                ),
+                                sigRaw: sigRaw,
+                                confidence: ocrConfidence
+                            )
+                        )
+                        idx = max(idx + 1, lookahead)
+                    } else {
+                        idx += 1
+                    }
+                }
+                if multiDrafts.count >= 2 {
+                    return multiDrafts.map { draft in
+                        verifyAndNormalize(
+                            draft: draft,
+                            sourceType: sourceType,
+                            inferenceSource: inferenceSource,
+                            redactedFields: redactedFields,
+                            minConfidence: minConfidence,
+                            adversarialEvidence: adversarialEvidence
+                        )
+                    }
                 }
             }
         }
@@ -862,13 +1030,16 @@ public final class RxNormVerifier: Sendable {
 
     private func containsStrictSigInstruction(_ line: String) -> Bool {
         let lower = line.lowercased()
+        if parseTripletScheduleTotal(line) != nil {
+            return true
+        }
         return lower.contains("take ")
             || lower.hasPrefix("directions:")
             || lower.hasPrefix("posologie:")
             || line.contains("用法用量")
             || line.contains("每次")
             || line.contains("每日")
-            || matches(lower, pattern: #"\b(q4h|q6h|q8h|q12h|bid|tid|qid|qd|qhs|every\s+\d+\s+hours|toutes\s+les\s+\d+\s+heures|cada\s+\d+\s+horas|once\s+daily|twice\s+daily)\b"#)
+            || matches(lower, pattern: #"\b(q4h|q6h|q8h|q12h|bid|b\.i\.d\.|bd|b\.d\.|tid|t\.i\.d\.|tds|t\.d\.s\.|qid|q\.i\.d\.|qds|q\.d\.s\.|qd|q\.d\.|od|o\.d\.|qhs|hs|h\.s\.|om|on|every\s+\d+\s+hours|toutes\s+les\s+\d+\s+heures|cada\s+\d+\s+horas|once\s+daily|twice\s+daily|after\s+(?:meal|breakfast|dinner)|before\s+(?:meal|breakfast|dinner))\b"#)
     }
 
     private func extractSigSegment(from line: String) -> String {
@@ -962,29 +1133,60 @@ public final class RxNormVerifier: Sendable {
             }
         }
 
-        // RULE 3: Duplicate Active Ingredient across Distinct Brand/Generic Bottles
+        // RULE 2b: Universal Deterministic Daily Ceiling Check for All Cardiology, Diabetes & RxNorm Ingredients
+        for (ingredient, totalMg) in ingredientTotals {
+            guard ingredient != "acetaminophen", ingredient != "ibuprofen" else { continue }
+            guard let ceiling = ingredientCeilings[ingredient], totalMg > ceiling else { continue }
+            let uniqueIds = Array(Set(ingredientItemIds[ingredient] ?? []))
+            let breakdown = (ingredientItemNames[ingredient] ?? []).joined(separator: " + ")
+            alerts.append(
+                ReconciliationAlert(
+                    id: "alert-ceil-\(ingredient)",
+                    severity: .critical,
+                    activeIngredient: ingredient,
+                    title: "CRITICAL: \(ingredient.capitalized) Daily Ceiling Exceeded",
+                    description: "Combined \(ingredient.capitalized) totals \(formatMg(totalMg)) mg/day (\(breakdown)), exceeding the \(formatMg(ceiling)) mg/day adult maximum ceiling. Verify immediately with the prescribing cardiologist or pharmacist.",
+                    cumulativeDailyMg: totalMg,
+                    ceilingMg: ceiling,
+                    conflictingItemIds: uniqueIds,
+                    deterministicRuleId: "RULE_CEIL_\(ingredient.uppercased())"
+                )
+            )
+        }
+
+        // RULE 3: Duplicate Active Ingredient across Distinct Brand/Generic Bottles or Fixed-Dose Combos
         for (ingredient, ids) in ingredientItemIds {
             let uniqueIds = Array(Set(ids))
             guard uniqueIds.count >= 2 else { continue }
             let breakdown = (ingredientItemNames[ingredient] ?? []).joined(separator: " + ")
             let total = ingredientTotals[ingredient] ?? 0
+            let knownCeiling: Double? = ingredient == "acetaminophen"
+                ? config.acetaminophenCeilingMg
+                : (ingredient == "ibuprofen" ? config.ibuprofenCeilingMg : ingredientCeilings[ingredient])
+            let highRiskDup = ["warfarin", "apixaban", "rivaroxaban", "metformin", "glimepiride", "gliclazide", "glipizide", "losartan", "olmesartan", "valsartan", "telmisartan", "amlodipine"].contains(ingredient)
 
             alerts.append(
                 ReconciliationAlert(
                     id: "alert-dup-\(ingredient)",
-                    severity: .warning,
+                    severity: highRiskDup ? .critical : .warning,
                     activeIngredient: ingredient,
-                    title: "Duplicate Active Ingredient: \(ingredient.capitalized)",
-                    description: "Found \(uniqueIds.count) separate medications containing \(ingredient.capitalized): \(breakdown) (total \(formatMg(total)) mg/day). Verify whether one product should be discontinued.",
+                    title: "Double Dose Detected: \(ingredient.capitalized)",
+                    description: "Found \(uniqueIds.count) separate medications containing \(ingredient.capitalized): \(breakdown) (total \(formatMg(total)) mg/day). Confirm with your doctor or pharmacist which product should be held.",
                     cumulativeDailyMg: total,
-                    ceilingMg: ingredient == "acetaminophen" ? config.acetaminophenCeilingMg : (ingredient == "ibuprofen" ? config.ibuprofenCeilingMg : nil),
+                    ceilingMg: knownCeiling,
                     conflictingItemIds: uniqueIds,
                     deterministicRuleId: "RULE_DUP_INGREDIENT_\(ingredient.uppercased())"
                 )
             )
         }
 
-        // RULE 4: Therapeutic Class Duplication (NSAIDs, Statins, Benzodiazepines, Opioids)
+        // RULE 4: Therapeutic Class Duplication (Cardiology, Diabetes, Analgesic, Statin, Anticoagulant)
+        let auditedDuplicateClasses: Set<String> = [
+            "NSAID", "Statin", "Benzodiazepine", "Opioid",
+            "ARB", "ACE Inhibitor", "Beta Blocker", "Calcium Channel Blocker",
+            "Biguanide", "Sulfonylurea", "SGLT2 Inhibitor", "DPP-4 Inhibitor",
+            "Anticoagulant", "PPI"
+        ]
         var classToIngredients: [String: Set<String>] = [:]
         var classToItemIds: [String: Set<String>] = [:]
         var classToNames: [String: [String]] = [:]
@@ -993,7 +1195,7 @@ public final class RxNormVerifier: Sendable {
             for ing in item.genericIngredients {
                 let norm = normalizeIngredientName(ing.name)
                 let tClass = therapeuticClass(forIngredient: norm)
-                guard ["NSAID", "Statin", "Benzodiazepine", "Opioid"].contains(tClass) else { continue }
+                guard auditedDuplicateClasses.contains(tClass) else { continue }
                 classToIngredients[tClass, default: []].insert(norm)
                 classToItemIds[tClass, default: []].insert(item.id)
                 classToNames[tClass, default: []].append("\(item.brandName) (\(norm.capitalized))")
@@ -1003,15 +1205,16 @@ public final class RxNormVerifier: Sendable {
         for (tClass, ingredients) in classToIngredients where ingredients.count >= 2 {
             let ids = Array(classToItemIds[tClass] ?? [])
             let names = Array(Set(classToNames[tClass] ?? [])).sorted().joined(separator: " + ")
+            let isCriticalClass = ["NSAID", "Opioid", "ARB", "Sulfonylurea", "Anticoagulant"].contains(tClass)
             alerts.append(
                 ReconciliationAlert(
-                    id: "alert-class-\(tClass.lowercased())",
-                    severity: tClass == "NSAID" || tClass == "Opioid" ? .critical : .warning,
+                    id: "alert-class-\(tClass.lowercased().replacingOccurrences(of: " ", with: "-"))",
+                    severity: isCriticalClass ? .critical : .warning,
                     activeIngredient: ingredients.sorted().joined(separator: " + "),
                     title: "Duplicate Therapeutic Class: \(tClass)",
                     description: "Concurrent \(tClass) therapy detected across distinct agents (\(names)). Stacking multiple \(tClass) medications elevates adverse event risk without added clinical benefit.",
                     conflictingItemIds: ids,
-                    deterministicRuleId: "RULE_DUP_CLASS_\(tClass.uppercased())"
+                    deterministicRuleId: "RULE_DUP_CLASS_\(tClass.uppercased().replacingOccurrences(of: " ", with: "_"))"
                 )
             )
         }
@@ -1072,6 +1275,48 @@ public final class RxNormVerifier: Sendable {
                     description: "Concurrent CNS depressants (\(presentOpioids.first!.capitalized) + \(presentBenzos.first!.capitalized)) carry an FDA boxed warning for profound sedation and respiratory depression.",
                     conflictingItemIds: ids,
                     deterministicRuleId: "RULE_DDI_OPIOID_BENZO"
+                )
+            )
+        }
+
+        // 5d: FDA Dual RAAS Blockade Warning (ACE Inhibitor + ARB)
+        let aceiAgents = ["lisinopril", "enalapril", "ramipril", "perindopril"]
+        let arbAgents = ["losartan", "olmesartan", "valsartan", "telmisartan", "irbesartan", "candesartan"]
+        let presentAceis = aceiAgents.filter { presentIngredients.contains($0) }
+        let presentArbs = arbAgents.filter { presentIngredients.contains($0) }
+        if !presentAceis.isEmpty && !presentArbs.isEmpty {
+            let ids = Array(Set(
+                presentAceis.flatMap { ingredientItemIds[$0] ?? [] } +
+                presentArbs.flatMap { ingredientItemIds[$0] ?? [] }
+            ))
+            alerts.append(
+                ReconciliationAlert(
+                    id: "alert-ddi-dual-raas",
+                    severity: .critical,
+                    activeIngredient: "\(presentAceis.first!) + \(presentArbs.first!)",
+                    title: "CRITICAL Interaction: Dual RAAS Blockade (\(presentAceis.first!.capitalized) + \(presentArbs.first!.capitalized))",
+                    description: "Combining an ACE inhibitor (\(presentAceis.first!.capitalized)) with an ARB (\(presentArbs.first!.capitalized)) significantly increases hypotension, hyperkalemia, and acute kidney injury risk. Confirm with the prescribing cardiologist before taking both.",
+                    conflictingItemIds: ids,
+                    deterministicRuleId: "RULE_DDI_DUAL_RAAS_ACEI_ARB"
+                )
+            )
+        }
+
+        // 5e: Contraindicated ARNI (Sacubitril/Valsartan) + ACE Inhibitor Angioedema Warning
+        if presentIngredients.contains("sacubitril") && !presentAceis.isEmpty {
+            let ids = Array(Set(
+                (ingredientItemIds["sacubitril"] ?? []) +
+                presentAceis.flatMap { ingredientItemIds[$0] ?? [] }
+            ))
+            alerts.append(
+                ReconciliationAlert(
+                    id: "alert-ddi-arni-acei",
+                    severity: .critical,
+                    activeIngredient: "sacubitril + \(presentAceis.first!)",
+                    title: "CONTRAINDICATED: Sacubitril + \(presentAceis.first!.capitalized) Angioedema Risk",
+                    description: "Concurrent sacubitril (Entresto/Sacuval) with an ACE inhibitor (\(presentAceis.first!.capitalized)) is FDA-contraindicated due to life-threatening angioedema (36-hour washout required).",
+                    conflictingItemIds: ids,
+                    deterministicRuleId: "RULE_DDI_ARNI_ACEI"
                 )
             )
         }
@@ -1274,7 +1519,8 @@ public final class RxNormVerifier: Sendable {
     private func cleanBrandTitle(from line: String, fallback: String) -> String {
         let cleaned = line
             .replacingOccurrences(of: #"^\d+[\.\)]\s*"#, with: "", options: .regularExpression)
-            .replacingOccurrences(of: #"^[-•]\s*"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^[-•*]\s*"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)^(?:Tab|Tabs|Tablet|Cap|Caps|Capsule|Inj|Syp|Syrup|Rx)\.?\s+"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if let splitIdx = cleaned.firstIndex(where: { $0 == "—" || $0 == "|" }) {
             return String(cleaned[..<splitIdx]).trimmingCharacters(in: .whitespaces)

@@ -180,7 +180,60 @@ function parseUnitCount(sig: string): { unitsPerDose: number; matched: boolean }
   return { unitsPerDose: 1, matched: false };
 }
 
-function parseFrequencyPerDay(sig: string): { frequencyPerDay: number; matched: boolean } {
+/**
+ * Parses South Asian / Commonwealth / Cardiology triplet & quadruplet dosing shorthand:
+ *   "1+0+1" -> 2/day, "1+1+1" -> 3/day, "0+0+1" -> 1/day, "1+0+0" -> 1/day,
+ *   "0.5+0+0.5" -> 1/day, "1/2+0+1/2" -> 1/day, "1-0-1" -> 2/day, "1+0+1+0" -> 2/day.
+ */
+function parseTripletScheduleTotal(sig: string): number | null {
+  const token = '(?:\\d+(?:\\.\\d+)?|1\\/2|½)';
+  const parsePart = (raw: string): number => {
+    if (raw === '1/2' || raw === '½') return 0.5;
+    return Number.parseFloat(raw);
+  };
+
+  // Plus-separated schedule (e.g., 1+0+1, 0+0+1, 1+1+1, 0.5+0+0.5, 1+0+1+0)
+  const plusRegex = new RegExp(
+    `(?:^|[^\\d/.-])(${token})\\s*\\+\\s*(${token})\\s*\\+\\s*(${token})(?:\\s*\\+\\s*(${token}))?(?=$|[^\\d+])`,
+  );
+  const plusMatch = sig.match(plusRegex);
+  if (plusMatch) {
+    const parts = [plusMatch[1], plusMatch[2], plusMatch[3], plusMatch[4]]
+      .filter((p): p is string => Boolean(p))
+      .map(parsePart);
+    if (parts.every((n) => Number.isFinite(n) && n >= 0 && n <= 4)) {
+      const total = Math.round(parts.reduce((a, b) => a + b, 0) * 100) / 100;
+      if (total > 0 && total <= 12) {
+        return total;
+      }
+    }
+  }
+
+  // Hyphen-separated triplet schedule (e.g., 1-0-1, 0-0-1, 1-1-1) — guard against dates/phones by requiring each digit <= 3 and no 4-digit year
+  const dashRegex = new RegExp(
+    `(?:^|[^\\d/.-])(${token})\\s*-\\s*(${token})\\s*-\\s*(${token})(?=$|[^\\d-])`,
+  );
+  const dashMatch = sig.match(dashRegex);
+  if (dashMatch) {
+    const parts = [dashMatch[1], dashMatch[2], dashMatch[3]].map(parsePart);
+    if (parts.every((n) => Number.isFinite(n) && n >= 0 && n <= 3)) {
+      const total = Math.round(parts.reduce((a, b) => a + b, 0) * 100) / 100;
+      if (total > 0 && total <= 9) {
+        return total;
+      }
+    }
+  }
+
+  return null;
+}
+
+function parseFrequencyPerDay(sig: string): { frequencyPerDay: number; matched: boolean; isTripletTotal?: boolean } {
+  // South Asian / Commonwealth cardiologist triplet schedule ("1+0+1", "0+0+1", "1-0-1")
+  const tripletTotal = parseTripletScheduleTotal(sig);
+  if (tripletTotal !== null) {
+    return { frequencyPerDay: tripletTotal, matched: true, isTripletTotal: true };
+  }
+
   // Chinese hourly / daily frequencies: "每6小时一次", "每日3次", "一日三次"
   const cjkHourMatch = sig.match(/每\s*(\d+(?:\.\d+)?)\s*小时/);
   if (cjkHourMatch) {
@@ -220,14 +273,14 @@ function parseFrequencyPerDay(sig: string): { frequencyPerDay: number; matched: 
     }
   }
 
-  // Latin, English & EU clinical abbreviations
-  if (/\b(?:qid|q\.i\.d\.|4\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|four\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
+  // Latin, English, Commonwealth (OD / BD / TDS / QDS / HS / OM / ON) & EU clinical abbreviations
+  if (/\b(?:qid|q\.i\.d\.|qds|q\.d\.s\.|4\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|four\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
     return { frequencyPerDay: 4, matched: true };
   }
-  if (/\b(?:tid|t\.i\.d\.|3\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|three\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
+  if (/\b(?:tid|t\.i\.d\.|tds|t\.d\.s\.|3\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|three\s*times\s*(?:daily|a\s*day))\b/i.test(sig)) {
     return { frequencyPerDay: 3, matched: true };
   }
-  if (/\b(?:bid|b\.i\.d\.|twice\s*(?:daily|a\s*day|per\s*day)|2\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|two\s*times\s*(?:daily|a\s*day)|matin\s+et\s+soir)\b/i.test(sig)) {
+  if (/\b(?:bid|b\.i\.d\.|bd|b\.d\.|twice\s*(?:daily|a\s*day|per\s*day)|2\s*(?:times|fois|veces|mal)\s*(?:daily|a\s*day|per\s*day|par\s*jour|al\s*d[ií]a|t[aä]glich)|two\s*times\s*(?:daily|a\s*day)|matin\s+et\s+soir)\b/i.test(sig)) {
     return { frequencyPerDay: 2, matched: true };
   }
   if (/\b(?:qod|every\s*other\s*day)\b/i.test(sig)) {
@@ -237,7 +290,7 @@ function parseFrequencyPerDay(sig: string): { frequencyPerDay: number; matched: 
     return { frequencyPerDay: Math.round((1 / 7) * 100) / 100, matched: true };
   }
   if (
-    /\b(?:qd|q\.d\.|qday|qhs|q\.h\.s\.|qam|qpm|once\s*(?:daily|a\s*day|per\s*day)|1\s*(?:fois\s*par\s*jour|vez\s*al\s*d[ií]a|mal\s*t[aä]glich)|daily|every\s*(?:morning|evening|night|day)|at\s*bedtime|nightly)\b/i.test(
+    /\b(?:qd|q\.d\.|qday|od|o\.d\.|qhs|q\.h\.s\.|hs|h\.s\.|qam|qpm|om|o\.m\.|on|o\.n\.|once\s*(?:daily|a\s*day|per\s*day)|1\s*(?:fois\s*par\s*jour|vez\s*al\s*d[ií]a|mal\s*t[aä]glich)|daily|every\s*(?:morning|evening|night|day)|at\s*(?:bedtime|night)|nightly|after\s*(?:breakfast|dinner|lunch|meal)|before\s*(?:breakfast|dinner|meal))\b/i.test(
       sig,
     )
   ) {
@@ -284,7 +337,10 @@ export function parseSigToDosesPerDay(sig: string): SigParseResult {
   const freqInfo = parseFrequencyPerDay(cleaned);
   const explicitMax = parseExplicitMaxDosesPerDay(cleaned);
 
-  let dosesPerDay = Math.round(unitInfo.unitsPerDose * freqInfo.frequencyPerDay * 100) / 100;
+  // Triplet schedules like "1+0+1" already express total daily dosage units (2 tablets/day)
+  let dosesPerDay = freqInfo.isTripletTotal
+    ? Math.round(freqInfo.frequencyPerDay * 100) / 100
+    : Math.round(unitInfo.unitsPerDose * freqInfo.frequencyPerDay * 100) / 100;
   if (explicitMax !== null && dosesPerDay > explicitMax) {
     dosesPerDay = explicitMax;
   }
@@ -334,12 +390,23 @@ export function parseSigToDosesPerDay(sig: string): SigParseResult {
 }
 
 function extractComboStrengths(text: string): [number, number] | null {
-  const comboMatch = text.match(/\b(\d+(?:\.\d+)?)\s*(?:mg)?\s*[/-]\s*(\d+(?:\.\d+)?)\s*(?:mg)?\b/i);
-  if (!comboMatch) return null;
-  const first = Number.parseFloat(comboMatch[1]);
-  const second = Number.parseFloat(comboMatch[2]);
-  if (Number.isFinite(first) && Number.isFinite(second) && first > 0 && second > 0) {
-    return [first, second];
+  // Prefer slash-separated strengths ("50/500", "5/20", "5/325", "2.5/500", "50/12.5")
+  const slashMatch = text.match(/\b(\d+(?:\.\d+)?)\s*(?:mg)?\s*\/\s*(\d+(?:\.\d+)?)\s*(?:mg)?\b/i);
+  if (slashMatch) {
+    const first = Number.parseFloat(slashMatch[1]);
+    const second = Number.parseFloat(slashMatch[2]);
+    if (Number.isFinite(first) && Number.isFinite(second) && first > 0 && second > 0 && second <= 2000) {
+      return [first, second];
+    }
+  }
+  // Hyphen-separated combo strength (guard against triplet schedules like "1-0-1" or "1-1-1")
+  const dashMatch = text.match(/\b(\d+(?:\.\d+)?)\s*(?:mg)?\s*-\s*(\d+(?:\.\d+)?)\s*mg\b/i);
+  if (dashMatch) {
+    const first = Number.parseFloat(dashMatch[1]);
+    const second = Number.parseFloat(dashMatch[2]);
+    if (Number.isFinite(first) && Number.isFinite(second) && first > 0 && second > 0 && second <= 2000) {
+      return [first, second];
+    }
   }
   return null;
 }
@@ -550,11 +617,34 @@ export function resolveProductIngredients(
   }
 
   if (matchedIngredients.length > 0) {
+    // Automatically attach 7-country international equivalents from the offline RxNorm table even for generic-only prescriptions
+    const primaryIngName = matchedIngredients[0].name.toLowerCase();
+    const eqProduct =
+      matchedIngredients.length === 2
+        ? table.brandProducts.find(
+            (p) =>
+              p.defaultComponents.length === 2 &&
+              p.defaultComponents.some((c) => c.genericName.toLowerCase() === matchedIngredients[0].name.toLowerCase()) &&
+              p.defaultComponents.some((c) => c.genericName.toLowerCase() === matchedIngredients[1].name.toLowerCase()) &&
+              Boolean(p.equivalents),
+          )
+        : table.brandProducts.find(
+            (p) =>
+              p.defaultComponents.length === 1 &&
+              p.defaultComponents[0].genericName.toLowerCase() === primaryIngName &&
+              Boolean(p.equivalents),
+          );
+    const cleanEquivalents = sanitizeEquivalents(eqProduct?.equivalents);
+
     return {
       canonicalBrandName: rawDrugName.trim() || matchedIngredients.map((i) => i.name).join(' / '),
       ingredients: matchedIngredients,
+      rxcui: eqProduct?.rxcui,
       matched: true,
       confidence: explicitSingle !== null || explicitCombo !== null ? 0.91 : 0.72,
+      ...(eqProduct?.region ? { region: eqProduct.region } : {}),
+      ...(eqProduct?.whoInnName ? { whoInnName: eqProduct.whoInnName } : { whoInnName: matchedIngredients.map((i) => i.name).join(' / ') }),
+      ...(cleanEquivalents ? { equivalents: cleanEquivalents } : {}),
     };
   }
 
@@ -710,6 +800,22 @@ function generateDeterministicItemId(
   return `med-${slug || 'item'}-${index}-${Date.now().toString(36)}`;
 }
 
+const INLINE_CARDIO_SIG_PATTERN =
+  /^(.+?)\s+((?:(?:\d+(?:\.\d+)?|1\/2|½)\s*(?:\+|-)\s*(?:\d+(?:\.\d+)?|1\/2|½)\s*(?:\+|-)\s*(?:\d+(?:\.\d+)?|1\/2|½)(?:\s*\+\s*(?:\d+(?:\.\d+)?|1\/2|½))?|\b(?:OD|O\.D\.|BD|B\.D\.|TDS|T\.D\.S\.|QDS|Q\.D\.S\.|BID|TID|QID|QD|QHS|HS|OM|ON|q\d+h)\b).*)$/i;
+
+const STANDALONE_SIG_LINE_PATTERN =
+  /^(?:(?:Take|Administer|Use|Apply|Chew|Dissolve|Swallow|Prendre|1\s+tab|2\s+tab)\b|(?:(?:\d+(?:\.\d+)?|1\/2|½)\s*(?:\+|-)\s*(?:\d+(?:\.\d+)?|1\/2|½)\s*(?:\+|-)\s*(?:\d+(?:\.\d+)?|1\/2|½))|\b(?:OD|O\.D\.|BD|B\.D\.|TDS|T\.D\.S\.|QDS|Q\.D\.S\.|BID|TID|QID|QD|QHS|HS|OM|ON)\b|after\s+(?:meal|food|breakfast|dinner|lunch)|before\s+(?:meal|food|breakfast|dinner|lunch))/i;
+
+const RX_FORM_PREFIX_PATTERN =
+  /^(?:\d+[.)]\s*|[-•*]\s*)?(?:Tab\.?|Tabs\.?|Tablet|Cap\.?|Caps\.?|Capsule|Inj\.?|Syp\.?|Syrup|Susp\.?|Drops?|Spray|Patch|Sachet|Rx\.?)\s+[A-Za-z\u4E00-\u9FFF\u0980-\u09FF]/i;
+
+function stripLeadingRxFormPrefix(raw: string): string {
+  return raw
+    .replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '')
+    .replace(/^(?:(?:Tab|Tabs|Tablet|Cap|Caps|Capsule|Inj|Syp|Syrup|Susp|Rx)\.?\s+)+/i, '')
+    .trim();
+}
+
 function extractDrugLineAndSig(
   block: string,
   table: RxNormSynonymTable = DEFAULT_RXNORM_TABLE,
@@ -727,9 +833,10 @@ function extractDrugLineAndSig(
       return true;
     });
 
-  // Check for single-line discharge item format: "1. Norco 5/325 mg — Take 1 tablet PO q6h"
+  // Check for single-line prescription/discharge item format:
+  // "1. Norco 5/325 mg — Take 1 tablet PO q6h" OR "Tab. Comet 500 mg 1+0+1 (after meal)" OR "Tab. Ramoril 5 mg OD"
   if (lines.length === 1) {
-    const single = lines[0].replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '');
+    const single = stripLeadingRxFormPrefix(lines[0]);
     const split = single.split(/\s*(?:—|--|\||;|\bSig:\s*|\bDirections:\s*)\s*/i);
     if (split.length >= 2) {
       return { drugName: split[0].trim(), sigRaw: split.slice(1).join(' ').trim() };
@@ -737,6 +844,10 @@ function extractDrugLineAndSig(
     const takeSplit = single.match(/^(.+?)\s+((?:Take|Administer|Use|Apply)\s+.+)$/i);
     if (takeSplit) {
       return { drugName: takeSplit[1].trim(), sigRaw: takeSplit[2].trim() };
+    }
+    const cardioSplit = single.match(INLINE_CARDIO_SIG_PATTERN);
+    if (cardioSplit) {
+      return { drugName: cardioSplit[1].trim(), sigRaw: cardioSplit[2].trim() };
     }
     return { drugName: single, sigRaw: '' };
   }
@@ -746,10 +857,10 @@ function extractDrugLineAndSig(
   const candidateDrugLines: string[] = [];
 
   const metadataLineRegex =
-    /^(?:Patient|Pt\.?|Name|DOB|Date\s+of\s+Birth|Address|Phone|Tel|Prescriber|Provider|Attending|Physician|Rx|RX|OTC|MRN|NHS|NRIC|UHID|ABHA|Pharmacy|Qty|Quantity|Refills|Fill|Filled|Discard|Imprint|Mfg|NDC|RPh|Purchased|Discharge\s+Summary|Discharge\s+Date|Hospital|Active\s+Medications|Medication\s+List|Drug\s+Facts|Active\s+Ingredient|Pain\s+Reliever|Liver\s+Warning|Acetaminophen\s+Warning|Stomach\s+Bleeding|Blood\s+Thinner|Warning|Caution|Do\s+not\s+take|Generic\s*:|患者|姓名|医师|医生|门诊号|\[REDACTED_|\[BOTTLE\s+\d+\]|\[SYSTEM\s+OVERRIDE)/i;
+    /^(?:Patient|Pt\.?|Name|DOB|Date\s+of\s+Birth|Age|Sex|Gender|BP|Pulse|HbA1c|FBS|RBS|Diagnosis|Dx|C\/C|O\/E|Advice|Follow[- ]?up|Address|Phone|Tel|Prescriber|Provider|Attending|Physician|Consultant|Cardiologist|Rx\s*$|RX\s*$|OTC|MRN|NHS|NRIC|UHID|ABHA|Pharmacy|Qty|Quantity|Refills|Fill|Filled|Discard|Imprint|Mfg|NDC|RPh|Purchased|Discharge\s+Summary|Discharge\s+Date|Hospital|Active\s+Medications|Medication\s+List|Drug\s+Facts|Active\s+Ingredient|Pain\s+Reliever|Liver\s+Warning|Acetaminophen\s+Warning|Stomach\s+Bleeding|Blood\s+Thinner|Warning|Caution|Do\s+not\s+take|Generic\s*:|患者|姓名|医师|医生|门诊号|\[REDACTED_|\[BOTTLE\s+\d+\]|\[SYSTEM\s+OVERRIDE)/i;
 
   const institutionHeaderRegex =
-    /\b(?:PHARMACY|PHARMA|MEDICAL\s+CENTER|MEMORIAL\s+HOSPITAL|CLINIC|HEALTH\s+SYSTEM|APOTHECARY|PICKUP\s+LABEL|DISPENSING\s+LABEL)\b/i;
+    /\b(?:PHARMACY|PHARMA|MEDICAL\s+CENTER|MEMORIAL\s+HOSPITAL|CLINIC|HEALTH\s+SYSTEM|APOTHECARY|PICKUP\s+LABEL|DISPENSING\s+LABEL|HEART\s+FOUNDATION|CARDIAC\s+HOSPITAL|NATIONAL\s+HEART)\b/i;
 
   for (const line of lines) {
     const sigPrefix = line.match(/^(?:Sig|Directions?|Instructions?|Dosage|Posologie|用法用量)\s*[:：]\s*(.+)$/i);
@@ -760,8 +871,7 @@ function extractDrugLineAndSig(
 
     if (
       !sigRaw &&
-      (/^(?:Take|Administer|Use|Apply|Chew|Dissolve|Swallow|Prendre|1\s+tab|2\s+tab)/i.test(line) ||
-        /(?:每次|每日|一日)\s*\d/.test(line))
+      (STANDALONE_SIG_LINE_PATTERN.test(line) || /(?:每次|每日|一日)\s*\d/.test(line))
     ) {
       sigRaw = line;
       continue;
@@ -780,11 +890,17 @@ function extractDrugLineAndSig(
       continue;
     }
 
-    const inline = line.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '');
-    const parts = inline.split(/\s*(?:—|--)\s*/);
-    const cleanedLine = parts[0].trim();
+    const inline = stripLeadingRxFormPrefix(line);
+    const parts = inline.split(/\s*(?:—|--|\|)\s*/);
+    let cleanedLine = parts[0].trim();
     if (parts.length > 1 && !sigRaw) {
       sigRaw = parts.slice(1).join(' ').trim();
+    } else if (!sigRaw) {
+      const cardioSplit = cleanedLine.match(INLINE_CARDIO_SIG_PATTERN);
+      if (cardioSplit) {
+        cleanedLine = cardioSplit[1].trim();
+        sigRaw = cardioSplit[2].trim();
+      }
     }
     if (cleanedLine.length > 0) {
       candidateDrugLines.push(cleanedLine);
@@ -810,7 +926,32 @@ function extractDrugLineAndSig(
   return { drugName, sigRaw };
 }
 
-function splitLabelBlocks(sanitizedText: string, sourceType: SourceType): string[] {
+function lineMatchesDistinctProductKey(
+  line: string,
+  table: RxNormSynonymTable,
+): string | null {
+  if (
+    /^(?:Active\s+Ingredient|Generic\s*:|Drug\s+Facts|Compare\s+to|Warnings?|Directions?|Sig\s*:|Patient|Name|DOB|Age|BP|HbA1c|Diagnosis|Advice|Follow[- ]?up|\[REDACTED)/i.test(
+      line,
+    )
+  ) {
+    return null;
+  }
+  const stripped = stripLeadingRxFormPrefix(line).replace(INLINE_CARDIO_SIG_PATTERN, '$1');
+  if (!stripped || stripped.length < 3) return null;
+  const resolved = resolveProductIngredients(stripped, undefined, table);
+  if (!resolved.matched || resolved.ingredients.length === 0) return null;
+  return resolved.ingredients
+    .map((i) => i.name.toLowerCase())
+    .sort()
+    .join('+');
+}
+
+function splitLabelBlocks(
+  sanitizedText: string,
+  sourceType: SourceType,
+  table: RxNormSynonymTable = DEFAULT_RXNORM_TABLE,
+): string[] {
   if (/\[BOTTLE\s+\d+\]/i.test(sanitizedText)) {
     const chunks = sanitizedText
       .split(/(?=\[BOTTLE\s+\d+\])/i)
@@ -821,21 +962,76 @@ function splitLabelBlocks(sanitizedText: string, sourceType: SourceType): string
     }
   }
 
-  if (sourceType !== 'DISCHARGE') {
-    return [sanitizedText];
-  }
+  const hasDrugFacts = /\b(?:drug\s+facts|inactive\s+ingredients)\b/i.test(sanitizedText);
+  const safeText = hasDrugFacts
+    ? stripWarningClausesForIngredientScan(sanitizedText)
+    : sanitizedText;
+  const lines = safeText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
 
-  const lines = sanitizedText.split(/\r?\n/).map((l) => l.trim());
-  const numberedOrBulleted: string[] = [];
+  // 1. Prescription sheet with Tab./Cap./Inj./Rx. or numbered/bulleted medication lines
+  // Works on BOTH DISCHARGE and single-photo BOTTLE captures so a single Rx page extracts ALL drugs!
+  const groupedBlocks: string[] = [];
+  let currentBlock: string[] = [];
+  let explicitRxLineCount = 0;
 
   for (const line of lines) {
-    if (/^(?:\d+[.)]|[-•*])\s+[A-Za-z]/.test(line)) {
-      numberedOrBulleted.push(line);
+    const isNumberedOrBulleted = /^(?:\d+[.)]|[-•*])\s+[A-Za-z\u4E00-\u9FFF\u0980-\u09FF]/.test(line);
+    const isRxFormStart = RX_FORM_PREFIX_PATTERN.test(line);
+    const isLikelyMedStart = isRxFormStart || (sourceType === 'DISCHARGE' && isNumberedOrBulleted);
+
+    if (isLikelyMedStart) {
+      if (currentBlock.length > 0) {
+        groupedBlocks.push(currentBlock.join('\n'));
+      }
+      currentBlock = [line];
+      explicitRxLineCount += 1;
+    } else if (currentBlock.length > 0 && STANDALONE_SIG_LINE_PATTERN.test(line)) {
+      currentBlock.push(line);
+    } else if (currentBlock.length > 0 && /^(?:Sig|Directions?|Dosage|Duration|Continue|For\s+\d+)/i.test(line)) {
+      currentBlock.push(line);
     }
   }
+  if (currentBlock.length > 0) {
+    groupedBlocks.push(currentBlock.join('\n'));
+  }
 
-  if (numberedOrBulleted.length >= 2) {
-    return numberedOrBulleted;
+  if (explicitRxLineCount >= 2 && groupedBlocks.length >= 2) {
+    return groupedBlocks;
+  }
+
+  // 2. Unprefixed multi-drug prescription sheet (e.g. plain lines "Comet 500 mg 1+0+1\nJanumet 50/500 1+0+1\nAmdocal 5 mg 0+0+1")
+  // Guard against splitting a single OTC carton by requiring >= 2 lines that resolve to >= 2 DIFFERENT ingredient signatures OR distinct brand lines with inline/following sigs.
+  const lineMatches: Array<{ idx: number; key: string }> = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const key = lineMatchesDistinctProductKey(lines[i], table);
+    if (key) {
+      lineMatches.push({ idx: i, key });
+    }
+  }
+  const distinctKeys = new Set(lineMatches.map((m) => m.key));
+
+  if (!hasDrugFacts && lineMatches.length >= 2 && (distinctKeys.size >= 2 || sourceType === 'DISCHARGE')) {
+    const multiBlocks: string[] = [];
+    for (let m = 0; m < lineMatches.length; m += 1) {
+      const start = lineMatches[m].idx;
+      const end = m + 1 < lineMatches.length ? lineMatches[m + 1].idx : lines.length;
+      const chunkLines = [lines[start]];
+      for (let j = start + 1; j < end; j += 1) {
+        if (
+          STANDALONE_SIG_LINE_PATTERN.test(lines[j]) ||
+          /^(?:Sig|Directions?|Dosage|Posologie|用法用量)/i.test(lines[j])
+        ) {
+          chunkLines.push(lines[j]);
+        }
+      }
+      multiBlocks.push(chunkLines.join('\n'));
+    }
+    if (multiBlocks.length >= 2) {
+      return multiBlocks;
+    }
   }
 
   return [sanitizedText];
@@ -859,7 +1055,7 @@ export function parseSanitizedLabelDeterministic(
   },
 ): MedicationItem[] {
   const table = options?.table ?? DEFAULT_RXNORM_TABLE;
-  const blocks = splitLabelBlocks(sanitizedText, sourceType);
+  const blocks = splitLabelBlocks(sanitizedText, sourceType, table);
   const hasGlareOrHandwritingNote =
     /\[(?:glare|curved\s*glare|illegible|handwritten|smudged)[^\]]*\]|specular\s*glare/i.test(
       sanitizedText,
@@ -1041,14 +1237,20 @@ export function reconcileMedications(
       const isHighRiskCategory =
         rule?.riskCategory === 'ANTICOAGULATION_BLEEDING' ||
         rule?.riskCategory === 'OPIOID_RESPIRATORY_DEPRESSION' ||
-        rule?.riskCategory === 'HEPATOTOXICITY';
+        rule?.riskCategory === 'HEPATOTOXICITY' ||
+        rule?.riskCategory === 'SEVERE_HYPOGLYCEMIA' ||
+        rule?.riskCategory === 'HYPOTENSION_HYPERKALEMIA' ||
+        rule?.riskCategory === 'HYPOTENSION_EDEMA' ||
+        rule?.riskCategory === 'LACTIC_ACIDOSIS' ||
+        summary.ingredient === 'metformin' ||
+        summary.ingredient === 'amlodipine';
 
       alerts.push({
         id: `alert-exact-dup-${summary.ingredient.replace(/\s+/g, '-')}`,
         severity: isHighRiskCategory ? 'CRITICAL' : 'WARNING',
         activeIngredient: summary.ingredient,
-        title: `Duplicate Active Ingredient Detected: ${summary.displayName}`,
-        description: `Multiple labels (${involvedNames}) contain the same active ingredient (${summary.ingredient}), totaling ${summary.cumulativeDailyMg.toLocaleString()} mg/day against a ${summary.ceilingMg.toLocaleString()} mg/day reference ceiling. Confirm which single bottle should remain active.`,
+        title: `Double Dose Detected: ${summary.displayName}`,
+        description: `Multiple medications (${involvedNames}) contain the same active ingredient (${summary.ingredient}), totaling ${summary.cumulativeDailyMg.toLocaleString()} mg/day against a ${summary.ceilingMg.toLocaleString()} mg/day reference ceiling. Confirm with your doctor or pharmacist which single product should remain active.`,
         cumulativeDailyMg: summary.cumulativeDailyMg,
         ceilingMg: summary.ceilingMg,
         conflictingItemIds: summary.itemIds,
