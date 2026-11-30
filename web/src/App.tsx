@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Info, ShieldAlert, ShieldCheck, Undo2, X } from 'lucide-react';
+import { CheckCircle2, Info, RotateCcw, ShieldAlert, ShieldCheck, Undo2, Wifi, WifiOff, X } from 'lucide-react';
 import { Button } from '@/components/affectui';
 import { ArchitectureModal } from '@/components/ArchitectureModal';
 import { BenchmarkModal } from '@/components/BenchmarkModal';
@@ -979,6 +979,131 @@ export function App(): React.ReactElement {
     );
   };
 
+  const handleRunDisasterBlackoutDemo = async () => {
+    const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const bdFixture = fixtures.find((f) => f.id === 'fixture-bd-napa-extend') ?? fixtures[0];
+
+    setAirplaneMode(true);
+    await ledgerStore.setAirplaneMode(true);
+    setSyncState(ledgerStore.getSyncState());
+    setIsScanning(true);
+    setScannerTab('CURTAIN_SLIDER');
+    setSelectedFixture(bdFixture);
+    setScanningLabel('Blackout Mode (0 B network): checking donated EU, India & SG relief packs offline...');
+    stopCaregiverAudio();
+
+    try {
+      await ledgerStore.clearLedgerAll();
+      setItems([]);
+      setAlerts([]);
+
+      const chronicCoumadin = [
+        'SHELTER INTAKE — CHRONIC MEDICATION',
+        'PATIENT: Eleanor Vance | DOB: 04/12/1949',
+        'COUMADIN 5 MG TABLETS (WARFARIN SODIUM 5 MG)',
+        'Take 1 tablet by mouth once daily in the evening',
+      ].join('\n');
+
+      const euDoliprane = [
+        'RELIEF KIT — EU DONATION (FRANCE)',
+        'DOLIPRANE 1000 MG COMPRIMÉS (PARACÉTAMOL 1 G)',
+        '8 Comprimés',
+        'Posologie: Prendre 1 comprimé toutes les 6 heures',
+      ].join('\n');
+
+      const indiaCombiflam = [
+        'RELIEF KIT — INDIA DONATION',
+        'COMBIFLAM 400/325 MG TABLETS (IBUPROFEN 400 MG / PARACETAMOL 325 MG)',
+        '20 Tablets Strip',
+        'Directions: Take 1 tablet by mouth every 6 hours for fever or pain',
+      ].join('\n');
+
+      const sgCardiprin = [
+        'RELIEF KIT — SINGAPORE / UK DONATION',
+        'CARDIPRIN 100 MG (ASPIRIN 100 MG DISPERSIBLE)',
+        '30 Tablets',
+        'Directions: Take 1 tablet once daily',
+      ].join('\n');
+
+      const [coumadinRes, dolipraneRes, combiflamRes, cardiprinRes] = await Promise.all([
+        extractMedicationHybrid(chronicCoumadin, 'DISCHARGE', {
+          airplaneMode: true,
+          judgeCloudFallback: false,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: ['NAME', 'DOB'],
+          fixtureId: 'disaster-chronic-coumadin',
+        }),
+        extractMedicationHybrid(euDoliprane, 'BOTTLE', {
+          airplaneMode: true,
+          judgeCloudFallback: false,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: [],
+          fixtureId: 'disaster-eu-doliprane',
+        }),
+        extractMedicationHybrid(indiaCombiflam, 'BOTTLE', {
+          airplaneMode: true,
+          judgeCloudFallback: false,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: [],
+          fixtureId: 'disaster-in-combiflam',
+        }),
+        extractMedicationHybrid(sgCardiprin, 'BOTTLE', {
+          airplaneMode: true,
+          judgeCloudFallback: false,
+          remoteConfig: remoteConfigRef.current,
+          redactedPiiFields: [],
+          fixtureId: 'disaster-sg-cardiprin',
+        }),
+      ]);
+
+      const reliefItems = [
+        ...coumadinRes.items,
+        ...dolipraneRes.items,
+        ...combiflamRes.items,
+        ...cardiprinRes.items,
+      ];
+      const reliefAlerts = runDeterministicReconcile(
+        reliefItems,
+        [],
+        remoteConfigRef.current,
+      );
+      const reliefLogs = [
+        cardiprinRes.auditLog,
+        combiflamRes.auditLog,
+        dolipraneRes.auditLog,
+        coumadinRes.auditLog,
+      ];
+
+      setItems(reliefItems);
+      setAlerts(reliefAlerts);
+      setScanSequenceKey((k) => k + 1);
+      appendAuditLogs(reliefLogs);
+
+      let latestSync = ledgerStore.getSyncState();
+      for (const item of reliefItems) {
+        latestSync = await ledgerStore.persistMedicationItem(item);
+      }
+      latestSync = await ledgerStore.persistAlerts(reliefAlerts);
+      for (const log of reliefLogs) {
+        await ledgerStore.persistAuditLog(log);
+      }
+      setSyncState(latestSync);
+
+      const latencyMs = Math.max(
+        1,
+        Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt),
+      );
+
+      pushStatusBanner(
+        'amber',
+        `Disaster & Blackout Mode (${latencyMs} ms · 0 B network · ${latestSync.queuedCount} queued offline): Caught 5,300 / 4,000 mg hidden Paracetamol across donated EU Doliprane + India Combiflam AND Warfarin bleeding risks with Cardiprin & Ibuprofen.`,
+      );
+    } finally {
+      setIsScanning(false);
+      setScanningLabel(undefined);
+    }
+  };
+
   const handleSelectUseCase = (useCase: UseCaseId) => {
     if (useCase === 'AUDIT') {
       handleNavigateRoute('/privacy');
@@ -997,6 +1122,10 @@ export function App(): React.ReactElement {
     if (useCase === 'TRAVEL') {
       setTravelCountry('BD');
       void handleRunTravelDemo('BD');
+      return;
+    }
+    if (useCase === 'DISASTER') {
+      void handleRunDisasterBlackoutDemo();
       return;
     }
     void handleLoadAllFixtures();
@@ -1936,6 +2065,68 @@ export function App(): React.ReactElement {
                 <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
+          )}
+
+          {/* Dedicated Disaster & Blackout Aid Bar (DISASTER mode only) */}
+          {activeUseCase === 'DISASTER' && (
+            <section
+              aria-label="Disaster and blackout relief status"
+              className="mb-7 rounded-[16px] border border-[var(--color-warn)]/30 bg-[var(--color-warn-soft)]/70 p-5 sm:p-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-[13px] font-semibold text-[var(--color-warn)]">
+                      {airplaneMode ? (
+                        <WifiOff className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                      ) : (
+                        <Wifi className="h-3.5 w-3.5 text-[var(--color-accent)]" strokeWidth={2} aria-hidden="true" />
+                      )}
+                      {airplaneMode ? 'Blackout Mode · 0 B Network' : 'Signal Restored · Cloud Sync Active'}
+                    </span>
+                    <span className="rounded-full bg-[var(--color-surface)] px-3 py-1 font-mono text-[12px] font-medium text-[var(--color-ink-muted)] tabular-nums">
+                      {airplaneMode
+                        ? `${syncState.queuedCount} write${syncState.queuedCount === 1 ? '' : 's'} queued in local Firestore cache`
+                        : 'Offline queue synced cleanly'}
+                    </span>
+                  </div>
+                  <p className="text-[15px] leading-relaxed text-[var(--color-ink)]">
+                    Checking a displaced patient&rsquo;s chronic <strong>Coumadin 5 mg</strong> against donated relief packs from{' '}
+                    <strong>France (Doliprane)</strong>, <strong>India (Combiflam)</strong>, and{' '}
+                    <strong>Singapore/UK (Cardiprin)</strong> — with zero Wi-Fi or cell towers.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleAirplaneMode()}
+                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-surface)] px-4 py-2 text-[14px] font-semibold text-[var(--color-ink)] transition-colors hover:border-[var(--color-ink-muted)]"
+                  >
+                    {airplaneMode ? (
+                      <>
+                        <Wifi className="h-4 w-4 text-[var(--color-accent)]" strokeWidth={1.85} aria-hidden="true" />
+                        <span>Simulate signal restored</span>
+                      </>
+                    ) : (
+                      <>
+                        <WifiOff className="h-4 w-4 text-[var(--color-warn)]" strokeWidth={1.85} aria-hidden="true" />
+                        <span>Re-enter blackout mode</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isScanning}
+                    onClick={() => void handleRunDisasterBlackoutDemo()}
+                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[10px] bg-[var(--color-ink)] px-4 py-2 text-[14px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+                    <span>Re-run shelter kit</span>
+                  </button>
+                </div>
+              </div>
+            </section>
           )}
 
           {/* Dedicated Cross-Border Travel Comparison Bar (TRAVEL mode only) */}

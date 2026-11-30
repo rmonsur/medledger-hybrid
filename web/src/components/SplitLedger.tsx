@@ -431,7 +431,7 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
     );
   };
 
-  const showUsEquivalence = activeUseCase === 'TRAVEL';
+  const showUsEquivalence = activeUseCase === 'TRAVEL' || activeUseCase === 'DISASTER';
 
   const unverifiedItems = useMemo(
     () =>
@@ -964,7 +964,11 @@ export const SplitLedger: React.FC<SplitLedgerProps> = ({
           <div className="min-w-0">
             <div className="flex items-center justify-between pb-2">
               <h3 className="font-display text-base font-bold text-[var(--color-ink)]">
-                {activeUseCase === 'TRAVEL' ? 'Travel & home packs' : 'Home bottles'}
+                {activeUseCase === 'DISASTER'
+                  ? 'Donated relief packs'
+                  : activeUseCase === 'TRAVEL'
+                    ? 'Travel & home packs'
+                    : 'Home bottles'}
               </h3>
               <Badge tone="neutral" size="sm" count={bottleItems.length} />
             </div>

@@ -17,6 +17,10 @@ public struct ReconciliationLedgerView: View {
     public var body: some View {
         ScrollView {
             VStack(spacing: 20) {
+                if viewModel.activeUseCase == .disaster {
+                    disasterBlackoutBanner
+                }
+
                 dailySafetyCard
 
                 if viewModel.medications.isEmpty {
@@ -72,6 +76,61 @@ public struct ReconciliationLedgerView: View {
                 .disabled(viewModel.isScanning)
             }
         }
+    }
+
+    // MARK: - Disaster & Blackout Aid Context Banner
+
+    private var disasterBlackoutBanner: some View {
+        let isOffline = viewModel.airplaneMode
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: isOffline ? "wifi.slash" : "wifi")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(isOffline ? DoseTheme.warningAmber : DoseTheme.accent)
+                Text(isOffline ? "Blackout Mode · 0 B Network" : "Signal Restored · Sync Active")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(isOffline ? DoseTheme.warningAmber : DoseTheme.accent)
+                Spacer()
+            }
+
+            Text("Checking chronic Coumadin 5 mg against donated relief packs from France (Doliprane), India (Combiflam), and Singapore/UK (Cardiprin) with zero Wi-Fi.")
+                .font(.subheadline)
+                .lineSpacing(3)
+                .foregroundStyle(DoseTheme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                Button {
+                    viewModel.setAirplaneMode(!viewModel.airplaneMode)
+                } label: {
+                    Label(
+                        isOffline ? "Simulate signal restored" : "Re-enter blackout",
+                        systemImage: isOffline ? "wifi" : "wifi.slash"
+                    )
+                    .font(.footnote.weight(.semibold))
+                }
+                .buttonStyle(.elastic(DosePiecesStyle.neutralButton))
+
+                Button {
+                    Task { await viewModel.runDisasterBlackoutScenario() }
+                } label: {
+                    Label("Re-run kit", systemImage: "arrow.clockwise")
+                        .font(.footnote.weight(.semibold))
+                }
+                .buttonStyle(.elastic(DosePiecesStyle.neutralButton))
+                .disabled(viewModel.isScanning)
+            }
+        }
+        .padding(16)
+        .background(
+            (isOffline ? DoseTheme.softAmber : DoseTheme.softMint),
+            in: RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous)
+        )
+        .doseCardBorder(
+            cornerRadius: DoseTheme.outerRadius,
+            accentColor: (isOffline ? DoseTheme.warningAmber : DoseTheme.accent).opacity(0.4),
+            isEmphasized: false
+        )
     }
 
     // MARK: - ONE Serene Daily Safety Card (SwiftPieces Odometer + ElasticButton)
@@ -272,26 +331,29 @@ public struct ReconciliationLedgerView: View {
     // MARK: - Hospital Discharge vs. Home & Travel Pill Bottles (SwipeActionRow)
 
     private var splitPaneMedicationColumns: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let dischargeTitle = viewModel.activeUseCase == .disaster ? "Chronic medications" : "Hospital discharge"
+        let bottleTitle = viewModel.activeUseCase == .disaster ? "Donated relief packs" : "Home & travel bottles"
+
+        return VStack(alignment: .leading, spacing: 16) {
             if sizeClass == .regular {
                 HStack(alignment: .top, spacing: 16) {
                     sourceColumn(
-                        title: "Hospital discharge",
+                        title: dischargeTitle,
                         items: viewModel.dischargeItems
                     )
                     sourceColumn(
-                        title: "Home & travel bottles",
+                        title: bottleTitle,
                         items: viewModel.homeBottleItems
                     )
                 }
             } else {
                 VStack(spacing: 20) {
                     sourceColumn(
-                        title: "Hospital discharge",
+                        title: dischargeTitle,
                         items: viewModel.dischargeItems
                     )
                     sourceColumn(
-                        title: "Home & travel bottles",
+                        title: bottleTitle,
                         items: viewModel.homeBottleItems
                     )
                 }

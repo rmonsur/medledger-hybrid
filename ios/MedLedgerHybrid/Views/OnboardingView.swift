@@ -76,7 +76,7 @@ public struct OnboardingView: View {
                 .minimumScaleFactor(0.85)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text("Catch hidden double doses across discharge papers and foreign pharmacy packs.")
+            Text("Catch hidden double doses across discharge papers, foreign packs, and zero-Wi-Fi blackout zones.")
                 .font(.callout)
                 .lineSpacing(3)
                 .foregroundStyle(DoseTheme.secondaryInk)
@@ -85,7 +85,7 @@ public struct OnboardingView: View {
         .padding(.top, 4)
     }
 
-    // MARK: - 3 Spacious Task Cards (Native Scroll-Safe Buttons)
+    // MARK: - 4 Spacious Task Cards (Native Scroll-Safe Buttons)
 
     private var useCaseStack: some View {
         VStack(spacing: 14) {
@@ -96,18 +96,22 @@ public struct OnboardingView: View {
     }
 
     private func useCaseCard(for useCase: AppUseCase) -> some View {
-        Button {
+        let isDisaster = useCase == .disaster
+        let tileFill = isDisaster ? DoseTheme.softAmber : DoseTheme.softMint
+        let tintColor = isDisaster ? DoseTheme.warningAmber : DoseTheme.accent
+
+        return Button {
             viewModel.selectUseCase(useCase)
         } label: {
             HStack(alignment: .center, spacing: 14) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(DoseTheme.softMint)
+                        .fill(tileFill)
                         .frame(width: 48, height: 48)
                     Image(systemName: useCase.systemImage)
                         .font(.system(size: 20, weight: .semibold))
                         .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(DoseTheme.accent)
+                        .foregroundStyle(tintColor)
                         .accessibilityHidden(true)
                 }
 
@@ -123,12 +127,12 @@ public struct OnboardingView: View {
 
                         Text(useCase.badgeText)
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(DoseTheme.accent)
+                            .foregroundStyle(tintColor)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(DoseTheme.softMint, in: Capsule())
+                            .background(tileFill, in: Capsule())
                     }
 
                     Text(useCase.subtitle)
@@ -148,7 +152,11 @@ public struct OnboardingView: View {
             .padding(.vertical, 16)
             .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
             .background(DoseTheme.surface, in: RoundedRectangle(cornerRadius: DoseTheme.outerRadius, style: .continuous))
-            .doseCardBorder(cornerRadius: DoseTheme.outerRadius)
+            .doseCardBorder(
+                cornerRadius: DoseTheme.outerRadius,
+                accentColor: isDisaster ? DoseTheme.warningAmber.opacity(0.4) : DoseTheme.borderSubtle,
+                isEmphasized: false
+            )
             .shadow(color: DoseTheme.cardShadow, radius: 8, y: 3)
         }
         .buttonStyle(.elastic(squash: reduceMotion ? 1.0 : 0.98))

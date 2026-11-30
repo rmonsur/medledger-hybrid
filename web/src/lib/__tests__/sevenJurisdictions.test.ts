@@ -230,4 +230,66 @@ describe('7-Jurisdiction Coverage (US · BD · SG · IN · UK · CN · EU) & Pac
     expect(names).not.toContain('naproxen');
     expect(names).not.toContain('potassium chloride');
   });
+
+  it('reconciles Disaster & Blackout mixed-country donated relief packs offline (Coumadin + EU Doliprane + IN Combiflam + SG Cardiprin)', () => {
+    const chronicCoumadin = [
+      'SHELTER INTAKE — CHRONIC MEDICATION',
+      'PATIENT: Eleanor Vance | DOB: 04/12/1949',
+      'COUMADIN 5 MG TABLETS (WARFARIN SODIUM 5 MG)',
+      'Take 1 tablet by mouth once daily in the evening',
+    ].join('\n');
+
+    const euDoliprane = [
+      'RELIEF KIT — EU DONATION (FRANCE)',
+      'DOLIPRANE 1000 MG COMPRIMÉS (PARACÉTAMOL 1 G)',
+      '8 Comprimés',
+      'Posologie: Prendre 1 comprimé toutes les 6 heures',
+    ].join('\n');
+
+    const indiaCombiflam = [
+      'RELIEF KIT — INDIA DONATION',
+      'COMBIFLAM 400/325 MG TABLETS (IBUPROFEN 400 MG / PARACETAMOL 325 MG)',
+      '20 Tablets Strip',
+      'Directions: Take 1 tablet by mouth every 6 hours for fever or pain',
+    ].join('\n');
+
+    const sgCardiprin = [
+      'RELIEF KIT — SINGAPORE / UK DONATION',
+      'CARDIPRIN 100 MG (ASPIRIN 100 MG DISPERSIBLE)',
+      '30 Tablets',
+      'Directions: Take 1 tablet once daily',
+    ].join('\n');
+
+    const scrubbedCoumadin = redactTextPii(chronicCoumadin);
+    expect(scrubbedCoumadin.residualPiiBytes).toBe(0);
+    expect(scrubbedCoumadin.sanitizedText).not.toContain('Eleanor Vance');
+    expect(scrubbedCoumadin.sanitizedText).not.toContain('04/12/1949');
+    expect(() => assertZeroPii(scrubbedCoumadin.sanitizedText)).not.toThrow();
+
+    const items = [
+      ...parseSanitizedLabelDeterministic(scrubbedCoumadin.sanitizedText, 'DISCHARGE'),
+      ...parseSanitizedLabelDeterministic(euDoliprane, 'BOTTLE'),
+      ...parseSanitizedLabelDeterministic(indiaCombiflam, 'BOTTLE'),
+      ...parseSanitizedLabelDeterministic(sgCardiprin, 'BOTTLE'),
+    ];
+
+    expect(items).toHaveLength(4);
+    const alerts = reconcileMedications(items);
+
+    const apapBreach = alerts.find((a) => a.deterministicRuleId === 'RXN-CEIL-ACETAMINOPHEN');
+    expect(apapBreach).toBeDefined();
+    expect(apapBreach?.severity).toBe('CRITICAL');
+    expect(apapBreach?.cumulativeDailyMg).toBe(5300);
+
+    expect(
+      alerts.some(
+        (a) => a.deterministicRuleId === 'RXN-INT-WARFARIN-ASPIRIN' && a.severity === 'CRITICAL',
+      ),
+    ).toBe(true);
+    expect(
+      alerts.some(
+        (a) => a.deterministicRuleId === 'RXN-INT-WARFARIN-IBUPROFEN' && a.severity === 'CRITICAL',
+      ),
+    ).toBe(true);
+  });
 });

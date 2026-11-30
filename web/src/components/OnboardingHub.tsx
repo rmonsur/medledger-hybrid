@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Globe2,
   Network,
+  WifiOff,
 } from 'lucide-react';
 import {
   Badge,
@@ -16,7 +17,7 @@ import {
 } from '@/components/affectui';
 import type { AppRoute } from '@/lib/routes';
 
-export type UseCaseId = 'DISCHARGE' | 'TRAVEL' | 'CABINET' | 'AUDIT';
+export type UseCaseId = 'DISCHARGE' | 'TRAVEL' | 'DISASTER' | 'CABINET' | 'AUDIT';
 
 export interface OnboardingHubProps {
   onSelectUseCase: (useCase: UseCaseId) => void;
@@ -30,6 +31,7 @@ interface UseCaseCardSpec {
   subtitle: string;
   highlight: string;
   ctaLabel: string;
+  badge?: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean }>;
 }
 
@@ -51,6 +53,15 @@ const USE_CASE_CARDS: readonly UseCaseCardSpec[] = [
     icon: Globe2,
   },
   {
+    id: 'DISASTER',
+    title: 'Disaster & blackout aid',
+    subtitle: 'Verify mixed-country donated relief packs with zero Wi-Fi or cell service.',
+    highlight: 'Auto-offline · EU Doliprane + India Combiflam + Cardiprin + Coumadin',
+    ctaLabel: 'Launch blackout mode',
+    badge: '0 B network',
+    icon: WifiOff,
+  },
+  {
     id: 'CABINET',
     title: 'Full cabinet review',
     subtitle: 'Check every prescription and OTC bottle on the table at once.',
@@ -68,7 +79,7 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
   return (
     <section
       aria-label="Choose a medication check"
-      className="editorial-container py-14 sm:py-20"
+      className="editorial-container py-14 sm:py-18"
     >
       {/* Calm, Condensed Hero Header */}
       <div className="max-w-[740px]">
@@ -87,16 +98,17 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
           Different labels. Same molecule.
         </h2>
 
-        <p className="mt-5 max-w-[56ch] text-[18px] leading-[1.65] text-[var(--color-ink-muted)] sm:text-[19px]">
-          Catch hidden double doses across hospital discharges and 7 countries offline.
-          Names and birthdates stay on your device by default.
+        <p className="mt-5 max-w-[58ch] text-[18px] leading-[1.65] text-[var(--color-ink-muted)] sm:text-[19px]">
+          Catch hidden double doses across hospital discharges, 7 countries, and zero-Wi-Fi disaster
+          relief zones. Names and birthdates stay on your device by default.
         </p>
       </div>
 
-      {/* 3 Spacious Task Cards (Focused, Zero Clutter) */}
-      <div className="mt-12 grid grid-cols-1 gap-7 lg:grid-cols-3">
+      {/* 4 Focused Clinical & Humanitarian Use-Case Cards (Balanced 2x2 Grid) */}
+      <div className="mt-11 grid grid-cols-1 gap-7 md:grid-cols-2">
         {USE_CASE_CARDS.map((card) => {
           const Icon = card.icon;
+          const isDisaster = card.id === 'DISASTER';
           return (
             <Card
               key={card.id}
@@ -108,9 +120,22 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
                 <CardHeader
                   titleAs="h3"
                   icon={
-                    <span className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+                    <span
+                      className={`flex h-12 w-12 items-center justify-center rounded-[14px] ${
+                        isDisaster
+                          ? 'bg-[var(--color-warn-soft)] text-[var(--color-warn)]'
+                          : 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
+                      }`}
+                    >
                       <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden={true} />
                     </span>
+                  }
+                  action={
+                    card.badge ? (
+                      <Badge tone="warning" size="sm">
+                        {card.badge}
+                      </Badge>
+                    ) : undefined
                   }
                   title={
                     <button

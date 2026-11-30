@@ -50,8 +50,9 @@ export const CEILING_PROFILES: ReadonlyArray<{
 const USE_CASE_LABEL: Record<UseCaseId, string> = {
   DISCHARGE: 'Discharge check',
   TRAVEL: 'Travel check',
+  DISASTER: 'Disaster & blackout',
   CABINET: 'Full cabinet',
-  AUDIT: 'Safety lab',
+  AUDIT: 'Privacy proof',
 };
 
 export interface TopTelemetryBarProps {

@@ -21,6 +21,7 @@ public enum AppTab: String, CaseIterable, Identifiable, Hashable, Sendable {
 public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
     case discharge
     case travel
+    case disaster
     case cabinet
 
     public var id: String { rawValue }
@@ -29,6 +30,7 @@ public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
         switch self {
         case .discharge: return "Hospital discharge"
         case .travel: return "Travel check"
+        case .disaster: return "Disaster & blackout"
         case .cabinet: return "Full cabinet"
         }
     }
@@ -37,6 +39,7 @@ public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
         switch self {
         case .discharge: return "Compare discharge orders vs. home bottles"
         case .travel: return "Match foreign packs across 7 countries offline"
+        case .disaster: return "Check donated relief packs with zero Wi-Fi"
         case .cabinet: return "Check all prescriptions and OTC bottles at once"
         }
     }
@@ -45,6 +48,7 @@ public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
         switch self {
         case .discharge: return "doc.text.magnifyingglass"
         case .travel: return "globe.asia.australia.fill"
+        case .disaster: return "wifi.slash"
         case .cabinet: return "pills.fill"
         }
     }
@@ -53,6 +57,7 @@ public enum AppUseCase: String, CaseIterable, Identifiable, Hashable, Sendable {
         switch self {
         case .discharge: return "2 bottles"
         case .travel: return "7 Regions"
+        case .disaster: return "0 B network"
         case .cabinet: return "5 labels"
         }
     }
@@ -463,9 +468,50 @@ public final class LedgerViewModel {
             selectedTravelCountry = .bd
             selectedTab = .travel
             Task { await runTravelDemo(country: .bd, openLedger: false) }
+        case .disaster:
+            selectedTab = .ledger
+            Task { await runDisasterBlackoutScenario() }
         case .cabinet:
             selectedTab = .ledger
             Task { await runFullFiveFixtureClinicalSuite() }
+        }
+    }
+
+    /// Runs a zero-connectivity Disaster & Blackout relief shelter reconciliation offline (`0 B` network):
+    /// checks a displaced patient's chronic Coumadin 5 mg against donated EU Doliprane, India Combiflam, and SG/UK Cardiprin.
+    public func runDisasterBlackoutScenario() async {
+        guard !isScanning else { return }
+        stopCaregiverAudio()
+        airplaneMode = true
+        isScanning = true
+        defer { isScanning = false }
+
+        medications.removeAll()
+        alerts.removeAll()
+        lastTravelSummary = nil
+        scanStatusBanner = "Blackout Mode (0 B network): checking donated EU, India & SG relief packs offline…"
+
+        await ingestSanitizedDischargeOrder(
+            sanitizedText: "1. Coumadin 5 mg | Warfarin Sodium 5 mg | Take 1 tablet by mouth once daily in the evening | CONTINUE",
+            redactedFields: ["PATIENT_NAME", "DOB"]
+        )
+        await ingestRegionalBottleLabel(
+            rawText: "RELIEF KIT — EU DONATION (FRANCE)\nDOLIPRANE 1000 MG COMPRIMÉS (PARACÉTAMOL 1 G)\n8 Comprimés\nPosologie: Prendre 1 comprimé toutes les 6 heures"
+        )
+        await ingestRegionalBottleLabel(
+            rawText: "RELIEF KIT — INDIA DONATION\nCOMBIFLAM 400/325 MG TABLETS (IBUPROFEN 400 MG / PARACETAMOL 325 MG)\n20 Tablets Strip\nDirections: Take 1 tablet by mouth every 6 hours for body ache"
+        )
+        await ingestRegionalBottleLabel(
+            rawText: "RELIEF KIT — SINGAPORE / UK DONATION\nCARDIPRIN 100 MG TABLETS (ASPIRIN 100 MG)\n30 Tablets\nDirections: Take 1 tablet once daily after breakfast"
+        )
+
+        scanStatusBanner = "Blackout Mode (0 B network): caught \(Int(cumulativeAcetaminophenMg).formatted()) / \(Int(acetaminophenCeilingMg).formatted()) mg daily acetaminophen + Warfarin bleeding risk across donated relief packs."
+
+        if criticalAlertCount > 0 {
+            DoseHaptics.error()
+            DoseAccessibility.announce("Blackout mode safety alert: \(criticalAlertCount) critical medication conflicts caught offline with zero network.")
+        } else {
+            DoseHaptics.success()
         }
     }
 
