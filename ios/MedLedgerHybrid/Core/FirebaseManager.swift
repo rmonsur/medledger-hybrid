@@ -71,7 +71,8 @@ public final class FirebaseManager {
         appCheckStatus = "App Check App Attest (Production)"
         #endif
 
-        if FirebaseApp.app() == nil {
+        // Avoid calling `FirebaseApp.app()` before configure(), which logs [I-COR000003].
+        if FirebaseApp.allApps?["__FIRAPP_DEFAULT"] == nil && (FirebaseApp.allApps?.isEmpty ?? true) {
             FirebaseApp.configure()
         }
 

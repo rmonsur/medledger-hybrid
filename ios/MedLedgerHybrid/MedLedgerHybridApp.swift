@@ -1,7 +1,21 @@
 import SwiftUI
+import UIKit
+
+/// Thin UIApplicationDelegate adaptor so GoogleUtilities/FirebaseAuth sees a conforming
+/// UIApplicationDelegate on SwiftUI lifecycle apps (eliminates [I-SWZ001014] console warning).
+final class MedLedgerAppDelegate: NSObject, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        FirebaseManager.shared.configureIfPlistPresent()
+        return true
+    }
+}
 
 @main
 struct MedLedgerHybridApp: App {
+    @UIApplicationDelegateAdaptor(MedLedgerAppDelegate.self) private var appDelegate
     @State private var viewModel: LedgerViewModel
 
     init() {
