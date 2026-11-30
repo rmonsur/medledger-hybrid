@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How On-Device and Cloud Models Hand Off Work</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #FAF8F4;
+      --color-ink:     #15221E;
+      --color-muted:   #475A53;
+      --color-soft:    #52635D;
+      --color-accent:  #0E7A5F;
+      --color-link:    #1D4ED8;
+      --font-sans:     'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-serif:    'Instrument Serif', Georgia, serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .frame { max-width: 1120px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--color-soft);
+      margin-bottom: 0.45rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.6rem, 2.2vw + 0.8rem, 2.1rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.25rem;
+    }
+
+    svg { width: 100%; min-width: 1120px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Model Routing · MedLedger</p>
+    <h1>How on-device and cloud models hand off work</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1120 492" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="medledger-routing-title medledger-routing-desc">
+        <title id="medledger-routing-title">How on-device and cloud models hand off work</title>
+        <desc id="medledger-routing-desc">Shows how Firebase AI Logic routes redacted prescription text to Apple Foundation Models on iOS or Chrome Gemini Nano on Web first, falls back locally offline, and selectively escalates anonymized tasks to cloud Gemini models before deterministic RxNorm verification.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#475A53"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#0E7A5F"/>
+          </marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#1D4ED8"/>
+          </marker>
+        </defs>
+
+        <!-- Background -->
+        <rect x="0" y="0" width="1120" height="492" fill="#FAF8F4"/>
+
+        <!-- ZONES (drawn before arrows and nodes) -->
+        <rect x="524" y="16" width="296" height="236" rx="8" fill="rgba(14,122,95,0.02)" stroke="rgba(14,122,95,0.35)" stroke-width="1" stroke-dasharray="4,4"/>
+        <rect x="540" y="20" width="184" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="632" y="30" fill="#0E7A5F" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" font-weight="600" text-anchor="middle" letter-spacing="0.14em">PRIMARY · ON-DEVICE (0 B)</text>
+
+        <rect x="524" y="272" width="296" height="124" rx="8" fill="rgba(29,78,216,0.02)" stroke="rgba(29,78,216,0.22)" stroke-width="0.8" stroke-dasharray="4,4"/>
+        <rect x="540" y="276" width="196" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="638" y="286" fill="#1D4ED8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.14em">SECONDARY · SELECTIVE CLOUD</text>
+
+        <!-- CONNECTORS (drawn before nodes; strictly orthogonal r=8, zero crossings) -->
+        <!-- 1. Input -> Firebase AI Logic Router -->
+        <line x1="204" y1="196" x2="260" y2="196" stroke="#475A53" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- 2. Router -> Apple Foundation Models (iOS Primary) -->
+        <path d="M 464,172 H 488 Q 496,172 496,164 V 96 Q 496,88 504,88 H 544" fill="none" stroke="#0E7A5F" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+
+        <!-- 3. Router -> Chrome Gemini Nano (Web Primary) -->
+        <line x1="464" y1="196" x2="544" y2="196" stroke="#0E7A5F" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+
+        <!-- 4. Router -> Cloud Gemini (Online Fallback / Escalation) -->
+        <path d="M 464,220 H 488 Q 496,220 496,228 V 336 Q 496,344 504,344 H 544" fill="none" stroke="#1D4ED8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+
+        <!-- 5. Apple Foundation Models -> RxNorm Safety Verdict -->
+        <path d="M 796,88 H 840 Q 848,88 848,96 V 164 Q 848,172 856,172 H 884" fill="none" stroke="#0E7A5F" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+
+        <!-- 6. Chrome Gemini Nano -> RxNorm Safety Verdict -->
+        <line x1="796" y1="196" x2="884" y2="196" stroke="#0E7A5F" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+
+        <!-- 7. Cloud Gemini -> RxNorm Safety Verdict -->
+        <path d="M 796,344 H 840 Q 848,344 848,336 V 228 Q 848,220 856,220 H 884" fill="none" stroke="#1D4ED8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+
+        <!-- 8. Offline / Legacy Zero-Egress Direct Path -->
+        <path d="M 364,244 V 412 Q 364,420 372,420 H 980 Q 988,420 988,412 V 248" fill="none" stroke="#475A53" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+        <!-- ARROW LABELS (opaque paper masks with >= 8px clearance) -->
+        <rect x="208" y="174" width="48" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="232" y="184" fill="#475A53" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">0 B PII</text>
+
+        <rect x="436" y="108" width="52" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="462" y="118" fill="#0E7A5F" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">IOS 26+</text>
+
+        <rect x="472" y="176" width="52" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="498" y="186" fill="#0E7A5F" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">WEB NANO</text>
+
+        <rect x="420" y="304" width="68" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="454" y="314" fill="#1D4ED8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">ONLINE ONLY</text>
+
+        <rect x="812" y="176" width="60" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="842" y="186" fill="#0E7A5F" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">VERIFY</text>
+
+        <rect x="612" y="400" width="128" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="676" y="410" fill="#52635D" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">OFFLINE / LEGACY</text>
+
+        <!-- NODES -->
+        <!-- Node 1: Redacted Input -->
+        <rect x="24" y="148" width="180" height="96" rx="6" fill="#FAF8F4"/>
+        <rect x="24" y="148" width="180" height="96" rx="6" fill="rgba(71,90,83,0.08)" stroke="#52635D" stroke-width="1"/>
+        <rect x="36" y="160" width="64" height="16" rx="2" fill="#FAF8F4" stroke="rgba(21,34,30,0.16)" stroke-width="0.8"/>
+        <text x="68" y="171" fill="#52635D" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.12em">REDACTED</text>
+        <text x="36" y="200" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">Scrubbed Label</text>
+        <text x="36" y="220" fill="#52635D" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Header &amp; PII masked</text>
+        <text x="36" y="232" fill="#52635D" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">assertZeroPii passed</text>
+
+        <!-- Node 2: Firebase AI Logic Router (focal #1) -->
+        <rect x="264" y="148" width="200" height="96" rx="6" fill="#FAF8F4"/>
+        <rect x="264" y="148" width="200" height="96" rx="6" fill="rgba(14,122,95,0.08)" stroke="#0E7A5F" stroke-width="1.2"/>
+        <rect x="276" y="160" width="84" height="16" rx="2" fill="#FAF8F4" stroke="rgba(14,122,95,0.45)" stroke-width="0.8"/>
+        <text x="318" y="171" fill="#0E7A5F" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="600" text-anchor="middle" letter-spacing="0.12em">HYBRID ROUTER</text>
+        <text x="276" y="200" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">Firebase AI Logic</text>
+        <text x="276" y="220" fill="#475A53" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">HybridModel · App Check</text>
+        <text x="276" y="232" fill="#475A53" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">3-layer fail-open guard</text>
+
+        <!-- Node 3: Apple Foundation Models -->
+        <rect x="548" y="48" width="248" height="84" rx="6" fill="#FAF8F4"/>
+        <rect x="548" y="48" width="248" height="84" rx="6" fill="#FFFFFF" stroke="#15221E" stroke-width="1"/>
+        <rect x="560" y="60" width="84" height="16" rx="2" fill="#FAF8F4" stroke="rgba(21,34,30,0.16)" stroke-width="0.8"/>
+        <text x="602" y="71" fill="#52635D" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.12em">IOS PRIMARY</text>
+        <text x="560" y="100" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">Apple Foundation Models</text>
+        <text x="560" y="118" fill="#52635D" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">On-device JSON · zero tools attached</text>
+
+        <!-- Node 4: Chrome Gemini Nano -->
+        <rect x="548" y="156" width="248" height="84" rx="6" fill="#FAF8F4"/>
+        <rect x="548" y="156" width="248" height="84" rx="6" fill="#FFFFFF" stroke="#15221E" stroke-width="1"/>
+        <rect x="560" y="168" width="84" height="16" rx="2" fill="#FAF8F4" stroke="rgba(21,34,30,0.16)" stroke-width="0.8"/>
+        <text x="602" y="179" fill="#52635D" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.12em">WEB PRIMARY</text>
+        <text x="560" y="208" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">Chrome Gemini Nano</text>
+        <text x="560" y="226" fill="#52635D" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Built-in browser AI · 0 B cloud traffic</text>
+
+        <!-- Node 5: Gemini 3.5 & 3.8 Cloud -->
+        <rect x="548" y="304" width="248" height="80" rx="6" fill="#FAF8F4"/>
+        <rect x="548" y="304" width="248" height="80" rx="6" fill="#FFFFFF" stroke="#15221E" stroke-width="1"/>
+        <rect x="560" y="316" width="108" height="16" rx="2" fill="#FAF8F4" stroke="rgba(29,78,216,0.35)" stroke-width="0.8"/>
+        <text x="614" y="327" fill="#1D4ED8" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="600" text-anchor="middle" letter-spacing="0.12em">CLOUD SECONDARY</text>
+        <text x="560" y="354" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">Gemini 3.5 &amp; 3.8 Cloud</text>
+        <text x="560" y="372" fill="#52635D" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">FDA · masked handwriting · 5-lang TTS</text>
+
+        <!-- Node 6: Deterministic RxNorm Verdict (focal #2) -->
+        <rect x="888" y="148" width="208" height="96" rx="6" fill="#FAF8F4"/>
+        <rect x="888" y="148" width="208" height="96" rx="6" fill="rgba(14,122,95,0.08)" stroke="#0E7A5F" stroke-width="1.2"/>
+        <rect x="900" y="160" width="96" height="16" rx="2" fill="#FAF8F4" stroke="rgba(14,122,95,0.45)" stroke-width="0.8"/>
+        <text x="948" y="171" fill="#0E7A5F" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="600" text-anchor="middle" letter-spacing="0.12em">COMMIT GATE</text>
+        <text x="900" y="200" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">RxNorm Safety Gate</text>
+        <text x="900" y="220" fill="#475A53" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Double-dose &amp; DDI math</text>
+        <text x="900" y="232" fill="#475A53" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">7 jurisdictions offline</text>
+
+        <!-- HORIZONTAL BOTTOM LEGEND STRIP -->
+        <line x1="24" y1="444" x2="1096" y2="444" stroke="rgba(21,34,30,0.12)" stroke-width="0.8"/>
+
+        <rect x="24" y="460" width="12" height="12" rx="2" fill="rgba(14,122,95,0.08)" stroke="#0E7A5F" stroke-width="1.2"/>
+        <text x="44" y="470" fill="#475A53" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">ROUTER &amp; SAFETY ORACLE</text>
+
+        <rect x="220" y="460" width="12" height="12" rx="2" fill="#FFFFFF" stroke="#15221E" stroke-width="1"/>
+        <text x="240" y="470" fill="#475A53" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">INFERENCE MODEL</text>
+
+        <line x1="388" y1="466" x2="416" y2="466" stroke="#0E7A5F" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <text x="424" y="470" fill="#475A53" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">PRIMARY ON-DEVICE</text>
+
+        <line x1="564" y1="466" x2="592" y2="466" stroke="#1D4ED8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="600" y="470" fill="#475A53" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">SELECTIVE CLOUD</text>
+
+        <line x1="732" y1="466" x2="760" y2="466" stroke="#475A53" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <text x="768" y="470" fill="#475A53" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">ZERO-NETWORK FALLBACK</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

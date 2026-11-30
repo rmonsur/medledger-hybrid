@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MedLedger Hybrid Inference and Privacy Boundary</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #FAF8F4;
+      --color-ink:     #15221E;
+      --color-muted:   #475A53;
+      --color-soft:    #52635D;
+      --color-accent:  #0E7A5F;
+      --color-link:    #1D4ED8;
+      --font-sans:     'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-serif:    'Instrument Serif', Georgia, serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .frame { max-width: 1120px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--color-soft);
+      margin-bottom: 0.45rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.6rem, 2.2vw + 0.8rem, 2.1rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.25rem;
+    }
+
+    svg { width: 100%; min-width: 1120px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · MedLedger</p>
+    <h1>Hybrid inference and privacy boundary</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1120 492" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="medledger-arch-title medledger-arch-desc">
+        <title id="medledger-arch-title">MedLedger hybrid inference and privacy boundary</title>
+        <desc id="medledger-arch-desc">Shows how prescription and bottle photos stay on-device through OCR redaction, on-device AI extraction, and deterministic RxNorm verification, while only anonymized generic names or masked scripts reach cloud Gemini models.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#475A53"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#0E7A5F"/>
+          </marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#1D4ED8"/>
+          </marker>
+        </defs>
+
+        <!-- Background -->
+        <rect x="0" y="0" width="1120" height="492" fill="#FAF8F4"/>
+
+        <!-- ZONES (drawn before arrows and nodes) -->
+        <!-- Zone 1: On-Device Zero-Egress Boundary -->
+        <rect x="24" y="16" width="1072" height="212" rx="8" fill="rgba(21,34,30,0.02)" stroke="rgba(14,122,95,0.35)" stroke-width="1" stroke-dasharray="4,4"/>
+        <rect x="40" y="20" width="180" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="130" y="30" fill="#0E7A5F" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" font-weight="600" text-anchor="middle" letter-spacing="0.14em">ON-DEVICE · 0 B EGRESS</text>
+
+        <!-- Zone 2: Local-First Audit & Sync -->
+        <rect x="24" y="280" width="360" height="140" rx="8" fill="rgba(21,34,30,0.02)" stroke="rgba(21,34,30,0.12)" stroke-width="0.8"/>
+        <rect x="40" y="284" width="164" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="122" y="294" fill="#52635D" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.14em">LOCAL LEDGER &amp; SYNC</text>
+
+        <!-- Zone 3: Selective Cloud Escalation -->
+        <rect x="420" y="280" width="676" height="140" rx="8" fill="rgba(29,78,216,0.02)" stroke="rgba(29,78,216,0.22)" stroke-width="0.8" stroke-dasharray="4,4"/>
+        <rect x="668" y="284" width="248" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="792" y="294" fill="#1D4ED8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.14em">SELECTIVE CLOUD · 0 B PHI · APP CHECK</text>
+
+        <!-- CONNECTORS (drawn before nodes; strictly orthogonal with r=8 elbows, zero crossings) -->
+        <!-- 1. Capture -> Layer 1 -->
+        <line x1="236" y1="108" x2="304" y2="108" stroke="#475A53" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- 2. Layer 1 -> Layer 2 (Primary focal path) -->
+        <line x1="516" y1="108" x2="584" y2="108" stroke="#0E7A5F" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <!-- 3. Layer 2 -> Layer 3 (Primary focal path) -->
+        <line x1="796" y1="108" x2="864" y2="108" stroke="#0E7A5F" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <!-- 4. Layer 1 -> Layer 3 (Offline deterministic bypass inside Zone 1) -->
+        <path d="M 412,156 V 192 Q 412,200 420,200 H 892 Q 900,200 900,192 V 160" fill="none" stroke="#475A53" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <!-- 5. Layer 3 -> Local Audit & Sync -->
+        <path d="M 948,156 V 236 Q 948,244 940,244 H 212 Q 204,244 204,252 V 312" fill="none" stroke="#0E7A5F" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+        <!-- 6. Layer 3 -> Gemini 3.5 Flash Lite (Selective cloud generics only) -->
+        <path d="M 996,156 V 256 Q 996,264 988,264 H 600 Q 592,264 592,272 V 312" fill="none" stroke="#1D4ED8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <!-- 7. Layer 3 -> Gemini 3.8 Flash TTS (Straight vertical drop into TTS) -->
+        <line x1="1044" y1="156" x2="1044" y2="312" stroke="#1D4ED8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <!-- 8. Gemini 3.5 -> Audit Chain (Citations & receipt write-back) -->
+        <line x1="444" y1="360" x2="364" y2="360" stroke="#475A53" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+        <!-- ARROW LABELS (opaque paper masks with >= 8px clearance from strokes) -->
+        <rect x="242" y="86" width="56" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="270" y="96" fill="#475A53" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">RAW PHOTO</text>
+
+        <rect x="520" y="86" width="60" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="550" y="96" fill="#0E7A5F" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">0 B PII</text>
+
+        <rect x="800" y="86" width="60" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="830" y="96" fill="#0E7A5F" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">JSON DRAFT</text>
+
+        <rect x="596" y="206" width="116" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="654" y="216" fill="#52635D" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">OFFLINE BYPASS</text>
+
+        <rect x="236" y="252" width="108" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="290" y="262" fill="#0E7A5F" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">VERIFIED LOGS</text>
+
+        <rect x="644" y="244" width="108" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="698" y="254" fill="#1D4ED8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">GENERICS ONLY</text>
+
+        <rect x="968" y="284" width="68" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="1002" y="294" fill="#1D4ED8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">5-LANG TTS</text>
+
+        <rect x="372" y="340" width="64" height="14" rx="2" fill="#FAF8F4"/>
+        <text x="404" y="350" fill="#52635D" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">CITATIONS</text>
+
+        <!-- NODES (drawn after arrows; opaque paper mask rect behind every box) -->
+        <!-- Node 1: Capture (input) -->
+        <rect x="44" y="56" width="192" height="100" rx="6" fill="#FAF8F4"/>
+        <rect x="44" y="56" width="192" height="100" rx="6" fill="rgba(71,90,83,0.08)" stroke="#52635D" stroke-width="1"/>
+        <rect x="56" y="68" width="52" height="16" rx="2" fill="#FAF8F4" stroke="rgba(21,34,30,0.16)" stroke-width="0.8"/>
+        <text x="82" y="79" fill="#52635D" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.14em">INPUT</text>
+        <text x="56" y="108" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">Rx or Bottle Photo</text>
+        <text x="56" y="128" fill="#52635D" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">1+ photos · Camera or Upload</text>
+        <text x="56" y="142" fill="#52635D" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">iOS 17–27 &amp; Chrome Web</text>
+
+        <!-- Node 2: Layer 1 PII Firewall (security) -->
+        <rect x="308" y="56" width="208" height="100" rx="6" fill="#FAF8F4"/>
+        <rect x="308" y="56" width="208" height="100" rx="6" fill="rgba(14,122,95,0.05)" stroke="rgba(14,122,95,0.55)" stroke-width="1" stroke-dasharray="4,4"/>
+        <rect x="320" y="68" width="112" height="16" rx="2" fill="#FAF8F4" stroke="rgba(14,122,95,0.35)" stroke-width="0.8"/>
+        <text x="376" y="79" fill="#0E7A5F" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="600" text-anchor="middle" letter-spacing="0.12em">LAYER 1 · FIREWALL</text>
+        <text x="320" y="108" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">OCR &amp; PII Firewall</text>
+        <text x="320" y="128" fill="#52635D" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Apple Vision · WASM OCR</text>
+        <text x="320" y="142" fill="#52635D" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Masks PII · 7 jurisdictions</text>
+
+        <!-- Node 3: Layer 2 On-Device AI (focal #1) -->
+        <rect x="588" y="56" width="208" height="100" rx="6" fill="#FAF8F4"/>
+        <rect x="588" y="56" width="208" height="100" rx="6" fill="rgba(14,122,95,0.08)" stroke="#0E7A5F" stroke-width="1.2"/>
+        <rect x="600" y="68" width="116" height="16" rx="2" fill="#FAF8F4" stroke="rgba(14,122,95,0.45)" stroke-width="0.8"/>
+        <text x="658" y="79" fill="#0E7A5F" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="600" text-anchor="middle" letter-spacing="0.12em">LAYER 2 · PRIMARY</text>
+        <text x="600" y="108" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">On-Device AI Models</text>
+        <text x="600" y="128" fill="#475A53" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Apple Foundation Models</text>
+        <text x="600" y="142" fill="#475A53" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Chrome Gemini Nano</text>
+
+        <!-- Node 4: Layer 3 Deterministic RxNorm Gate (focal #2) -->
+        <rect x="868" y="56" width="204" height="100" rx="6" fill="#FAF8F4"/>
+        <rect x="868" y="56" width="204" height="100" rx="6" fill="rgba(14,122,95,0.08)" stroke="#0E7A5F" stroke-width="1.2"/>
+        <rect x="880" y="68" width="108" height="16" rx="2" fill="#FAF8F4" stroke="rgba(14,122,95,0.45)" stroke-width="0.8"/>
+        <text x="934" y="79" fill="#0E7A5F" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="600" text-anchor="middle" letter-spacing="0.12em">LAYER 3 · ORACLE</text>
+        <text x="880" y="108" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">RxNorm &amp; WHO INN</text>
+        <text x="880" y="128" fill="#475A53" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">68 molecules · 161 brands</text>
+        <text x="880" y="142" fill="#475A53" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Exact 24h math · 0 LLM math</text>
+
+        <!-- Node 5: Audit Chain & Offline Sync (store) -->
+        <rect x="44" y="316" width="316" height="88" rx="6" fill="#FAF8F4"/>
+        <rect x="44" y="316" width="316" height="88" rx="6" fill="rgba(21,34,30,0.05)" stroke="#475A53" stroke-width="1"/>
+        <rect x="56" y="328" width="104" height="16" rx="2" fill="#FAF8F4" stroke="rgba(21,34,30,0.16)" stroke-width="0.8"/>
+        <text x="108" y="339" fill="#52635D" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.12em">LOCAL + SYNC</text>
+        <text x="56" y="368" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">Audit Chain &amp; Offline Sync</text>
+        <text x="56" y="388" fill="#52635D" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">SHA-256 ledger · Firestore cache · FHIR R4</text>
+
+        <!-- Node 6: Gemini 3.5 Flash Lite (external) -->
+        <rect x="444" y="316" width="296" height="88" rx="6" fill="#FAF8F4"/>
+        <rect x="444" y="316" width="296" height="88" rx="6" fill="#FFFFFF" stroke="#15221E" stroke-width="1"/>
+        <rect x="456" y="328" width="112" height="16" rx="2" fill="#FAF8F4" stroke="rgba(29,78,216,0.35)" stroke-width="0.8"/>
+        <text x="512" y="339" fill="#1D4ED8" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="600" text-anchor="middle" letter-spacing="0.12em">CLOUD ESCALATION</text>
+        <text x="456" y="368" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">Gemini 3.5 Flash Lite</text>
+        <text x="456" y="388" fill="#52635D" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">FDA citations · long-tail brands · masked Rx</text>
+
+        <!-- Node 7: Gemini 3.8 Flash TTS (external) -->
+        <rect x="776" y="316" width="296" height="88" rx="6" fill="#FAF8F4"/>
+        <rect x="776" y="316" width="296" height="88" rx="6" fill="#FFFFFF" stroke="#15221E" stroke-width="1"/>
+        <rect x="788" y="328" width="96" height="16" rx="2" fill="#FAF8F4" stroke="rgba(29,78,216,0.35)" stroke-width="0.8"/>
+        <text x="836" y="339" fill="#1D4ED8" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="600" text-anchor="middle" letter-spacing="0.12em">CLOUD VOICE</text>
+        <text x="788" y="368" fill="#15221E" font-size="13" font-family="'Geist', sans-serif" font-weight="600">Gemini 3.8 Flash TTS</text>
+        <text x="788" y="388" fill="#52635D" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">5 caregiver languages · offline speech fallback</text>
+
+        <!-- HORIZONTAL BOTTOM LEGEND STRIP -->
+        <line x1="24" y1="444" x2="1096" y2="444" stroke="rgba(21,34,30,0.12)" stroke-width="0.8"/>
+
+        <rect x="24" y="460" width="12" height="12" rx="2" fill="rgba(14,122,95,0.08)" stroke="#0E7A5F" stroke-width="1.2"/>
+        <text x="44" y="470" fill="#475A53" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">FOCAL ON-DEVICE CORE</text>
+
+        <rect x="212" y="460" width="12" height="12" rx="2" fill="rgba(14,122,95,0.05)" stroke="rgba(14,122,95,0.55)" stroke-width="1" stroke-dasharray="3,2"/>
+        <text x="232" y="470" fill="#475A53" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">PRIVACY BOUNDARY</text>
+
+        <rect x="372" y="460" width="12" height="12" rx="2" fill="#FFFFFF" stroke="#15221E" stroke-width="1"/>
+        <text x="392" y="470" fill="#475A53" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">SELECTIVE CLOUD MODEL</text>
+
+        <line x1="560" y1="466" x2="588" y2="466" stroke="#1D4ED8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="596" y="470" fill="#475A53" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">ANONYMIZED API CALL</text>
+
+        <line x1="744" y1="466" x2="772" y2="466" stroke="#475A53" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <text x="780" y="470" fill="#475A53" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">OFFLINE / RETURN PATH</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
