@@ -1447,10 +1447,16 @@ public final class LedgerViewModel {
             items: medications,
             config: firebaseManager.remoteConfig
         )
-        let previousByRule = Dictionary(uniqueKeysWithValues: alerts.map { ($0.deterministicRuleId, $0) })
+        let alertKey: (ReconciliationAlert) -> String = { alert in
+            "\(alert.deterministicRuleId)|\(alert.conflictingItemIds.sorted().joined(separator: ","))"
+        }
+        let previousByKey = Dictionary(
+            alerts.map { (alertKey($0), $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         alerts = recalculated.map { alert in
             var copy = alert
-            if let prior = previousByRule[alert.deterministicRuleId] {
+            if let prior = previousByKey[alertKey(alert)] {
                 copy.fdaGroundingSummary = prior.fdaGroundingSummary
                 copy.fdaCitationUrls = prior.fdaCitationUrls
                 copy.ttsAudioBase64 = prior.ttsAudioBase64

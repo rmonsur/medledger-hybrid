@@ -62,7 +62,7 @@ public struct MotionCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.scenePhase) private var scenePhase
-    @State private var device = Motion()
+    @State private var device = MotionCardSensor()
     @State private var pressed = false
     /// Where the last press landed. Kept after the lift, so the card springs back from the same lean.
     @State private var touch: CGPoint?
@@ -204,51 +204,52 @@ public struct MotionCard<Content: View>: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(action == nil ? [] : .isButton)
     }
+}
 
-    /// Publishes filtered roll/pitch (-1...1) relative to a neutral pose that follows the grip. No-op in the simulator.
-    @Observable
-    @MainActor
-    fileprivate final class Motion {
-        var roll: Double = 0
-        var pitch: Double = 0
-        private var neutral: (roll: Double, pitch: Double)?
-        private let manager = CMMotionManager()
+/// Publishes filtered roll/pitch (-1...1) relative to a neutral pose that follows the grip. No-op in the simulator.
+/// Defined at file scope (outside generic `MotionCard<Content>`) to satisfy Swift 6 strict concurrency without isolated-conformance warnings.
+@Observable
+@MainActor
+fileprivate final class MotionCardSensor {
+    var roll: Double = 0
+    var pitch: Double = 0
+    private var neutral: (roll: Double, pitch: Double)?
+    private let manager = CMMotionManager()
 
-        func start() {
-            guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
-            manager.deviceMotionUpdateInterval = 1.0 / 60.0
-            manager.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
-                guard let data else { return }
-                let roll = data.attitude.roll
-                let pitch = data.attitude.pitch
-                MainActor.assumeIsolated { self?.ingest(roll: roll, pitch: pitch) }
-            }
+    func start() {
+        guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
+        manager.deviceMotionUpdateInterval = 1.0 / 60.0
+        manager.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
+            guard let data else { return }
+            let roll = data.attitude.roll
+            let pitch = data.attitude.pitch
+            MainActor.assumeIsolated { self?.ingest(roll: roll, pitch: pitch) }
         }
+    }
 
-        func stop() {
-            manager.stopDeviceMotionUpdates()
-            neutral = nil
-        }
+    func stop() {
+        manager.stopDeviceMotionUpdates()
+        neutral = nil
+    }
 
-        /// Exponential filter: each sample moves the output 15% of the way to the target, which removes hand jitter without lag you can feel.
-        private func ingest(roll rawRoll: Double, pitch rawPitch: Double) {
-            // Flat is the pose at start, then drifts toward the current one over about ten seconds (1/600 a sample
-            // at 60Hz), so the card levels out again after the hand settles into a new grip.
-            var neutral = neutral ?? (rawRoll, rawPitch)
-            neutral.roll += (rawRoll - neutral.roll).remainder(dividingBy: 2 * .pi) / 600
-            neutral.pitch += (rawPitch - neutral.pitch) / 600
-            self.neutral = neutral
-            let targetRoll = Self.soften((rawRoll - neutral.roll).remainder(dividingBy: 2 * .pi) / (.pi / 5))
-            let targetPitch = Self.soften((rawPitch - neutral.pitch) / (.pi / 5))
-            roll += (targetRoll - roll) * 0.15
-            pitch += (targetPitch - pitch) * 0.15
-        }
+    /// Exponential filter: each sample moves the output 15% of the way to the target, which removes hand jitter without lag you can feel.
+    private func ingest(roll rawRoll: Double, pitch rawPitch: Double) {
+        // Flat is the pose at start, then drifts toward the current one over about ten seconds (1/600 a sample
+        // at 60Hz), so the card levels out again after the hand settles into a new grip.
+        var neutral = neutral ?? (rawRoll, rawPitch)
+        neutral.roll += (rawRoll - neutral.roll).remainder(dividingBy: 2 * .pi) / 600
+        neutral.pitch += (rawPitch - neutral.pitch) / 600
+        self.neutral = neutral
+        let targetRoll = Self.soften((rawRoll - neutral.roll).remainder(dividingBy: 2 * .pi) / (.pi / 5))
+        let targetPitch = Self.soften((rawPitch - neutral.pitch) / (.pi / 5))
+        roll += (targetRoll - roll) * 0.15
+        pitch += (targetPitch - pitch) * 0.15
+    }
 
-        /// Linear to 0.7, then rubber-band resistance easing toward 1 without reaching it, so the card slows into its
-        /// limit instead of stopping dead. A coefficient of 1 keeps the slope continuous where the band begins.
-        private static func soften(_ value: Double) -> Double {
-            Double(PieceMotion.rubberBand(CGFloat(value), in: -0.7...0.7, limit: 0.3, coefficient: 1))
-        }
+    /// Linear to 0.7, then rubber-band resistance easing toward 1 without reaching it, so the card slows into its
+    /// limit instead of stopping dead. A coefficient of 1 keeps the slope continuous where the band begins.
+    private static func soften(_ value: Double) -> Double {
+        Double(PieceMotion.rubberBand(CGFloat(value), in: -0.7...0.7, limit: 0.3, coefficient: 1))
     }
 }
 
